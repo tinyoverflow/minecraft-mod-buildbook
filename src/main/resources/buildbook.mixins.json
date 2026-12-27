@@ -7,8 +7,10 @@
     "ClientLevelMixin",
     "ContainerScreenMixin",
     "HandsMixin",
+    "HudMixin",
     "KeyboardInputMixin",
     "LevelExtractorMixin",
+    "LocalPlayerMixin",
     "MinecraftMixin",
     "MouseHandlerMixin",
     "RealmsConnectMixin"

@@ -45,6 +45,7 @@ public final class CornerPicker {
     /** What a left click would choose, null if nothing is in sight. */
     private static BlockPos target;
     private static float health;
+    private static int hurtTime;
     private static boolean tooLarge;
 
     private CornerPicker() {}
@@ -62,6 +63,7 @@ public final class CornerPicker {
         first = target = null;
         tooLarge = false;
         health = client.player.getHealth();
+        hurtTime = client.player.hurtTime;
         client.gui.setScreen(null);
         if (!Config.CAMERA.get()) return;
         before = client.options.getCameraType();
@@ -90,7 +92,7 @@ public final class CornerPicker {
     /** Before anything else in a tick can move the camera away. */
     public static void tick(Minecraft client) {
         if (project == null) return;
-        boolean hurt = client.player == null || client.player.getHealth() < health || client.player.isDeadOrDying();
+        boolean hurt = client.player == null || client.player.getHealth() < health || client.player.hurtTime > hurtTime || client.player.isDeadOrDying();
         boolean gone = Session.getNotebook() == null || !Session.getNotebook().getProjects().contains(project);
         // Something else can take the camera too, for example the server.
         if (hurt || gone || client.level != level || camera != null && client.getCameraEntity() != camera) {
@@ -98,6 +100,7 @@ public final class CornerPicker {
             return;
         }
         health = client.player.getHealth();
+        hurtTime = client.player.hurtTime;
         if (camera != null && client.gui.screen() == null) camera.fly(client.options);
         else if (camera != null) camera.setOldPosAndRot();
         target = look(client);
