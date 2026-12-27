@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Page xmlns="bookbinder" xmlns:my="buildbook">
-    <Column Gap="4">
+    <Column Gap="7">
         <my:project_title/>
         <Row Gap="3">
             <SearchField Hint="{Text buildbook.search}" Text="{Binding query}" Order="{Binding order}" Width="*">

@@ -20,8 +20,8 @@ import net.minecraft.world.item.Item;
 
 /** All projects of this server, and everything that can be changed in one of them. */
 public final class ProjectsPage {
-    final XmlPage left = XmlPage.left(Buildbook.id("projects"), this);
-    final XmlPage right = XmlPage.right(Buildbook.id("project"), this);
+    public final XmlPage left = XmlPage.left(Buildbook.id("projects"), this);
+    public final XmlPage right = XmlPage.right(Buildbook.id("project"), this);
     private final BuildScreen book;
     private final Filtered<Project> projects = new Filtered<>(it -> new String[] {Names.of(it).getString()}, it -> true, Arrays.asList(
         null, Comparator.comparing(it -> Names.of(it).getString(), Filtered.names()), Comparator.comparingInt(it -> Progress.of(it).percent())));
@@ -37,10 +37,10 @@ public final class ProjectsPage {
     public void setQuery(String query) { projects.setQuery(query); }
     public SortOrder getOrder() { return projects.getOrder(); }
     public void setOrder(SortOrder order) { projects.setOrder(order); }
-    public List<Project> getProjects() { return projects.of(Session.getNotebook().getProjects()); }
+    public List<Project> getProjects() { return projects.of(Session.getShown().getProjects()); }
 
     public Project getSelected() {
-        if (!Session.getNotebook().getProjects().contains(selected)) selected = Session.getNotebook().getActive();
+        if (selected == null || !Session.getShown().getProjects().contains(selected)) selected = Session.getShown().getActive();
         return selected;
     }
 
@@ -52,7 +52,7 @@ public final class ProjectsPage {
 
     public void create() {
         projects.setQuery("");
-        setSelected(Session.getNotebook().create());
+        setSelected(Session.getShown().create());
         Session.changed();
         left.find("list", EntryView.class).ifPresent(list -> book.reveal(list, selected));
         right.find("name", TextInput.class).ifPresent(book::focus);
@@ -81,15 +81,15 @@ public final class ProjectsPage {
         right.find("materials", EntryView.class).ifPresent(list -> book.edit(list, entry));
     }
 
-    public boolean isInactive() { return getSelected() != Session.getNotebook().getActive(); }
+    public boolean isInactive() { return getSelected() != Session.getShown().getActive(); }
     public Component getActivateLabel() { return Component.translatable(isInactive() ? "buildbook.activate" : "buildbook.active"); }
     public void activate() {
-        Session.getNotebook().setActive(getSelected());
+        Session.getShown().setActive(getSelected());
         Announcer.skip();
         Session.changed();
     }
 
-    public boolean isRemovable() { return Session.getNotebook().getProjects().size() > 1; }
+    public boolean isRemovable() { return Session.getShown().getProjects().size() > 1; }
     public Component getDeleteText() {
         int count = getSelected().getMaterials().size();
         Component name = Names.of(getSelected());
@@ -101,7 +101,7 @@ public final class ProjectsPage {
     }
 
     public void delete() {
-        Session.getNotebook().remove(getSelected());
+        Session.getShown().remove(getSelected());
         Announcer.skip();
         Session.changed();
     }

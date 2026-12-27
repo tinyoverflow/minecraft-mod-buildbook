@@ -1,0 +1,205 @@
+package me.tinyoverflow.buildbook.gametest;
+
+import static me.tinyoverflow.buildbook.gametest.Player.active;
+import static me.tinyoverflow.buildbook.gametest.Player.check;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import me.tinyoverflow.bookbinder.api.Design;
+import me.tinyoverflow.bookbinder.internal.BookHeight;
+import me.tinyoverflow.bookbinder.internal.Config;
+import me.tinyoverflow.buildbook.Session;
+import me.tinyoverflow.buildbook.book.BuildScreen;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+
+/** Writes things down, looks for them and changes them in the book. */
+public final class BookGameTest implements FabricClientGameTest {
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        var player = new Player(context);
+        player.run(client -> Config.get().setBookHeight(BookHeight.COMPACT));
+        player.german();
+        var builder = context.worldBuilder();
+        var world = builder.create();
+        try (world) {
+            player.window(1680, 944, 4);
+            player.platform(world);
+            empty(player);
+            add(player);
+            demo(player);
+            note(player, world);
+            projects(player);
+            designs(player);
+            hud(player);
+            settings(player);
+            remove(player);
+        }
+        try (var again = world.getWorldSave().open()) {
+            again.getConnection().waitForChunksRender();
+            player.run(client -> check(Session.getNotebook().getProjects().size() == 2 && active().getName().equals("Haus am See") && active().getMaterials().size() == 8,
+                "After joining again: " + Session.getNotebook().getProjects().size() + " " + active().getName() + " " + active().getMaterials().size()));
+        }
+        player.run(client -> check(Session.getNotebook() == null, "Still there after leaving"));
+    }
+
+    private static void empty(Player player) {
+        player.press(InputConstants.KEY_J);
+        player.context().waitForScreen(BuildScreen.class);
+        player.away();
+        player.context().takeScreenshot("book-empty");
+        player.tab(BuildScreen.PROJECTS);
+        player.context().takeScreenshot("book-empty-projects");
+        player.tab(BuildScreen.NOTE);
+    }
+
+    private static void add(Player player) {
+        var context = player.context();
+        var sheet = player.sheet(player.widget(it -> it.note.left, "add"));
+        player.away();
+        context.takeScreenshot("book-add");
+        context.getInput().typeChars("glass pane");
+        context.waitTicks(3);
+        context.takeScreenshot("book-add-search");
+        player.press(InputConstants.KEY_RETURN);
+        context.waitFor(client -> !sheet.isShowing());
+        context.waitTicks(4);
+        player.run(client -> check(active().getMaterials().size() == 1 && active().getMaterials().getFirst().getGoal() == 64, active().getMaterials().size() + " materials"));
+        // The number can be typed right away.
+        context.getInput().typeChars("150");
+        player.press(InputConstants.KEY_RETURN);
+        player.run(client -> check(active().getMaterials().getFirst().getGoal() == 150, "Goal " + active().getMaterials().getFirst().getGoal()));
+        context.takeScreenshot("book-added");
+        player.run(client -> active().getMaterials().forEach(active()::remove));
+    }
+
+    private static void demo(Player player) {
+        player.run(client -> {
+            var house = active();
+            house.setName("Haus am See");
+            house.add("minecraft:oak_planks", 800);
+            house.add("minecraft:stone_bricks", 1280);
+            house.add("minecraft:glass_pane", 96);
+            house.add("minecraft:oak_stairs", 192);
+            house.add("minecraft:lantern", 24);
+            house.add("minecraft:waxed_exposed_cut_copper_stairs", 100_000);
+            house.add("minecraft:torch", 32);
+            house.add("minecraft:door_of_another_mod", 3);
+            house.find("minecraft:lantern").orElseThrow().setTicked(true);
+            var farm = Session.getNotebook().create();
+            farm.setName("Eisenfarm mit einem ziemlich langen Namen");
+            farm.add("minecraft:hopper", 40);
+            Session.getNotebook().create();
+            Session.changed();
+        });
+    }
+
+    private static void note(Player player, TestSingleplayerContext world) {
+        var context = player.context();
+        world.getServer().runCommand("give @a minecraft:oak_planks 320");
+        world.getServer().runCommand("give @a minecraft:torch 32");
+        context.waitTicks(10);
+        player.open();
+        context.takeScreenshot("note");
+        player.click(player.entry(it -> it.note.left, "list", 5));
+        player.away();
+        context.takeScreenshot("note-long");
+        player.point(it -> it.note.right, "goal");
+        context.takeScreenshot("note-goal");
+        player.click(it -> it.note.right, "tick");
+        player.run(client -> check(active().getMaterials().getLast().isTicked(), "Not ticked"));
+        player.click(it -> it.note.right, "tick");
+        player.run(client -> check(!active().getMaterials().getLast().isTicked(), "Still ticked"));
+        context.getInput().typeChars("planks");
+        player.away();
+        context.takeScreenshot("note-search");
+        for (int i = 0; i < 6; i++) context.getInput().pressKey(InputConstants.KEY_BACKSPACE);
+        context.waitTicks(3);
+    }
+
+    private static void projects(Player player) {
+        var context = player.context();
+        player.tab(BuildScreen.PROJECTS);
+        context.takeScreenshot("projects");
+        player.point(player.entry(it -> it.projects.right, "materials", 1));
+        context.takeScreenshot("projects-material");
+        player.click(player.entry(it -> it.projects.left, "list", 1));
+        player.away();
+        context.takeScreenshot("projects-other");
+        player.click(it -> it.projects.right, "activate");
+        player.run(client -> check(active().getName().startsWith("Eisenfarm"), "Active: " + active().getName()));
+        player.click(player.entry(it -> it.projects.left, "list", 0));
+        player.click(it -> it.projects.right, "activate");
+        player.sheet(player.widget(it -> it.projects.right, "icon"));
+        player.away();
+        context.takeScreenshot("projects-icon");
+        player.press(InputConstants.KEY_ESCAPE);
+        context.waitTicks(10);
+        player.sheet(player.widget(it -> it.projects.right, "site"));
+        player.away();
+        context.takeScreenshot("projects-site");
+        player.press(InputConstants.KEY_ESCAPE);
+        context.waitTicks(10);
+        player.sheet(player.widget(it -> it.projects.right, "add"));
+        player.away();
+        context.takeScreenshot("projects-add");
+        player.press(InputConstants.KEY_ESCAPE);
+        context.waitTicks(10);
+    }
+
+    private static void designs(Player player) {
+        var context = player.context();
+        player.run(client -> Config.get().setDesign(Design.DARK));
+        player.away();
+        context.takeScreenshot("projects-dark");
+        player.tab(BuildScreen.NOTE);
+        context.takeScreenshot("note-dark");
+        player.run(client -> Config.get().setDesign(Design.LIGHT));
+        // The smallest window of Minecraft.
+        player.window(1280, 960, 4);
+        player.away();
+        context.takeScreenshot("note-small");
+        player.window(1680, 944, 4);
+    }
+
+    private static void hud(Player player) {
+        var context = player.context();
+        player.close();
+        context.waitTicks(20);
+        context.takeScreenshot("hud-paper");
+        player.run(client -> me.tinyoverflow.buildbook.settings.Config.NOTE.set(me.tinyoverflow.buildbook.settings.Config.Note.PLAIN));
+        player.run(client -> me.tinyoverflow.buildbook.settings.Config.SIDE.set(me.tinyoverflow.buildbook.settings.Config.Side.RIGHT));
+        context.waitTicks(5);
+        context.takeScreenshot("hud-plain");
+        player.run(client -> me.tinyoverflow.buildbook.settings.Config.NOTE.set(me.tinyoverflow.buildbook.settings.Config.Note.PAPER));
+        player.run(client -> me.tinyoverflow.buildbook.settings.Config.SIDE.set(me.tinyoverflow.buildbook.settings.Config.Side.LEFT));
+    }
+
+    private static void settings(Player player) {
+        var context = player.context();
+        player.open();
+        player.click(player.get(client -> ((BuildScreen) client.gui.screen()).getSettingsTabArea()));
+        player.away();
+        context.takeScreenshot("settings");
+        player.close();
+    }
+
+    private static void remove(Player player) {
+        var context = player.context();
+        player.open();
+        player.tab(BuildScreen.PROJECTS);
+        player.click(player.entry(it -> it.projects.left, "list", 2));
+        var question = player.sheet(player.widget(it -> it.projects.right, "delete"));
+        player.away();
+        context.takeScreenshot("projects-delete");
+        player.confirm(question);
+        player.run(client -> check(Session.getNotebook().getProjects().size() == 2, "Not deleted"));
+        player.tab(BuildScreen.NOTE);
+        question = player.sheet(player.widget(it -> it.note.right, "remove"));
+        player.away();
+        context.takeScreenshot("note-remove");
+        player.press(InputConstants.KEY_ESCAPE);
+        player.run(client -> check(active().getMaterials().size() == 8, "Removed without a confirmation"));
+        player.close();
+    }
+}

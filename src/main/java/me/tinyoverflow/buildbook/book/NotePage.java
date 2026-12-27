@@ -22,8 +22,8 @@ import net.minecraft.world.item.Items;
 public final class NotePage {
     static final int GOAL = 64;
 
-    final XmlPage left = XmlPage.left(Buildbook.id("note"), this);
-    final XmlPage right = XmlPage.right(Buildbook.id("item"), this);
+    public final XmlPage left = XmlPage.left(Buildbook.id("note"), this);
+    public final XmlPage right = XmlPage.right(Buildbook.id("item"), this);
     private final BuildScreen book;
     private final Filtered<MaterialEntry> filtered = new Filtered<>(NotePage::texts, it -> !it.amounts().isDone(), Arrays.asList(
         null, Comparator.comparing(MaterialEntry::name, Filtered.names()), Comparator.comparingDouble(it -> it.amounts().share(it.amounts().goal() - it.amounts().missing())), Comparator.comparingLong(it -> it.amounts().missing())));
@@ -42,7 +42,7 @@ public final class NotePage {
         return project.getMaterials().stream().map(it -> new MaterialEntry(project, it)).toList();
     }
 
-    public Project getProject() { return Session.getNotebook().getActive(); }
+    public Project getProject() { return Session.getShown().getActive(); }
     public String getQuery() { return filtered.getQuery(); }
     public void setQuery(String query) { filtered.setQuery(query); }
     public SortOrder getOrder() { return filtered.getOrder(); }

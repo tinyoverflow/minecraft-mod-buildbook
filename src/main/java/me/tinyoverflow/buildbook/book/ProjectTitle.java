@@ -22,7 +22,7 @@ final class ProjectTitle extends BookWidget {
     private static final int LINE = 122;
     private List<Project> projects = List.of();
     private final BookOverlay sheet = ChoiceSheet.of(() -> new Area(getArea().x() + (getArea().w() - LINE) / 2, getArea().y() + 15, LINE, 0), Align.CENTER, this::projects,
-        Names::of, null, it -> it == Session.getNotebook().getActive(), ProjectTitle::activate);
+        Names::of, null, it -> it == Session.getShown().getActive(), ProjectTitle::activate);
 
     ProjectTitle() {
         super(new Area(0, 0, LINE, 14));
@@ -30,13 +30,13 @@ final class ProjectTitle extends BookWidget {
     }
 
     private List<Project> projects() {
-        var now = Session.getNotebook().getProjects();
+        var now = Session.getShown().getProjects();
         if (!now.equals(projects)) projects = now;
         return projects;
     }
 
     private static void activate(Project project) {
-        Session.getNotebook().setActive(project);
+        Session.getShown().setActive(project);
         Announcer.skip();
         Session.changed();
     }
@@ -45,7 +45,7 @@ final class ProjectTitle extends BookWidget {
     public void draw(Pen pen, float delta) {
         Area area = getArea();
         var colors = pen.getColors();
-        Project project = Session.getNotebook().getActive();
+        Project project = Session.getShown().getActive();
         String name = TextLayout.fit(Names.of(project).getString(), area.w() - 20, pen::measure);
         int width = pen.measure(name) + 3 + BookIcon.ARROW.getWidth();
         int x = area.x() + (area.w() - width) / 2;

@@ -45,10 +45,12 @@ dependencies {
     val stashbook = dependencies.create("me.tinyoverflow:stashbook:${prop("stashbook_version")}") as ExternalModuleDependency
     stashbook.attributes { attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR)) }
     compileOnly(stashbook)
+    "gametestCompileOnly"(stashbook)
     if (!providers.gradleProperty("withoutStashbook").isPresent) runtimeOnly(stashbook)
     for (mod in listOf("litematica", "malilib")) {
         val file = "maven.modrinth:$mod:${prop("${mod}_version")}"
         compileOnly(file)
+        "gametestCompileOnly"(file)
         if (providers.gradleProperty("withLitematica").isPresent) runtimeOnly(file)
     }
 

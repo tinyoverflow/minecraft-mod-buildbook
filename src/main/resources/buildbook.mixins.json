@@ -6,6 +6,7 @@
     "BiomeManagerAccessor",
     "ClientLevelMixin",
     "ContainerScreenMixin",
+    "HandsMixin",
     "KeyboardInputMixin",
     "LevelExtractorMixin",
     "MinecraftMixin",

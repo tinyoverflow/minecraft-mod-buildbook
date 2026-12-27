@@ -5,7 +5,12 @@
   "name": "Buildbook GameTest",
   "environment": "client",
   "entrypoints": {
-    "fabric-client-gametest": ["me.tinyoverflow.buildbook.gametest.StartGameTest"]
+    "fabric-client-gametest": [
+      "me.tinyoverflow.buildbook.gametest.BookGameTest",
+      "me.tinyoverflow.buildbook.gametest.SiteGameTest",
+      "me.tinyoverflow.buildbook.gametest.StockGameTest",
+      "me.tinyoverflow.buildbook.gametest.LitematicaGameTest"
+    ]
   },
   "depends": { "buildbook": "*" }
 }

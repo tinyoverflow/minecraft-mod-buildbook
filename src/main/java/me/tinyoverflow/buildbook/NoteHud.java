@@ -109,7 +109,7 @@ public final class NoteHud {
             pen.text(TextLayout.fit(line.name, width - 34 - font.width(missing), font::width), x + 23, top + 1, text, shadow);
             var bar = BARS.computeIfAbsent(line.item, it -> new SegmentedBar());
             bar.setSegments(Rows.segments(line.amounts));
-            bar.draw(g, x + 23, top + 10, width - 29, 3);
+            bar.draw(g, x + 23, top + 10, width - 29, 4);
         }
         if (content.more > 0) pen.text(Component.translatable(content.more == 1 ? "buildbook.more.one" : "buildbook.more", content.more).getString(), x + 23, y + 17 + content.lines.size() * ROW + 1, muted, shadow);
     }

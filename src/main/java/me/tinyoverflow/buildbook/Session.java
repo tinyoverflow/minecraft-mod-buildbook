@@ -34,6 +34,7 @@ public final class Session {
 
     private static String server;
     private static Notebook notebook;
+    private static Notebook shown;
     private static Map<Item, Long> carried = Map.of();
     private static int saveIn = -1;
     /** The one that was joined last. Only counts if the server really is a realm. */
@@ -43,6 +44,8 @@ public final class Session {
 
     /** Null outside of a world. */
     public static Notebook getNotebook() { return notebook; }
+    /** For the book. Stays after leaving, because the book can still be open then. */
+    public static Notebook getShown() { return notebook != null ? notebook : shown; }
     public static Map<Item, Long> getCarried() { return carried; }
     public static void setRealm(long id) { realm = id; }
 
@@ -83,13 +86,14 @@ public final class Session {
     static void leave() {
         flush();
         server = null;
+        shown = notebook;
         notebook = null;
         carried = Map.of();
     }
 
     /** Call it after changing a project. */
     public static void changed() {
-        if (saveIn < 0) saveIn = DELAY;
+        if (notebook != null && saveIn < 0) saveIn = DELAY;
     }
 
     static void tick(Minecraft client) {
