@@ -1,0 +1,72 @@
+package me.tinyoverflow.buildbook.settings;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Supplier;
+import me.tinyoverflow.bookbinder.api.Area;
+import me.tinyoverflow.bookbinder.api.BookInfo;
+import me.tinyoverflow.bookbinder.api.BookbinderMod;
+import me.tinyoverflow.bookbinder.api.Pen;
+import me.tinyoverflow.bookbinder.api.settings.Setting;
+import me.tinyoverflow.bookbinder.api.settings.SettingValue;
+import me.tinyoverflow.bookbinder.api.settings.SettingsChapter;
+import me.tinyoverflow.bookbinder.api.widget.BookWidget;
+import me.tinyoverflow.bookbinder.api.widget.Length;
+import me.tinyoverflow.buildbook.ItemIds;
+import me.tinyoverflow.buildbook.NoteHud;
+import me.tinyoverflow.buildbook.book.BuildScreen;
+import me.tinyoverflow.buildbook.core.Amounts;
+import net.minecraft.network.chat.Component;
+
+/** The chapter in the book with all settings. */
+public final class BuildbookSettings implements BookbinderMod {
+    private static Component text(String key) {
+        return Component.translatable("buildbook.settings." + key);
+    }
+
+    private static <E extends Enum<E>> Setting<E> choice(String key, SettingValue<E> value) {
+        return Setting.choice(text(key), List.of(value.getDefault().getDeclaringClass().getEnumConstants()), it -> text(key + "." + it.name().toLowerCase(Locale.ROOT)), value);
+    }
+
+    @Override
+    public SettingsChapter createSettings() {
+        var chapter = new SettingsChapter();
+        chapter.addCategory("note", text("note.category")).setDescription(text("note.category.description"))
+            .add(choice("note", Config.NOTE).setDescription(it -> text("note." + it.name().toLowerCase(Locale.ROOT) + ".description")).setPreview(Preview::new),
+                choice("side", Config.SIDE).setDescription(text("side.description")).setVisible(() -> Config.NOTE.get() != Config.Note.OFF));
+        chapter.addCategory("site", text("site")).setDescription(text("site.description"))
+            .add(Setting.toggle(text("camera"), Config.CAMERA).setDescription(text("camera.description")));
+        return chapter;
+    }
+
+    @Override
+    public List<BookInfo> getBooks() {
+        return List.of(BookInfo.of(BuildScreen.ID, Component.translatable("buildbook.title"))
+            .withTab(BuildScreen.NOTE, Component.translatable("buildbook.note")).withTab(BuildScreen.PROJECTS, Component.translatable("buildbook.projects")));
+    }
+
+    /** The note with two materials. */
+    private static final class Preview extends BookWidget {
+        private static final List<NoteHud.Line> LINES = List.of(line("minecraft:oak_planks", new Amounts(192, 96, 0, 32, 20)), line("minecraft:glass", new Amounts(64, 10, 0, 8, 0)));
+        private final Supplier<Config.Note> style;
+
+        Preview(Supplier<Config.Note> style) {
+            super(new Area(0, 0, 120, 60));
+            this.style = style;
+            setWidth(Length.FILL);
+        }
+
+        private static NoteHud.Line line(String item, Amounts amounts) {
+            return new NoteHud.Line(item, null, null, amounts);
+        }
+
+        @Override
+        public void draw(Pen pen, float delta) {
+            if (style.get() == Config.Note.OFF) return;
+            // In the main menu there are no items yet, so they are only looked up here.
+            var lines = LINES.stream().map(it -> new NoteHud.Line(it.item(), ItemIds.icon(it.item()), ItemIds.name(it.item()).getString(), it.amounts())).toList();
+            var content = new NoteHud.Content(text("preview").getString(), 64, lines, 0, false);
+            NoteHud.draw(pen.getGraphics(), content, getArea().x() + (getArea().w() - NoteHud.width(content)) / 2, getArea().y() + 2, style.get() == Config.Note.PAPER);
+        }
+    }
+}

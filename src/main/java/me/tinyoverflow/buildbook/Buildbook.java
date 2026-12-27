@@ -1,11 +1,65 @@
 package me.tinyoverflow.buildbook;
 
+import me.tinyoverflow.buildbook.book.BuildScreen;
+import me.tinyoverflow.buildbook.book.Parts;
+import me.tinyoverflow.buildbook.compat.Schematics;
+import me.tinyoverflow.buildbook.compat.Stock;
+import me.tinyoverflow.buildbook.site.CornerPicker;
+import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class Buildbook implements ClientModInitializer {
     public static final String ID = "buildbook";
+    public static final Logger LOGGER = LoggerFactory.getLogger("Buildbook");
+
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(ID, path);
+    }
 
     @Override
     public void onInitializeClient() {
+        Parts.register();
+        Keys.register();
+        Sites.register();
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
+            // The other mods are ready now.
+            Stock.find();
+            Schematics.find();
+        });
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> Session.flush());
+        ClientPlayConnectionEvents.JOIN.register((listener, sender, client) -> Session.join(client));
+        ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> client.execute(Buildbook::leave));
+        ClientTickEvents.END_CLIENT_TICK.register(Buildbook::tick);
+        HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("note"), NoteHud::draw);
+    }
+
+    private static void leave() {
+        CornerPicker.stop();
+        Fetching.stop();
+        Announcer.reset();
+        Session.leave();
+    }
+
+    private static void tick(Minecraft client) {
+        Session.tick(client);
+        Keys.tick(client);
+        if (Session.getNotebook() == null || client.player == null) return;
+        CornerPicker.tick(client);
+        Sites.tick(client);
+        Fetching.tick();
+        Announcer.tick(client);
+    }
+
+    static void openBook(Minecraft client) {
+        if (Session.getNotebook() != null && client.player != null) client.gui.setScreen(new BuildScreen());
     }
 }
