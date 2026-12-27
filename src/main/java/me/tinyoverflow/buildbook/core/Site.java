@@ -59,16 +59,19 @@ public abstract sealed class Site {
 
     /** A schematic that another mod has placed in the world. */
     public static final class Plan extends Site {
+        private final Place place;
         private final UUID id;
         private String name;
         /** The keys are up to the caller. */
         private final Map<Long, Tally> sections = new HashMap<>();
 
-        public Plan(UUID id, String name) {
+        public Plan(Place place, UUID id, String name) {
+            this.place = place;
             this.id = id;
             this.name = name;
         }
 
+        public Place getPlace() { return place; }
         public UUID getId() { return id; }
         /** What it was called the last time it was there. */
         public String getName() { return name; }

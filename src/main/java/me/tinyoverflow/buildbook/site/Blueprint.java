@@ -1,5 +1,6 @@
 package me.tinyoverflow.buildbook.site;
 
+import it.unimi.dsi.fastutil.shorts.ShortArrayList;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -15,7 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class Blueprint {
     private static final class Part {
         /** 12 bits: y, z and x inside of the section. */
-        private final List<Short> places = new ArrayList<>();
+        private final ShortArrayList places = new ShortArrayList();
         private final List<BlockState> states = new ArrayList<>();
     }
 
@@ -46,7 +47,7 @@ public final class Blueprint {
         var tally = new Tally();
         if (part == null) return tally;
         for (int i = 0; i < part.places.size(); i++) {
-            int place = part.places.get(i);
+            int place = part.places.getShort(i);
             var match = BlockItems.compare(blocks.get(place & 15, place >> 8, place >> 4 & 15), part.states.get(i));
             match.contents().items().forEach((item, count) -> tally.add(item, count, match.wrong() ? count : 0));
         }

@@ -11,7 +11,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import me.tinyoverflow.buildbook.core.Notebook;
 import net.minecraft.nbt.CompoundTag;
@@ -30,8 +30,8 @@ public final class NotebookStore {
     private static final Logger LOGGER = LoggerFactory.getLogger("Buildbook");
 
     private final Path folder;
-    /** Servers whose file has to stay as it is. */
-    private final Set<String> readOnly = ConcurrentHashMap.newKeySet();
+    /** Servers whose file has to stay as it is. True if the player already knows that nothing is saved. */
+    private final Map<String, Boolean> readOnly = new ConcurrentHashMap<>();
 
     public NotebookStore(Path folder) {
         this.folder = folder;
@@ -51,7 +51,7 @@ public final class NotebookStore {
                 return new Loaded(NotebookNbt.read(NbtIo.readCompressed(source, NbtAccounter.unlimitedHeap())), source == file ? null : Problem.BACKUP_USED);
             } catch (NotebookNbt.NewerVersion e) {
                 LOGGER.error("{} is from a newer version of Buildbook", source, e);
-                readOnly.add(server);
+                readOnly.put(server, true);
                 return empty(Problem.NEWER_VERSION);
             } catch (Exception e) {
                 LOGGER.error("{} is damaged", source, e);
@@ -59,7 +59,7 @@ public final class NotebookStore {
                     Files.move(source, beside(source, ".broken-" + System.currentTimeMillis()));
                 } catch (IOException e2) {
                     LOGGER.error("{} could not be renamed", source, e2);
-                    readOnly.add(server);
+                    readOnly.put(server, false);
                 }
             }
         }
@@ -73,7 +73,8 @@ public final class NotebookStore {
 
     /** What {@link NotebookNbt#write} has made. */
     public boolean save(String server, CompoundTag tag) {
-        if (readOnly.contains(server)) return true;
+        Boolean known = readOnly.get(server);
+        if (known != null) return known;
         Path file = file(server);
         try {
             Files.createDirectories(folder);

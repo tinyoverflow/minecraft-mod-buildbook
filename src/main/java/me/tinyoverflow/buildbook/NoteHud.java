@@ -39,7 +39,15 @@ public final class NoteHud {
     /** They move, so each material needs its own. */
     private static final Map<String, SegmentedBar> BARS = new HashMap<>();
 
+    /** Only made once per tick. */
+    private static Content current;
+    private static Project shown;
+
     private NoteHud() {}
+
+    static void tick() {
+        current = null;
+    }
 
     public static Content of(Project project) {
         record Open(Material material, Amounts amounts) {}
@@ -57,7 +65,9 @@ public final class NoteHud {
         if (project.getMaterials().isEmpty()) return;
         // The debug screen has its own texts there.
         if (client.gui.hud.getDebugOverlay().showDebugScreen()) return;
-        var content = of(project);
+        if (current == null || shown != project) current = of(project);
+        shown = project;
+        var content = current;
         int width = width(content);
         int x = Config.SIDE.get() == Config.Side.LEFT ? MARGIN : g.guiWidth() - MARGIN - width;
         draw(g, content, x, Math.max(MARGIN, Math.min(TOP, g.guiHeight() - height(content) - 50)), Config.NOTE.get() == Config.Note.PAPER);

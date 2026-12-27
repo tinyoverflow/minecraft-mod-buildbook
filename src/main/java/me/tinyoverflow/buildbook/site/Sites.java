@@ -20,6 +20,7 @@ import me.tinyoverflow.buildbook.core.Material;
 import me.tinyoverflow.buildbook.core.Project;
 import me.tinyoverflow.buildbook.core.Section;
 import me.tinyoverflow.buildbook.core.Site;
+import me.tinyoverflow.buildbook.count.Aging;
 import me.tinyoverflow.buildbook.count.BlockItems;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.minecraft.client.Minecraft;
@@ -75,12 +76,17 @@ public final class Sites {
         return false;
     }
 
+    /** Null if the schematic is not in this world. The worlds of a server can have the same schematics at the same place. */
+    private static Known known(Site.Plan plan) {
+        return plan.getPlace().equals(place) ? PLANS.get(plan.getId()) : null;
+    }
+
     private static boolean touches(Site site, long section) {
         return switch (site) {
             case null -> false;
             case Site.Corners corners -> corners.getPlace().equals(place) && corners.getBox().touches(SectionPos.x(section), SectionPos.y(section), SectionPos.z(section));
             case Site.Plan plan -> {
-                Known known = PLANS.get(plan.getId());
+                Known known = known(plan);
                 yield known != null && known.blueprint != null && known.blueprint.has(section);
             }
         };
@@ -92,7 +98,7 @@ public final class Sites {
             case Site.Corners corners when corners.getPlace().equals(place) -> sectionsOf(corners.getBox());
             case Site.Corners corners -> Set.of();
             case Site.Plan plan -> {
-                Known known = PLANS.get(plan.getId());
+                Known known = known(plan);
                 yield known == null || known.blueprint == null ? Set.of() : known.blueprint.getSections();
             }
         };
@@ -144,7 +150,7 @@ public final class Sites {
     /** Looks for what the player has done in Litematica. */
     private static void findPlans() {
         var used = new HashMap<UUID, Site.Plan>();
-        for (Project project : Session.getNotebook().getProjects()) if (project.getSite() instanceof Site.Plan plan) used.put(plan.getId(), plan);
+        for (Project project : Session.getNotebook().getProjects()) if (project.getSite() instanceof Site.Plan plan && plan.getPlace().equals(place)) used.put(plan.getId(), plan);
         if (used.isEmpty()) {
             PLANS.clear();
             return;
@@ -156,7 +162,7 @@ public final class Sites {
             var placement = placements.get(id);
             if (placement == null) return;
             for (Project project : Session.getNotebook().getProjects()) {
-                if (!(project.getSite() instanceof Site.Plan plan) || !plan.getId().equals(id) || plan.getName().equals(placement.name())) continue;
+                if (!(project.getSite() instanceof Site.Plan plan) || known(plan) != PLANS.get(id) || plan.getName().equals(placement.name())) continue;
                 plan.setName(placement.name());
                 Session.changed();
             }
@@ -179,7 +185,7 @@ public final class Sites {
             boolean moved = known.blueprint != null;
             known.blueprint = read.join();
             for (Project project : Session.getNotebook().getProjects()) {
-                if (!(project.getSite() instanceof Site.Plan plan) || !plan.getId().equals(id)) continue;
+                if (!(project.getSite() instanceof Site.Plan plan) || known(plan) != known) continue;
                 if (moved) plan.clear();
                 else plan.retain(known.blueprint.getSections());
                 project.plan(known.blueprint.getNeeded());
@@ -232,7 +238,7 @@ public final class Sites {
             site.put(section, new Section(now));
             return true;
         }
-        if (!known.update(now)) return false;
+        if (!known.update(now, Aging::isSame)) return false;
         site.updated();
         return true;
     }
@@ -289,7 +295,7 @@ public final class Sites {
 
     /** The schematic decides about materials and amounts as soon as it is read. */
     public static void choose(Project project, Schematics.Placement placement) {
-        project.setSite(new Site.Plan(placement.id(), placement.name()));
+        project.setSite(new Site.Plan(place, placement.id(), placement.name()));
         PLANS.remove(placement.id());
         findPlans();
         finish();

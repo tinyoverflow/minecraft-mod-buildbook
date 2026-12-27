@@ -45,12 +45,14 @@ public final class Buildbook implements ClientModInitializer {
     private static void leave() {
         CornerPicker.stop();
         Fetching.stop();
+        NoteHud.tick();
         Announcer.reset();
         Session.leave();
     }
 
     private static void tick(Minecraft client) {
         Session.tick(client);
+        NoteHud.tick();
         Keys.tick(client);
         if (Session.getNotebook() == null || client.player == null) return;
         CornerPicker.tick(client);

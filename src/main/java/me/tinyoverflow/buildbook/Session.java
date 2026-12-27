@@ -75,7 +75,8 @@ public final class Session {
 
     private static String serverId(Minecraft client) {
         var local = client.getSingleplayerServer();
-        if (local != null) return "singleplayer:" + local.getWorldPath(LevelResource.ROOT).normalize().getFileName();
+        // A new world often gets the name of one that was deleted.
+        if (local != null) return "singleplayer:" + local.getWorldPath(LevelResource.ROOT).normalize().getFileName() + ":" + local.overworld().getSeed();
         var data = client.getCurrentServer();
         if (data == null) return "unknown";
         if (data.isRealm()) return "realm:" + realm;

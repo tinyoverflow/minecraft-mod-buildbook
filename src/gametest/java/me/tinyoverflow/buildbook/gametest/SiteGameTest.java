@@ -134,6 +134,10 @@ public final class SiteGameTest implements FabricClientGameTest {
         command.accept("setblock 1 " + FLOOR + " 8 minecraft:oak_door[half=lower]");
         command.accept("setblock 1 " + (FLOOR + 1) + " 8 minecraft:oak_door[half=upper]");
         expect(player, "minecraft:oak_door", 1, "A door has two blocks");
+        player.run(client -> active().add("minecraft:cut_copper", 4));
+        command.accept("fill 0 " + FLOOR + " 9 1 " + FLOOR + " 9 minecraft:cut_copper");
+        command.accept("setblock 0 " + FLOOR + " 9 minecraft:waxed_exposed_cut_copper");
+        expect(player, "minecraft:cut_copper", 2, "Old copper");
         player.open();
         player.context().takeScreenshot("site-note");
         player.tab(BuildScreen.PROJECTS);
@@ -166,6 +170,14 @@ public final class SiteGameTest implements FabricClientGameTest {
         command.accept("damage @p 1");
         player.context().waitTicks(5);
         player.run(client -> check(!CornerPicker.isActive() && client.getCameraEntity() == client.player && client.gui.screen() == null, "Damage does not stop the camera"));
+        // Golden hearts protect the health, but not the camera.
+        command.accept("effect give @p minecraft:absorption 60 1");
+        player.context().waitTicks(20);
+        player.run(client -> CornerPicker.start(active()));
+        player.context().waitTicks(5);
+        command.accept("damage @p 1");
+        player.context().waitTicks(5);
+        player.run(client -> check(!CornerPicker.isActive(), "Damage does not stop the camera with golden hearts"));
         player.run(client -> CornerPicker.start(active()));
         player.context().waitTicks(5);
     }

@@ -87,10 +87,18 @@ public final class NotebookNbt {
         return project;
     }
 
+    private static void write(CompoundTag tag, Site.Place place) {
+        tag.putString("dimension", place.dimension());
+        tag.putLong("seed", place.seed());
+    }
+
+    private static Site.Place readPlace(CompoundTag tag) {
+        return new Site.Place(tag.getString("dimension").orElseThrow(), tag.getLong("seed").orElseThrow());
+    }
+
     private static CompoundTag write(Site.Corners site) {
         var tag = new CompoundTag();
-        tag.putString("dimension", site.getPlace().dimension());
-        tag.putLong("seed", site.getPlace().seed());
+        write(tag, site.getPlace());
         Box box = site.getBox();
         tag.putIntArray("box", new int[] {box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()});
         var sections = new ListTag();
@@ -100,15 +108,7 @@ public final class NotebookNbt {
             var palette = new ListTag();
             section.getPalette().forEach(it -> palette.add(StringTag.valueOf(it.toString())));
             entry.put("palette", palette);
-            short[] before = section.getBefore();
-            if (before != null) {
-                var bytes = new byte[before.length * 2];
-                for (int i = 0; i < before.length; i++) {
-                    bytes[2 * i] = (byte) (before[i] >> 8);
-                    bytes[2 * i + 1] = (byte) before[i];
-                }
-                entry.putByteArray("before", bytes);
-            }
+            if (section.getBytes() != null) entry.putByteArray("before", section.getBytes());
             entry.put("tally", write(section.getTally()));
             sections.add(entry);
         });
@@ -119,7 +119,7 @@ public final class NotebookNbt {
     private static Site.Corners readCorners(CompoundTag tag) {
         int[] box = tag.getIntArray("box").orElseThrow();
         if (box.length != 6) throw new IllegalArgumentException("A box has six numbers, not " + box.length);
-        var site = new Site.Corners(new Site.Place(tag.getString("dimension").orElseThrow(), tag.getLong("seed").orElseThrow()),
+        var site = new Site.Corners(readPlace(tag),
             Box.between(box[0], box[1], box[2], box[3], box[4], box[5]));
         for (CompoundTag entry : tags(tag, "sections")) {
             var palette = new ArrayList<Contents>();
@@ -134,6 +134,7 @@ public final class NotebookNbt {
 
     private static CompoundTag write(Site.Plan site) {
         var tag = new CompoundTag();
+        write(tag, site.getPlace());
         tag.putString("id", site.getId().toString());
         tag.putString("name", site.getName());
         var sections = new ListTag();
@@ -148,7 +149,7 @@ public final class NotebookNbt {
     }
 
     private static Site.Plan readPlan(CompoundTag tag) {
-        var site = new Site.Plan(UUID.fromString(tag.getString("id").orElseThrow()), tag.getString("name").orElseThrow());
+        var site = new Site.Plan(readPlace(tag), UUID.fromString(tag.getString("id").orElseThrow()), tag.getString("name").orElseThrow());
         for (CompoundTag entry : tags(tag, "sections")) site.put(entry.getLong("key").orElseThrow(), readTally(entry.getCompoundOrEmpty("tally")));
         return site;
     }

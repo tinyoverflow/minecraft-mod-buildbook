@@ -106,15 +106,17 @@ public final class BlockItems {
         if (placed == planned) return new Match(wanted, false);
         // The other half of a bed is where this one should be.
         if (placed.getBlock() == planned.getBlock() && isSecondPart(placed)) return new Match(wanted, true);
-        Contents there = of(placed).common(wanted);
+        Contents now = of(placed);
+        Contents there = Aging.isSame(wanted, now) ? wanted : now.common(wanted);
         return there.isEmpty() ? Match.NONE : new Match(there, !isSameWay(placed, planned, there.equals(wanted)));
     }
 
     private static boolean isSameWay(BlockState placed, BlockState planned, boolean complete) {
         // A torch on the wall instead of the ground, for example. Pots and candles can still be missing their second item.
-        if (placed.getBlock() != planned.getBlock()) return !complete;
+        boolean aged = complete && !of(placed).equals(of(planned)) && Aging.isSame(of(planned), of(placed));
+        if (placed.getBlock() != planned.getBlock() && !aged) return !complete;
         for (Property<?> property : planned.getProperties()) {
-            if (!DIRECTIONS.contains(property.getName()) || placed.getValue(property).equals(planned.getValue(property))) continue;
+            if (!DIRECTIONS.contains(property.getName()) || !placed.hasProperty(property) || placed.getValue(property).equals(planned.getValue(property))) continue;
             if (property == BlockStateProperties.SLAB_TYPE && !complete) continue;
             // A large chest needs its other half first.
             if (property == BlockStateProperties.CHEST_TYPE && (placed.getValue(property) == ChestType.SINGLE || planned.getValue(property) == ChestType.SINGLE)) continue;

@@ -14,6 +14,9 @@ class SectionTest {
     private static final Contents SLAB = Contents.of("slab", 1);
     private static final Contents SLABS = Contents.of("slab", 2);
 
+    private static final Contents DIRT = Contents.of("dirt", 1);
+    private static final Contents GRASS = Contents.of("grass", 1);
+
     private final Contents[] world = new Contents[Section.SIZE];
 
     SectionTest() {
@@ -21,7 +24,7 @@ class SectionTest {
     }
 
     private int built(Section section, String item) {
-        section.update(world);
+        section.update(world, (old, now) -> old.equals(DIRT) && now.equals(GRASS));
         return section.getTally().get(item).built();
     }
 
@@ -71,13 +74,27 @@ class SectionTest {
     }
 
     @Test
+    void whatChangesByItselfIsNotBuilt() {
+        world[0] = DIRT;
+        var section = new Section(world);
+        world[0] = GRASS;
+        assertEquals(0, built(section, "grass"));
+        world[0] = DIRT;
+        assertEquals(0, built(section, "dirt"));
+        world[0] = Contents.NOTHING;
+        built(section, "dirt");
+        world[0] = GRASS;
+        assertEquals(1, built(section, "grass"));
+    }
+
+    @Test
     void saysWhetherSomethingChanged() {
         world[0] = STONE;
         var section = new Section(world);
-        assertFalse(section.update(world));
+        assertFalse(section.update(world, (old, now) -> old.equals(DIRT) && now.equals(GRASS)));
         world[0] = Contents.NOTHING;
         // Nothing is counted, but the file has to know that the old block is gone.
-        assertTrue(section.update(world));
-        assertFalse(section.update(world));
+        assertTrue(section.update(world, (old, now) -> old.equals(DIRT) && now.equals(GRASS)));
+        assertFalse(section.update(world, (old, now) -> old.equals(DIRT) && now.equals(GRASS)));
     }
 }

@@ -1,11 +1,11 @@
 package me.tinyoverflow.buildbook.core;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiPredicate;
 
 /**
  * 16 x 16 x 16 blocks of a site. Remembers what stood there before the building began, because that does not count.
@@ -19,6 +19,8 @@ public final class Section {
     /** Index in the palette for every block, null if there was nothing at all. */
     private short[] before;
     private Tally tally = new Tally();
+    /** What {@link #getBytes} has made, null if something has changed since. */
+    private byte[] bytes;
 
     /** @param now what stands there, {@link #SIZE} long */
     public Section(Contents[] now) {
@@ -53,6 +55,7 @@ public final class Section {
     private void set(int block, short index) {
         if (before == null) before = new short[SIZE];
         before[block] = index;
+        bytes = null;
     }
 
     private short indexOf(Contents contents) {
@@ -62,8 +65,12 @@ public final class Section {
         return (short) (palette.size() - 1);
     }
 
-    /** Counts what was built, from what stands there now. True if something is different from the last time. */
-    public boolean update(Contents[] now) {
+    /**
+     * Counts what was built, from what stands there now. True if something is different from the last time.
+     *
+     * @param same whether an old block has turned into the new one all by itself
+     */
+    public boolean update(Contents[] now, BiPredicate<Contents, Contents> same) {
         var fresh = new Tally();
         boolean forgotten = false;
         var counts = new HashMap<String, Integer>();
@@ -75,10 +82,10 @@ public final class Section {
                 continue;
             }
             Contents old = palette.get(index);
-            if (old.equals(here)) continue;
+            if (old.equals(here) || same.test(old, here)) continue;
             Contents still = old.common(here);
             if (!still.equals(old)) {
-                before[i] = indexOf(still);
+                set(i, indexOf(still));
                 forgotten = true;
             }
             here.items().forEach((item, count) -> {
@@ -107,6 +114,16 @@ public final class Section {
 
     public Tally getTally() { return tally; }
     public List<Contents> getPalette() { return List.copyOf(palette); }
-    /** Null if there was nothing. */
-    public short[] getBefore() { return before == null ? null : Arrays.copyOf(before, SIZE); }
+    /** The index in the palette for every block, two bytes each. Null if there was nothing. Do not change it. */
+    public byte[] getBytes() {
+        if (bytes == null && before != null) {
+            var all = new byte[SIZE * 2];
+            for (int i = 0; i < SIZE; i++) {
+                all[2 * i] = (byte) (before[i] >> 8);
+                all[2 * i + 1] = (byte) before[i];
+            }
+            bytes = all;
+        }
+        return bytes;
+    }
 }

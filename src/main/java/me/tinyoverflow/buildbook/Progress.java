@@ -8,6 +8,7 @@ import me.tinyoverflow.buildbook.core.Amounts;
 import me.tinyoverflow.buildbook.core.Material;
 import me.tinyoverflow.buildbook.core.Project;
 import me.tinyoverflow.buildbook.core.Site;
+import me.tinyoverflow.buildbook.count.Aging;
 import net.minecraft.world.item.Item;
 
 /** How far the projects are, from what is built, carried and stored right now. */
@@ -36,8 +37,17 @@ public final class Progress {
     public static Amounts of(Project project, Material material) {
         Site site = siteOf(project);
         Item item = ItemIds.find(material.getItem());
-        return Amounts.of(material, site == null ? 0 : site.getTally().get(material.getItem()).built(),
+        return Amounts.of(material, built(project, site, material),
             Session.getCarried().getOrDefault(item, 0L), Stock.count(item));
+    }
+
+    private static int built(Project project, Site site, Material material) {
+        return switch (site) {
+            case null -> 0;
+            // The schematic already knows what every block should be.
+            case Site.Plan plan -> plan.getTally().get(material.getItem()).built();
+            case Site.Corners corners -> Aging.built(project, material.getItem(), corners.getTally());
+        };
     }
 
     public static Amounts of(Project project) {

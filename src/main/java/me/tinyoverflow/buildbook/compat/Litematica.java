@@ -22,7 +22,7 @@ final class Litematica implements Schematics.Source {
     /** Where a part of a placement is and how it is turned. */
     private record Region(String name, BlockPos position, Rotation rotation, Mirror mirror) {}
 
-    private record State(BlockPos origin, Rotation rotation, Mirror mirror, List<Region> regions) {}
+    private record State(BlockPos origin, Rotation rotation, Mirror mirror, List<Region> regions, long modified) {}
 
     Litematica() {
         // Fails right away if these are missing, and not only when the player needs them.
@@ -34,7 +34,7 @@ final class Litematica implements Schematics.Source {
         for (SubRegionPlacement it : placement.getAllSubRegionsPlacements()) {
             if (it.isEnabled()) regions.add(new Region(it.getName(), it.getPos().immutable(), it.getRotation(), it.getMirror()));
         }
-        return new State(placement.getOrigin().immutable(), placement.getRotation(), placement.getMirror(), regions);
+        return new State(placement.getOrigin().immutable(), placement.getRotation(), placement.getMirror(), regions, placement.getSchematic().getMetadata().getTimeModified());
     }
 
     @Override

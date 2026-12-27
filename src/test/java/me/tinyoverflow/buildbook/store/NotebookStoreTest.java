@@ -26,12 +26,12 @@ class NotebookStoreTest {
         var site = new Site.Corners(new Site.Place("minecraft:overworld", -5L), Box.between(5, 0, 5, -5, 9, 0));
         var section = new Section(now);
         now[1] = Contents.of("minecraft:glass", 1);
-        section.update(now);
+        section.update(now, (old, here) -> false);
         site.put(-7L, section);
         tower.setSite(site);
         tower.add("minecraft:glass", 96).setTicked(true);
         var wall = Project.create("");
-        var plan = new Site.Plan(UUID.randomUUID(), "Mauer");
+        var plan = new Site.Plan(new Site.Place("minecraft:overworld", 7), UUID.randomUUID(), "Mauer");
         plan.put(3L, new Tally().add("minecraft:lantern", 5, 2));
         wall.setSite(plan);
         wall.add("minecraft:lantern", 48).setPlanned(true);
@@ -53,7 +53,7 @@ class NotebookStoreTest {
         assertTrue(tower.getMaterials().getFirst().isTicked());
         assertEquals(1, tower.getSite().getTally().get("minecraft:glass").built());
         var section = ((Site.Corners) tower.getSite()).getSection(-7L);
-        assertEquals(2, section.getPalette().get(section.getBefore()[4095]).count("minecraft:stone_slab"));
+        assertEquals(2, section.getPalette().get(section.getBytes()[2 * 4095 + 1]).count("minecraft:stone_slab"));
         var wall = loaded.notebook().getActive();
         assertTrue(wall.getMaterials().getFirst().isPlanned());
         assertEquals(new Tally.Count(5, 2), wall.getSite().getTally().get("minecraft:lantern"));
