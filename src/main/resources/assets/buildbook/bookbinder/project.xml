@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Page xmlns="bookbinder" xmlns:my="buildbook" Title="{Text buildbook.edit}">
+    <Column Gap="5">
+        <Row Gap="4">
+            <my:project_icon Name="icon" Project="{Binding selected}"/>
+            <TextInput Name="name" Text="{Binding name}" Hint="{Text buildbook.name}" MaxLength="60" Width="*"/>
+            <my:site_button Name="site" Project="{Binding selected}"/>
+        </Row>
+        <my:legend Of="{Binding selected}"/>
+        <Row Gap="3">
+            <SearchField Hint="{Text buildbook.materials.search}" Text="{Binding materialQuery}" Order="{Binding materialOrder}" Width="*">
+                <SortField Name="{Text buildbook.sort.added}"/>
+                <SortField Name="{Text buildbook.sort.name}"/>
+                <SortField Name="{Text buildbook.sort.amount}" Descending="True"/>
+            </SearchField>
+            <my:add_item Name="add" Project="{Binding selected}" Added="{Binding add}"/>
+        </Row>
+        <EntryView Name="materials" Items="{Binding materials}" EntryHeight="28" Height="*"
+                   EmptyTitle="{Binding emptyTitle}" EmptyText="{Binding emptyText}">
+            <Entry Tooltip="{Binding tooltip}">
+                <Row Gap="5" Height="*">
+                    <ItemIcon Item="{Binding icon}"/>
+                    <Column Gap="1" Width="*">
+                        <Row Gap="3">
+                            <TextLine Text="{Binding name}" Query="{Binding $root.materialQuery}" Width="*"/>
+                            <my:remove Tooltip="{Text buildbook.material.remove}" Question="{Text buildbook.remove.question}" Explanation="{Binding removeText}"
+                                       Confirm="{Text buildbook.remove.confirm}" Click="{Binding remove}" Small="True" Visible="{Binding !planned}"/>
+                        </Row>
+                        <Row Gap="3">
+                            <TextLine Text="{Binding stacks}" Style="Muted" Width="*"/>
+                            <NumberField Label="{Text buildbook.goal}" Value="{Binding goal}" Min="1" Max="999999" BigStep="{Binding stackSize}"
+                                         BigStepTooltip="{Text buildbook.goal.stack}" Visible="{Binding !planned}"/>
+                            <TextLine Text="{Binding amount}" Style="Number" Visible="{Binding planned}"/>
+                        </Row>
+                    </Column>
+                </Row>
+            </Entry>
+        </EntryView>
+        <Row Gap="4">
+            <TextButton Name="activate" Text="{Binding activateLabel}" Click="{Binding activate}" Enabled="{Binding inactive}" Style="Primary" Width="*"/>
+            <my:remove Name="delete" Tooltip="{Text buildbook.delete}" Question="{Text buildbook.delete.question}" Explanation="{Binding deleteText}"
+                       Confirm="{Text buildbook.delete.confirm}" Click="{Binding delete}" Enabled="{Binding removable}"/>
+        </Row>
+    </Column>
+</Page>

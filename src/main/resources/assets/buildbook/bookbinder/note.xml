@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Page xmlns="bookbinder" xmlns:my="buildbook">
+    <Column Gap="4">
+        <my:project_title/>
+        <Row Gap="3">
+            <SearchField Hint="{Text buildbook.search}" Text="{Binding query}" Order="{Binding order}" Width="*">
+                <SortField Name="{Text buildbook.sort.added}"/>
+                <SortField Name="{Text buildbook.sort.name}"/>
+                <SortField Name="{Text buildbook.sort.progress}" Descending="True"/>
+                <SortField Name="{Text buildbook.sort.missing}" Descending="True"/>
+            </SearchField>
+            <my:add_item Name="add" Project="{Binding project}" Added="{Binding add}"/>
+        </Row>
+        <EntryView Name="list" Items="{Binding materials}" Selected="{Binding selected}" EntryHeight="24" Padding="0" Height="*"
+                   EmptyTitle="{Binding emptyTitle}" EmptyText="{Binding emptyText}">
+            <Entry>
+                <my:material_row Material="{Binding .}" Query="{Binding $root.query}" Height="*"/>
+            </Entry>
+        </EntryView>
+    </Column>
+</Page>

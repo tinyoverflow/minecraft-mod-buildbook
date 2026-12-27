@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Page xmlns="bookbinder" xmlns:my="buildbook" Title="{Binding name}">
+    <Column Gap="6">
+        <Row Gap="5">
+            <ItemIcon Item="{Binding icon}"/>
+            <Column Gap="1" Width="*">
+                <TextLine Text="{Text buildbook.goal}"/>
+                <TextLine Text="{Binding stacks}" Style="Muted"/>
+            </Column>
+            <NumberField Name="goal" Label="{Text buildbook.goal}" Value="{Binding goal}" Min="1" Max="999999" BigStep="{Binding stackSize}"
+                         BigStepTooltip="{Text buildbook.goal.stack}" Visible="{Binding !planned}"/>
+            <TextLine Text="{Binding amount}" Style="Number" Visible="{Binding planned}"/>
+        </Row>
+        <my:legend Of="{Binding selected}"/>
+        <my:containers Name="containers" Item="{Binding item}" Height="*" Visible="{Binding !stashbookMissing}"/>
+        <Column Gap="3" Height="*" Visible="{Binding stashbookMissing}">
+            <Spacer/>
+            <TextLine Text="{Text buildbook.containers}" Style="Heading"/>
+            <Paragraph Text="{Text buildbook.containers.missing}" Style="Muted"/>
+        </Column>
+        <Row Gap="4">
+            <TextButton Name="tick" Text="{Binding tickLabel}" Click="{Binding tick}" Enabled="{Binding tickable}" Width="*"/>
+            <my:remove Name="remove" Tooltip="{Binding removeTooltip}" Question="{Text buildbook.remove.question}" Explanation="{Binding removeText}"
+                       Confirm="{Text buildbook.remove.confirm}" Click="{Binding remove}" Enabled="{Binding !planned}"/>
+        </Row>
+    </Column>
+</Page>
