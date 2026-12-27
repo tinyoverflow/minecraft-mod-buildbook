@@ -1,0 +1,12 @@
+[
+  { "file": "note.jpg", "featured": true, "title": "What is missing", "description": "A small note on your screen shows what your build still needs." },
+  { "file": "list.png", "title": "Shopping list", "description": "Built, carried, stored or missing: the bars show where your materials are." },
+  { "file": "projects.png", "title": "Projects", "description": "Every build has its own list, name and icon." },
+  { "file": "camera.jpg", "title": "Building site", "description": "Fly to two corners, and Buildbook counts what you place in between." },
+  { "file": "plan.jpg", "title": "With Litematica", "description": "A schematic becomes your list, and every block is checked." },
+  { "file": "wrong.png", "title": "Placed wrong", "description": "A red exclamation mark shows that some blocks are turned the wrong way." },
+  { "file": "fetch.jpg", "title": "With Stashbook", "description": "One key highlights the containers that have what you need." },
+  { "file": "fetch-slots.png", "title": "What to take", "description": "The items you need are marked in the open container." },
+  { "file": "dark.png", "title": "Dark design", "description": "Or use the textures of your resource pack." },
+  { "file": "settings.png", "title": "Settings", "description": "On paper or plain, left or right, or not at all." }
+]
