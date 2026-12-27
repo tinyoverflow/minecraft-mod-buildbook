@@ -32,9 +32,8 @@ public final class CornerPicker {
     /** Blocks that the camera can be away from the player, and that it can see. */
     static final int RANGE = 128;
     private static final int WIDTH = 150;
-    private static final int GREEN = 0x4aa56c;
-    private static final GizmoStyle FRAME = GizmoStyle.strokeAndFill(0xff000000 | GREEN, 3, 0x22000000 | GREEN);
-    private static final GizmoStyle TARGET = GizmoStyle.stroke(0xffffffff, 2);
+    /** Bright enough to stand out from grass, also with shaders. */
+    private static final int GREEN = 0x7dffa8;
 
     private static Project project;
     private static ClientLevel level;
@@ -128,12 +127,30 @@ public final class CornerPicker {
     }
 
     private static void draw() {
-        if (target != null) Gizmos.cuboid(new AABB(target).inflate(.004), TARGET);
+        // As wide as the outline of a block, which is wider on large screens.
+        float line = Minecraft.getInstance().gameRenderer.gameRenderState().windowRenderState.appropriateLineWidth;
+        if (target != null) Gizmos.cuboid(new AABB(target).inflate(.004), GizmoStyle.stroke(0xffffffff, line));
         Box box = null;
         if (first != null) box = between(first, target == null ? first : target);
         // The old one, until there is a new corner.
         else if (project.getSite() instanceof Site.Corners site && site.getPlace().equals(Sites.getPlace())) box = site.getBox();
-        if (box != null) Gizmos.cuboid(new AABB(box.minX(), box.minY(), box.minZ(), box.maxX() + 1, box.maxY() + 1, box.maxZ() + 1).inflate(.01), FRAME);
+        if (box != null) drawFrame(new AABB(box.minX(), box.minY(), box.minZ(), box.maxX() + 1, box.maxY() + 1, box.maxZ() + 1).inflate(.01));
+    }
+
+    /** The edges are thin bars, because some shaders draw every line equally thin. */
+    private static void drawFrame(AABB box) {
+        Gizmos.cuboid(box, GizmoStyle.fill(0x38000000 | GREEN));
+        var edge = GizmoStyle.fill(0xff000000 | GREEN);
+        // About equally wide on the screen, no matter how far away.
+        double half = Math.clamp(Math.sqrt(box.distanceToSqr(Minecraft.getInstance().gameRenderer.mainCamera().position())) * .002, .012, .15);
+        // The lower edges lie on the ground instead of half inside of it.
+        for (double y : new double[] {box.minY + half, box.maxY}) {
+            for (double z : new double[] {box.minZ, box.maxZ}) Gizmos.cuboid(new AABB(box.minX, y, z, box.maxX, y, z).inflate(half), edge);
+            for (double x : new double[] {box.minX, box.maxX}) Gizmos.cuboid(new AABB(x, y, box.minZ, x, y, box.maxZ).inflate(half), edge);
+        }
+        for (double x : new double[] {box.minX, box.maxX}) for (double z : new double[] {box.minZ, box.maxZ}) {
+            Gizmos.cuboid(new AABB(x, box.minY, z, x, box.maxY, z).inflate(half), edge);
+        }
     }
 
     /** Instead of what Minecraft does with its keys. */
