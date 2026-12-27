@@ -113,6 +113,12 @@ public final class Film {
         });
     }
 
+    /** Ends the recording after an error, so that the game can close. */
+    public static void abort() {
+        running = false;
+        if (encoder != null) encoder.destroyForcibly();
+    }
+
     /** Nobody sees what happens in between. */
     public void cut(Runnable change) {
         move(.4, at -> dark = at);

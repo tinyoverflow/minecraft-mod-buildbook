@@ -156,7 +156,7 @@ public class GalleryGameTest implements FabricClientGameTest {
         context.waitTicks(20);
     }
 
-    private void walls(int from, int to, String block) {
+    void walls(int from, int to, String block) {
         fill(-4, from, -14, 4, to, -14, block);
         fill(-4, from, -8, 4, to, -8, block);
         fill(-4, from, -14, -4, to, -8, block);

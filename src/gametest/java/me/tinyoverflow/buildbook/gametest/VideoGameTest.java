@@ -63,13 +63,22 @@ public final class VideoGameTest extends GalleryGameTest {
             Shaders.use(context);
             quiet();
             view(3.5, 1.5, 158, -4);
+            if (System.getenv("VIDEO_THUMBNAIL") != null) {
+                thumbnail(Path.of(file));
+                return;
+            }
             film.start(Path.of(file));
-            byHand();
-            corners();
-            film.cut(this::prepareSchematic);
-            schematicScene();
-            film.fadeOut(1.2);
-            film.stop();
+            try {
+                byHand();
+                corners();
+                film.cut(this::prepareSchematic);
+                schematicScene();
+                film.fadeOut(1.2);
+                film.stop();
+            } catch (Throwable error) {
+                Film.abort();
+                throw error;
+            }
         }
     }
 
@@ -98,6 +107,38 @@ public final class VideoGameTest extends GalleryGameTest {
         quiet();
     }
 
+    /** Some views of a house that is only finished on the left, one second each. The last one is for the note. */
+    private void thumbnail(Path file) {
+        prepareSchematic();
+        run("clear @a");
+        house();
+        fill(1, 0, -15, 5, 8, -7, "air");
+        walls(0, 0, "stone_bricks");
+        fill(-4, 0, -14, -4, 0, -14, "oak_log");
+        fill(-4, 0, -8, -4, 0, -8, "oak_log");
+        for (int z : new int[] {-14, -8}) fill(4, 0, z, 4, 0, z, "air");
+        fill(0, 0, -8, 0, 1, -8, "air");
+        run("kill @e[type=item]");
+        player.run(client -> {
+            fi.dy.masa.litematica.config.Configs.Visuals.ENABLE_PLACEMENT_BOXES_RENDERING.setBooleanValue(false);
+            fi.dy.masa.litematica.config.Configs.Colors.SCHEMATIC_OVERLAY_COLOR_MISSING.setValueFromString("#5033B3E6");
+            Sites.choose(active(), me.tinyoverflow.buildbook.compat.Schematics.getPlacements().getFirst());
+            client.gui.hud.toggle();
+        });
+        run("gamemode spectator @a");
+        context.waitTicks(60);
+        quiet();
+        film.start(file);
+        double[][] views = {{-1.5, 0, 1, 186, -12}, {-3, .5, 1, 200, -14}, {2, .5, 2, 165, -14}, {5, 1, 1, 150, -14}, {-2, 3, 3, 188, 2}, {4, 4, 3, 155, 6}};
+        for (double[] view : views) {
+            run("tp @a " + view[0] + " " + (FLOOR + view[1]) + " " + view[2] + " " + view[3] + " " + view[4]);
+            film.hold(1);
+        }
+        player.run(client -> client.gui.hud.toggle());
+        film.hold(1);
+        film.stop();
+    }
+
     private void byHand() {
         film.say(null, "Buildbook: the shopping list for your next build");
         film.look(171, -7, 3);
@@ -122,6 +163,8 @@ public final class VideoGameTest extends GalleryGameTest {
             film.hold(.3);
         }
         context.getInput().holdKeyFor(options -> options.keyUp, 6);
+        // It may have jumped too far away
+        run("tp @e[type=item] @p");
         context.waitFor(client -> Progress.of(active(), active().find("minecraft:oak_log").orElseThrow()).carried() == 2, 100);
         context.getInput().holdKeyFor(options -> options.keyDown, 6);
         film.hold(.8);
