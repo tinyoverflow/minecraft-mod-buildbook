@@ -1,0 +1,77 @@
+package me.tinyoverflow.buildbook.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class ProjectTest {
+    @Test
+    void amountsAreUsedInOrderAndNeverMoreThanNeeded() {
+        var amounts = Amounts.of(new Material("quartz", 100), 40, 50, 30);
+        assertEquals(new Amounts(100, 40, 0, 50, 10), amounts);
+        assertTrue(amounts.isDone());
+        assertEquals(100, amounts.percent());
+    }
+
+    @Test
+    void tickedCountsAsDone() {
+        var material = new Material("glass", 10);
+        material.setTicked(true);
+        var amounts = Amounts.of(material, 0, 3, 0);
+        assertEquals(7, amounts.ticked());
+        assertEquals(3, amounts.collected());
+        assertTrue(amounts.isDone());
+    }
+
+    @Test
+    void almostEverythingIsNotEverything() {
+        assertEquals(99, Amounts.of(new Material("glass", 1000), 0, 999, 0).percent());
+        assertEquals(0, Amounts.NONE.percent());
+        assertFalse(Amounts.NONE.isDone());
+    }
+
+    @Test
+    void aPlanDecidesOnlyAboutItsOwnMaterials() {
+        var project = Project.create("Tower");
+        project.add("torch", 5);
+        project.add("quartz", 1);
+        project.setSite(new Site.Plan(UUID.randomUUID(), "Tower"));
+        project.plan(Map.of("quartz", 800, "glass", 96));
+        assertEquals(List.of("torch", "quartz", "glass"), project.getMaterials().stream().map(Material::getItem).toList());
+        assertEquals(800, project.find("quartz").orElseThrow().getGoal());
+        project.plan(Map.of("glass", 90));
+        assertEquals(List.of("torch", "glass"), project.getMaterials().stream().map(Material::getItem).toList());
+        project.setSite(null);
+        assertFalse(project.find("glass").orElseThrow().isPlanned());
+        assertEquals(90, project.find("glass").orElseThrow().getGoal());
+    }
+
+    @Test
+    void theIconIsTheFirstMaterialUntilOneIsChosen() {
+        var project = Project.create("");
+        assertNull(project.getIcon());
+        project.add("glass", 1);
+        assertEquals("glass", project.getIcon());
+        project.setIcon("torch");
+        assertEquals("torch", project.getIcon());
+    }
+
+    @Test
+    void thereIsAlwaysAnActiveProject() {
+        var notebook = new Notebook(List.of(), null);
+        Project first = notebook.getActive();
+        notebook.remove(first);
+        assertSame(first, notebook.getActive());
+        Project second = notebook.create();
+        notebook.setActive(second);
+        notebook.remove(second);
+        assertSame(first, notebook.getActive());
+    }
+}

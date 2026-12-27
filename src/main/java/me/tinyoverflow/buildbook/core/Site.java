@@ -1,0 +1,98 @@
+package me.tinyoverflow.buildbook.core;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/** Where a project is built. What was seen last stays, also while the player is somewhere else. */
+public abstract sealed class Site {
+    private Tally total;
+
+    /** How much is built, all parts together. */
+    public Tally getTally() {
+        if (total == null) total = count();
+        return total;
+    }
+
+    protected abstract Tally count();
+
+    protected void changed() {
+        total = null;
+    }
+
+    /** Everything between two corners. */
+    public static final class Corners extends Site {
+        private final Place place;
+        private final Box box;
+        private final Map<Long, Section> sections = new HashMap<>();
+
+        public Corners(Place place, Box box) {
+            this.place = place;
+            this.box = box;
+        }
+
+        public Place getPlace() { return place; }
+        public Box getBox() { return box; }
+
+        /** The keys are up to the caller. */
+        public Map<Long, Section> getSections() { return Map.copyOf(sections); }
+        /** Null if nobody was there yet. */
+        public Section getSection(long key) { return sections.get(key); }
+
+        public void put(long key, Section section) {
+            sections.put(key, section);
+            changed();
+        }
+
+        /** Call it after a section was updated. */
+        public void updated() {
+            changed();
+        }
+
+        @Override
+        protected Tally count() {
+            var all = new Tally();
+            sections.values().forEach(it -> all.add(it.getTally()));
+            return all;
+        }
+    }
+
+    /** A schematic that another mod has placed in the world. */
+    public static final class Plan extends Site {
+        private final UUID id;
+        private String name;
+        private final Map<Long, Tally> chunks = new HashMap<>();
+
+        public Plan(UUID id, String name) {
+            this.id = id;
+            this.name = name;
+        }
+
+        public UUID getId() { return id; }
+        /** What it was called the last time it was there. */
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public Map<Long, Tally> getChunks() { return Map.copyOf(chunks); }
+
+        public void put(long chunk, Tally tally) {
+            chunks.put(chunk, tally);
+            changed();
+        }
+
+        /** The schematic was moved, so nothing of it is known anymore. */
+        public void clear() {
+            chunks.clear();
+            changed();
+        }
+
+        @Override
+        protected Tally count() {
+            var all = new Tally();
+            chunks.values().forEach(all::add);
+            return all;
+        }
+    }
+
+    /** A world of a server. Several can have the same dimension, but not the same seed. */
+    public record Place(String dimension, long seed) {}
+}
