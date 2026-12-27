@@ -62,10 +62,12 @@ public final class StockGameTest implements FabricClientGameTest {
             context.takeScreenshot("fetch" + suffix);
             openChest(player);
             context.takeScreenshot("fetch-slots" + suffix);
-            point(player, 0);
-            context.getInput().holdShift();
-            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-            context.getInput().releaseShift();
+            for (int row : new int[] {0, 3}) {
+                point(player, 0, row);
+                context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+                context.waitTicks(2);
+            }
+            player.run(client -> check(client.player.containerMenu.getCarried().isEmpty() && !client.player.containerMenu.getSlot(0).hasItem(), "Nothing taken"));
             context.waitTicks(5);
             missing(player, stashbook ? 32 : 96, "Taken, but the chest is still open");
             player.close();
@@ -99,18 +101,18 @@ public final class StockGameTest implements FabricClientGameTest {
         });
     }
 
-    /** At a slot of the first row of a chest. */
-    private static void point(Player player, int slot) {
+    /** At a slot of a chest with three rows. The next row is the inventory. */
+    private static void point(Player player, int column, int row) {
         var at = player.get(client -> {
             double scale = client.getWindow().getGuiScale();
-            return new double[] {(client.gui.screen().width / 2.0 - 88 + 8 + slot * 18 + 8) * scale, (client.gui.screen().height / 2.0 - 83 + 18 + 8) * scale};
+            return new double[] {(client.gui.screen().width / 2.0 - 88 + 8 + column * 18 + 8) * scale, (client.gui.screen().height / 2.0 - 83 + (row < 3 ? 18 + row * 18 : 85) + 8) * scale};
         });
         player.context().getInput().setCursorPos(at[0], at[1]);
         player.context().waitTicks(2);
     }
 
     private static void note(Player player) {
-        point(player, 1);
+        point(player, 1, 0);
         player.press(InputConstants.KEY_J);
         player.toast("noted", "Erde: Notiert, Ziel: 64");
         player.run(client -> check(active().find("minecraft:dirt").isPresent(), "Not written down"));
