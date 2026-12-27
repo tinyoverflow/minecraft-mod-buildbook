@@ -85,8 +85,11 @@ public final class NoteHud {
         var font = Minecraft.getInstance().font;
         int widest = font.width(content.title) + font.width(content.percent + " %") + 24;
         for (Line line : content.lines) widest = Math.max(widest, font.width(line.name) + font.width(Numbers.format(line.amounts.missing())) + 38);
+        if (content.done) widest = Math.max(widest, font.width(done()) + 24);
         return Math.clamp(widest, LEAST, MOST);
     }
+
+    private static String done() { return Component.translatable("buildbook.toast.all").getString(); }
 
     public static int height(Content content) {
         return HEADER + (content.done ? 14 : content.lines.size() * ROW + (content.more > 0 ? 10 : 0)) + 2;
@@ -109,7 +112,7 @@ public final class NoteHud {
         pen.text(TextLayout.fit(content.title, width - 18 - font.width(percent), font::width), x + 6, y + 6, heading, shadow);
         if (content.done) {
             pen.icon(BookIcon.CHECK, x + 6, y + HEADER + 1, skin.getYes());
-            pen.text(Component.translatable("buildbook.toast.all").getString(), x + 18, y + HEADER, text, shadow);
+            pen.text(done(), x + 18, y + HEADER, text, shadow);
             return;
         }
         BARS.keySet().removeIf(it -> content.lines.stream().noneMatch(line -> line.item.equals(it)));

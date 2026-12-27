@@ -7,6 +7,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import me.tinyoverflow.bookbinder.api.Design;
 import me.tinyoverflow.bookbinder.internal.BookHeight;
 import me.tinyoverflow.bookbinder.internal.Config;
+import me.tinyoverflow.buildbook.NoteHud;
 import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.book.BuildScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -163,6 +164,11 @@ public final class BookGameTest implements FabricClientGameTest {
     }
 
     private static void hud(Player player) {
+        player.run(client -> {
+            String done = net.minecraft.network.chat.Component.translatable("buildbook.toast.all").getString();
+            int width = NoteHud.width(new NoteHud.Content("", 100, java.util.List.of(), 0, true));
+            check(width >= client.font.width(done) + 24, "“" + done + "” does not fit on the note");
+        });
         var context = player.context();
         player.close();
         context.waitTicks(20);
