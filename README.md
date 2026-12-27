@@ -50,7 +50,7 @@ With [Litematica](https://modrinth.com/mod/litematica), a schematic you have pla
 
 ## Together with Stashbook
 
-With [Stashbook](https://modrinth.com/mod/stashbook), Buildbook also knows what is in your storage and in which chests. Press **H**, and everything your project still needs is highlighted:
+With [Stashbook](https://github.com/tinyoverflow/minecraft-mod-stashbook), Buildbook also knows what is in your storage and in which chests. Press **H**, and everything your project still needs is highlighted:
 
 | In the world | In the open container |
 | --- | --- |
