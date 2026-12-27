@@ -12,16 +12,25 @@ import java.nio.channels.Channels;
 import java.nio.channels.WritableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
+import java.util.HashSet;
+import java.util.Random;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import me.tinyoverflow.bookbinder.api.Skins;
 import me.tinyoverflow.buildbook.gametest.film.mixin.MouseHandlerInvoker;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -53,7 +62,19 @@ public final class Film {
     /** How dark the picture is, for the change to another scene. */
     private static double dark;
 
+    /** Where the player looks, moved like with a hand on a mouse. */
+    private static Supplier<Vec3> gaze;
+    private static Entity eye;
+    private static double yaw, pitch, yawSpeed, pitchSpeed, softYaw, softPitch, quickness;
+    /** Where the free camera flies to, and how fast it is right now. */
+    private static Vec3 flight;
+    private static Vec3 flightSpeed = Vec3.ZERO;
+    private static double pace;
+
     private final ClientGameTestContext context;
+    private final Random random = new Random(4);
+    private Vec3 goal;
+    private final Set<Function<Options, KeyMapping>> held = new HashSet<>();
 
     public Film(ClientGameTestContext context) {
         this.context = context;
@@ -122,16 +143,23 @@ public final class Film {
     /** Nobody sees what happens in between. */
     public void cut(Runnable change) {
         move(.4, at -> dark = at);
+        stay();
         context.runOnClient(client -> {
             offset = now() - System.nanoTime();
             running = false;
             caption = null;
+            gaze = null;
+            eye = null;
         });
         change.run();
         context.runOnClient(client -> {
             start = now() - frame * 1_000_000_000L / RATE;
             running = true;
         });
+    }
+
+    /** After a cut, when the player already moves again. */
+    public void fadeIn() {
         move(.5, at -> dark = 1 - at);
     }
 
@@ -142,30 +170,171 @@ public final class Film {
     public void type(String text) {
         for (char letter : text.toCharArray()) {
             context.getInput().typeChar(letter);
-            hold(.1);
+            // Nobody types like a machine.
+            ticks(letter == ' ' ? 3 : 1 + random.nextInt(3));
         }
     }
 
-    /** The free camera, always looking at the same or the next target. */
-    public void fly(Vec3 to, Vec3 target, double seconds) {
-        double[] from = context.computeOnClient(client -> {
-            var camera = client.getCameraEntity();
-            return new double[] {camera.getX(), camera.getY(), camera.getZ(), camera.getYRot(), camera.getXRot()};
+    public void hold(double seconds) {
+        ticks((int) Math.round(seconds * 20));
+    }
+
+    private void ticks(int count) {
+        for (int i = 0; i < count; i++) tick();
+    }
+
+    private void tick() {
+        steer();
+        context.waitTick();
+    }
+
+    public void until(Predicate<Minecraft> done, int ticks) {
+        for (int i = 0; !context.<Boolean, RuntimeException>computeOnClient(done::test); i++) {
+            if (i >= ticks) throw new AssertionError("This did not happen in the film");
+            tick();
+        }
+    }
+
+    // Walking
+
+    /** Starts to walk there, while the player can look somewhere else and work. */
+    public void walk(double x, double z) {
+        goal = new Vec3(x, 0, z);
+    }
+
+    public void arrive() {
+        for (int i = 0; goal != null; i++) {
+            if (i >= 200) throw new AssertionError("The player does not get to " + goal);
+            tick();
+        }
+    }
+
+    public void stay() {
+        goal = null;
+        for (var key : Set.copyOf(held)) hold(key, false);
+    }
+
+    /** Holds the keys that lead to the goal, whatever the direction of the view is. */
+    private void steer() {
+        if (goal == null) return;
+        double[] way = context.computeOnClient(client -> {
+            var player = client.player;
+            // It slides a bit after the keys are released.
+            double x = goal.x - player.getX() - 1.2 * player.getDeltaMovement().x;
+            double z = goal.z - player.getZ() - 1.2 * player.getDeltaMovement().z;
+            double turn = Math.toRadians(player.getYRot());
+            return new double[] {-x * Math.sin(turn) + z * Math.cos(turn), x * Math.cos(turn) + z * Math.sin(turn)};
         });
-        Vec3 way = context.computeOnClient(client -> target.subtract(to.add(0, client.getCameraEntity().getEyeHeight(), 0)));
-        double turn = net.minecraft.util.Mth.wrapDegrees(Math.toDegrees(Math.atan2(-way.x, way.z)) - from[3]);
-        double pitch = -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance()));
-        move(seconds, at -> {
-            var camera = Minecraft.getInstance().getCameraEntity();
-            camera.setPos(from[0] + (to.x - from[0]) * at, from[1] + (to.y - from[1]) * at, from[2] + (to.z - from[2]) * at);
-            camera.setYRot((float) (from[3] + turn * at));
-            camera.setXRot((float) (from[4] + (pitch - from[4]) * at));
-            camera.setOldPosAndRot();
+        double length = Math.hypot(way[0], way[1]);
+        if (length < .2) {
+            stay();
+            return;
+        }
+        double forward = way[0] / length, left = way[1] / length;
+        hold(FORWARD, forward > .39);
+        hold(BACK, forward < -.39);
+        hold(LEFT, left > .39);
+        hold(RIGHT, left < -.39);
+    }
+
+    private static final Function<Options, KeyMapping> FORWARD = options -> options.keyUp, BACK = options -> options.keyDown,
+        LEFT = options -> options.keyLeft, RIGHT = options -> options.keyRight;
+
+    private void hold(Function<Options, KeyMapping> key, boolean down) {
+        if (down && held.add(key)) context.getInput().holdKey(key);
+        else if (!down && held.remove(key)) context.getInput().releaseKey(key);
+    }
+
+    // Looking
+
+    /** Starts to look there, and stays there while the player walks. */
+    public void look(Vec3 at) {
+        context.runOnClient(client -> {
+            gaze = () -> at;
+            adopt(client);
+            double[] to = angles(client);
+            double way = Math.hypot(to[0] - yaw, to[1] - pitch);
+            quickness = Math.clamp(11 - way / 12, 4.2, 10);
         });
     }
 
-    public void hold(double seconds) {
-        context.waitTicks((int) Math.round(seconds * 20));
+    /** Until the view rests at its target. */
+    public void aim(Vec3 at) {
+        look(at);
+        tick();
+        until(client -> {
+            double[] to = angles(client);
+            return Math.hypot(to[0] - yaw, to[1] - pitch) < .8 && Math.hypot(yawSpeed, pitchSpeed) < 6;
+        }, 100);
+    }
+
+    /** The free camera starts to fly there. */
+    public void fly(Vec3 to, double pace) {
+        context.runOnClient(client -> {
+            flight = to;
+            Film.pace = pace;
+        });
+    }
+
+    public void land() {
+        context.runOnClient(client -> {
+            flight = null;
+            flightSpeed = Vec3.ZERO;
+        });
+    }
+
+    private static void adopt(Minecraft client) {
+        var entity = client.getCameraEntity();
+        if (entity == eye) return;
+        eye = entity;
+        double[] shake = shake();
+        yaw = softYaw = entity.getYRot() - shake[0];
+        pitch = softPitch = entity.getXRot() - shake[1];
+        yawSpeed = pitchSpeed = 0;
+    }
+
+    private static double[] angles(Minecraft client) {
+        Vec3 way = gaze.get().subtract(client.gameRenderer.mainCamera().position());
+        double to = Math.toDegrees(Math.atan2(-way.x, way.z));
+        return new double[] {yaw + Mth.wrapDegrees(to - yaw), -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance()))};
+    }
+
+    /** No hand is completely still. */
+    private static double[] shake() {
+        double t = frame / (double) RATE;
+        return new double[] {
+            .22 * Math.sin(1.13 * t) + .13 * Math.sin(2.71 * t + 1) + .04 * Math.sin(7.3 * t + 2),
+            .15 * Math.sin(.93 * t + 4) + .09 * Math.sin(2.23 * t + 3) + .03 * Math.sin(6.1 * t)};
+    }
+
+    /** One picture further. The view starts quickly, slows down early and goes a tiny bit too far, like a hand does. */
+    private static void turn() {
+        var client = Minecraft.getInstance();
+        if (gaze == null || client.gui.screen() != null || client.player == null) return;
+        adopt(client);
+        double dt = 1.0 / RATE;
+        if (flight != null && eye != client.player) {
+            Vec3 pull = flight.subtract(eye.position()).scale(pace * pace).subtract(flightSpeed.scale(2 * pace));
+            // Speeds up gently, as if a key was pressed
+            if (pull.length() > 14) pull = pull.normalize().scale(14);
+            flightSpeed = flightSpeed.add(pull.scale(dt));
+            eye.setPos(eye.position().add(flightSpeed.scale(dt)));
+        }
+        double[] to = angles(client);
+        double soft = 1 - Math.exp(-dt / .07);
+        softYaw += (to[0] - softYaw) * soft;
+        softPitch += (to[1] - softPitch) * soft;
+        yawSpeed += (quickness * quickness * (softYaw - yaw) - 2 * .82 * quickness * yawSpeed) * dt;
+        pitchSpeed += (quickness * quickness * (softPitch - pitch) - 2 * .9 * quickness * pitchSpeed) * dt;
+        yaw += yawSpeed * dt;
+        pitch += pitchSpeed * dt;
+        double[] shake = shake();
+        eye.setYRot((float) (yaw + shake[0]));
+        eye.setXRot((float) Math.clamp(pitch + shake[1], -90, 90));
+        if (eye == client.player) {
+            eye.yRotO = eye.getYRot();
+            eye.xRotO = eye.getXRot();
+        } else eye.setOldPosAndRot();
     }
 
     /** With a key in front of the text, or null. */
@@ -179,41 +348,37 @@ public final class Film {
 
     private void move(double seconds, Consumer<Double> step) {
         context.runOnClient(client -> motion = new Motion(now(), (long) (seconds * 1e9), step));
-        context.waitFor(client -> motion == null);
+        until(client -> motion == null, 400);
     }
 
-    public void look(double yaw, double pitch, double seconds) {
-        float[] from = context.computeOnClient(client -> new float[] {client.player.getYRot(), client.player.getXRot()});
-        double turn = net.minecraft.util.Mth.wrapDegrees(yaw - from[0]);
+    /** In pixels of the window. The way is slightly bent, and long ways take longer. */
+    public void point(double x, double y) {
+        double[] from = context.computeOnClient(client -> new double[] {client.mouseHandler.xpos(), client.mouseHandler.ypos(), client.getWindow().getGuiScale()});
+        double wayX = x - from[0], wayY = y - from[1];
+        double length = Math.hypot(wayX, wayY) / from[2];
+        double bend = (random.nextBoolean() ? 1 : -1) * (.05 + .07 * random.nextDouble());
+        double tooFar = length > 60 ? 1 + (2 + 3 * random.nextDouble()) / length : 1;
+        double seconds = (.2 + .1 * Math.log(1 + length / 10) / Math.log(2)) * (.9 + .25 * random.nextDouble());
         move(seconds, at -> {
-            var player = Minecraft.getInstance().player;
-            player.setYRot((float) (from[0] + turn * at));
-            player.setXRot((float) (from[1] + (pitch - from[1]) * at));
-            player.yRotO = player.getYRot();
-            player.xRotO = player.getXRot();
+            // Most of the way is quick, the rest is for the exact place.
+            double t = 1 - Math.pow(1 - at, 1.7);
+            double along = t < .8 ? tooFar * ease(t / .8) : tooFar + (1 - tooFar) * ease((t - .8) / .2);
+            double side = bend * Math.sin(Math.PI * Math.min(1, along));
+            moveMouse(from[0] + wayX * along - wayY * side, from[1] + wayY * along + wayX * side);
         });
     }
 
-    public void look(Vec3 to, double seconds) {
-        Vec3 way = context.computeOnClient(client -> to.subtract(client.player.getEyePosition()));
-        look(Math.toDegrees(Math.atan2(-way.x, way.z)), -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())), seconds);
-    }
+    private static double ease(double t) { return t * t * t * (t * (6 * t - 15) + 10); }
 
-    /** In pixels of the window. */
-    public void point(double x, double y, double seconds) {
-        double[] from = context.computeOnClient(client -> new double[] {client.mouseHandler.xpos(), client.mouseHandler.ypos()});
-        move(seconds, at -> {
-            var client = Minecraft.getInstance();
-            double nextX = from[0] + (x - from[0]) * at;
-            double nextY = from[1] + (y - from[1]) * at;
-            ((MouseHandlerInvoker) client.mouseHandler).film$onMove(client.getWindow().handle(), nextX, nextY, nextX - client.mouseHandler.xpos(), nextY - client.mouseHandler.ypos());
-        });
+    private static void moveMouse(double x, double y) {
+        var client = Minecraft.getInstance();
+        ((MouseHandlerInvoker) client.mouseHandler).film$onMove(client.getWindow().handle(), x, y, x - client.mouseHandler.xpos(), y - client.mouseHandler.ypos());
     }
 
     public void click() {
-        hold(.15);
+        ticks(2 + random.nextInt(3));
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-        hold(.2);
+        ticks(3 + random.nextInt(3));
     }
 
     // What the game calls
@@ -239,10 +404,11 @@ public final class Film {
     public static void before() {
         if (!running) return;
         frame++;
+        turn();
         var current = motion;
         if (current == null) return;
         double at = Math.clamp((now() - current.from) / (double) current.length, 0, 1);
-        current.step.accept(at * at * at * (at * (6 * at - 15) + 10));
+        current.step.accept(at);
         if (at >= 1) motion = null;
     }
 
