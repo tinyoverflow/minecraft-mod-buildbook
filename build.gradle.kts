@@ -41,7 +41,9 @@ dependencies {
     include(bookbinder)
 
     // Both are optional. The game starts without Stashbook with -PwithoutStashbook, and with Litematica with -PwithLitematica.
-    val stashbook = "me.tinyoverflow:stashbook:${prop("stashbook_version")}"
+    // The jar, because the folders with the classes do not say that some are only for the client.
+    val stashbook = dependencies.create("me.tinyoverflow:stashbook:${prop("stashbook_version")}") as ExternalModuleDependency
+    stashbook.attributes { attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR)) }
     compileOnly(stashbook)
     if (!providers.gradleProperty("withoutStashbook").isPresent) runtimeOnly(stashbook)
     for (mod in listOf("litematica", "malilib")) {
