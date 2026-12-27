@@ -7,8 +7,9 @@ import me.tinyoverflow.buildbook.core.Amounts;
 
 /** What all bars have in common. */
 public final class Rows {
-    static final BookColor BUILT = BookColor.BLUE;
-    static final BookColor CARRIED = BookColor.GREEN;
+    /** Dark next to bright, because the bars are too thin to tell similar shades apart. */
+    static final BookColor BUILT = BookColor.of(0x2f5db0, 0x3f6cc0);
+    static final BookColor CARRIED = BookColor.of(0x8cc84b, 0x9ad45c);
     static final BookColor STORED = BookColor.GOLD;
 
     private Rows() {}

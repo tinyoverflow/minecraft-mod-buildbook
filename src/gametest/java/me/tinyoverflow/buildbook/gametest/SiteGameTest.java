@@ -55,6 +55,7 @@ public final class SiteGameTest implements FabricClientGameTest {
         // The second and last row, because Litematica is not there or has nothing.
         player.click(new me.tinyoverflow.bookbinder.api.Area(area.x(), area.y() + area.h() / 2, area.w(), area.h() / 2));
         player.context().waitFor(client -> CornerPicker.isActive());
+        player.run(client -> check(Math.abs(client.gameRenderer.mainCamera().position().y - client.player.getEyeY()) < .05, "The view jumps at the start: " + client.gameRenderer.mainCamera().position()));
         player.run(client -> check(client.gui.screen() == null && client.getCameraEntity() != client.player, "The camera does not fly"));
         player.run(client -> check(!CornerPicker.isPlayerInView(), "The own head is seen from inside"));
         player.context().takeScreenshot("camera-start");

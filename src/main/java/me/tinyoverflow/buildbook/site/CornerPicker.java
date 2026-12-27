@@ -10,6 +10,7 @@ import me.tinyoverflow.buildbook.book.BuildScreen;
 import me.tinyoverflow.buildbook.core.Box;
 import me.tinyoverflow.buildbook.core.Project;
 import me.tinyoverflow.buildbook.core.Site;
+import me.tinyoverflow.buildbook.mixin.CameraAccessor;
 import me.tinyoverflow.buildbook.settings.Config;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
@@ -78,7 +79,15 @@ public final class CornerPicker {
         before = client.options.getCameraType();
         client.options.setCameraType(CameraType.FIRST_PERSON);
         camera = new FreeCamera(client.player);
-        client.setCameraEntity(camera);
+        see(client, camera);
+    }
+
+    /** At once, otherwise the view would sink or rise for a moment. */
+    private static void see(Minecraft client, Entity entity) {
+        client.setCameraEntity(entity);
+        var view = (CameraAccessor) client.gameRenderer.mainCamera();
+        view.setEyeHeight(entity.getEyeHeight());
+        view.setEyeHeightOld(entity.getEyeHeight());
     }
 
     public static void stop() {
@@ -86,7 +95,7 @@ public final class CornerPicker {
         level = null;
         if (camera == null) return;
         Minecraft client = Minecraft.getInstance();
-        if (client.getCameraEntity() == camera) client.setCameraEntity(client.player);
+        if (client.getCameraEntity() == camera && client.player != null) see(client, client.player);
         client.options.setCameraType(before);
         camera = null;
     }
