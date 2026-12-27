@@ -5,6 +5,7 @@ import static me.tinyoverflow.buildbook.gametest.Player.check;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.List;
 import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.BookbinderScreen;
@@ -22,11 +23,20 @@ import me.tinyoverflow.buildbook.site.CornerPicker;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.Vec3;
 
 /** Plays the tutorial and records it to the file in VIDEO. Needs Litematica and Stashbook. */
 public final class VideoGameTest extends GalleryGameTest {
+    /** A glade in a flower forest, between a river and mountains. */
+    private static final String SEED = "2056734";
+    static final int GROUND = 65;
+
     private Film film;
 
     @Override
@@ -37,11 +47,14 @@ public final class VideoGameTest extends GalleryGameTest {
         player = new Player(context);
         film = new Film(context);
         int height = Integer.parseInt(System.getenv().getOrDefault("VIDEO_HEIGHT", "1080"));
-        try (var world = context.worldBuilder().create()) {
+        try (var world = context.worldBuilder().adjustSettings(creator -> {
+            creator.setWorldType(new WorldCreationUiState.WorldTypeEntry(creator.getSettings().worldgenLoadContext().lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.NORMAL)));
+            creator.setSeed(SEED);
+        }).create()) {
             game = world;
             player.window(height * 16 / 9, height, height / 360);
             for (String command : List.of("gamerule send_command_feedback false", "gamerule advance_time false", "gamerule advance_weather false", "gamerule spawn_mobs false", "gamerule show_advancement_messages false", "recipe give @a *", "time set 2500")) run(command);
-            meadow();
+            glade();
             player.run(client -> {
                 me.tinyoverflow.bookbinder.internal.Config.get().setDesign(Design.LIGHT);
                 active().setName("Lake house");
@@ -60,6 +73,7 @@ public final class VideoGameTest extends GalleryGameTest {
             // A bit of a tree, beside the player
             fill(5, 0, 1, 5, 1, 1, "oak_log");
             run("gamemode survival @a");
+            barrel = "cobblestone";
             storage();
             run("item replace entity @p hotbar.4 with minecraft:iron_axe");
             context.waitTicks(200);
@@ -85,6 +99,50 @@ public final class VideoGameTest extends GalleryGameTest {
         }
     }
 
+    /** Makes space for the house and the camera, and leaves the rest as it is. */
+    private void glade() {
+        player.run(client -> client.options.renderDistance().set(20));
+        run("tp @a 0.5 " + (FLOOR + 1) + " 0.5 180 0");
+        run("gamemode spectator @a");
+        context.waitTicks(200);
+        game.getServer().runOnServer(server -> {
+            var level = server.overworld();
+            var trunks = new ArrayDeque<BlockPos>();
+            for (BlockPos pos : BlockPos.betweenClosed(-12, FLOOR - 1, -18, 11, FLOOR + 25, 9)) if (level.getBlockState(pos).is(BlockTags.LOGS)) trunks.add(pos.immutable());
+            while (!trunks.isEmpty()) {
+                BlockPos pos = trunks.poll();
+                if (!level.getBlockState(pos).is(BlockTags.LOGS)) continue;
+                level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+                for (BlockPos next : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) if (level.getBlockState(next).is(BlockTags.LOGS)) trunks.add(next.immutable());
+            }
+        });
+        // The leaves fall by themselves
+        run("gamerule random_tick_speed 4000");
+        context.waitTicks(100);
+        run("gamerule random_tick_speed 0");
+        game.getServer().runOnServer(server -> {
+            var level = server.overworld();
+            var air = Blocks.AIR.defaultBlockState();
+            for (int x = -10; x <= 9; x++) for (int z = -17; z <= 7; z++) {
+                boolean flat = level.getBlockState(new BlockPos(x, FLOOR - 1, z)).is(Blocks.GRASS_BLOCK) && !level.getBlockState(new BlockPos(x, FLOOR, z)).isSolidRender();
+                boolean used = x >= -7 && x <= 6 && z <= 5;
+                if (flat && !used) continue;
+                for (int y = FLOOR + 4; y >= FLOOR; y--) level.setBlock(new BlockPos(x, y, z), air, 18);
+                if (flat) continue;
+                level.setBlock(new BlockPos(x, FLOOR - 1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 18);
+                for (int y = FLOOR - 2; y > FLOOR - 5; y--) if (!level.getBlockState(new BlockPos(x, y, z)).isSolidRender()) level.setBlock(new BlockPos(x, y, z), Blocks.DIRT.defaultBlockState(), 18);
+            }
+        });
+        for (String flower : List.of("-7 -3 orange_tulip", "-8 -1 orange_tulip", "-9 -4 white_tulip", "-7 -8 azure_bluet", "-6 -2 short_grass", "-8 -5 short_grass", "6 -6 orange_tulip", "7 -4 short_grass", "7 -7 white_tulip", "-2 -5 oxeye_daisy", "8 -2 orange_tulip", "6 -9 short_grass")) {
+            String[] it = flower.split(" ");
+            set(Integer.parseInt(it[0]), 0, Integer.parseInt(it[1]), it[2] + " keep");
+        }
+        run("kill @e[type=!player]");
+        run("gamemode creative @a");
+        run("tp @a 0.5 " + FLOOR + " 0.5 180 0");
+        context.waitTicks(400);
+    }
+
     private static final Vec3 HOUSE = new Vec3(.3, FLOOR + 2, -9);
 
     private void schematic() {
@@ -105,7 +163,7 @@ public final class VideoGameTest extends GalleryGameTest {
         });
         run("clear @a");
         schematic();
-        String[] items = {"glass 8", "oak_planks 20", "oak_door 1", "spruce_stairs 16", "iron_axe 1"};
+        String[] items = {"glass 4", "oak_planks 20", "oak_door 1", "spruce_stairs 16", "iron_axe 1"};
         for (int i = 0; i < items.length; i++) run("item replace entity @p hotbar." + i + " with minecraft:" + items[i]);
         view(3.5, 1.5, 158, -4);
         context.waitTicks(100);
@@ -249,10 +307,10 @@ public final class VideoGameTest extends GalleryGameTest {
         // The second and last choice, because there is no schematic yet
         var area = player.get(client -> sheet.getArea());
         point(new Area(area.x(), area.y() + area.h() / 2, area.w(), area.h() / 2));
-        film.click();
-        context.waitFor(client -> CornerPicker.isFlying());
         // The mod explains the rest itself, at the same place.
         film.say(null, null);
+        film.click();
+        context.waitFor(client -> CornerPicker.isFlying());
         film.hold(.3);
         // First forwards, otherwise it would pass through the own head
         film.look(new Vec3(-2, FLOOR + 1.5, -8), 2);
@@ -330,7 +388,9 @@ public final class VideoGameTest extends GalleryGameTest {
         film.hold(.9);
         point(player.entry(it -> it.note.left, "list", 1));
         film.click();
-        film.hold(1.5);
+        film.hold(.4);
+        film.say(null, "Built, carried or in a chest: it all counts");
+        film.hold(2.6);
         press(InputConstants.KEY_ESCAPE);
 
         film.say(null, "Every block in the right place counts");
@@ -362,8 +422,20 @@ public final class VideoGameTest extends GalleryGameTest {
         film.arrive();
         film.hold(.5);
         player.run(client -> check(Progress.of(active(), active().find("minecraft:glass").orElseThrow()).built() == before + 4, "The glass is not there"));
+        // The blue part of the bar has grown
+        long planks = built("minecraft:oak_planks");
+        check(planks == 26, "Built planks: " + planks);
+        film.stay();
+        press(InputConstants.KEY_J);
+        context.waitForScreen(BuildScreen.class);
+        film.hold(.7);
+        point(player.entry(it -> it.note.left, "list", 1));
+        film.click();
+        film.hold(2);
+        press(InputConstants.KEY_ESCAPE);
+        film.hold(.4);
 
-        film.say("H", "See which chests have the rest");
+        film.say("H", "See which chests have what you need");
         film.hold(.9);
         film.stay();
         press(InputConstants.KEY_H);
@@ -395,6 +467,7 @@ public final class VideoGameTest extends GalleryGameTest {
         film.hold(1.5);
         film.cut(() -> {
             house();
+            player.run(client -> fi.dy.masa.litematica.config.Configs.Visuals.ENABLE_PLACEMENT_BOXES_RENDERING.setBooleanValue(false));
             run("item replace entity @p hotbar.1 with air");
             view(5.5, 3.5, 150, -6);
             quiet();

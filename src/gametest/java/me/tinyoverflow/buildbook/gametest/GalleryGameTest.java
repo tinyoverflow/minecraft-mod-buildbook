@@ -29,7 +29,10 @@ import net.minecraft.world.phys.Vec3;
 /** Takes the pictures for the page of the mod. Only runs if GALLERY is set, and stops after the title if it is "title". */
 public class GalleryGameTest implements FabricClientGameTest {
     /** Height of the grass of the flat world. */
-    static final int FLOOR = -60;
+    /** The video plays in a generated world. */
+    static final int FLOOR = System.getenv("VIDEO") == null ? -60 : VideoGameTest.GROUND;
+    /** What is in the barrel. */
+    String barrel = "glass";
     private static final Box SITE = Box.between(-5, FLOOR, -15, 5, FLOOR + 8, -7);
     Player player;
     ClientGameTestContext context;
@@ -185,7 +188,7 @@ public class GalleryGameTest implements FabricClientGameTest {
 
     void storage() {
         set(-4, 0, -5, "chest[facing=south]{Items:[{Slot:2b,id:\"minecraft:spruce_stairs\",count:40},{Slot:4b,id:\"minecraft:bread\",count:12},{Slot:10b,id:\"minecraft:oak_planks\",count:24},{Slot:13b,id:\"minecraft:coal\",count:31},{Slot:15b,id:\"minecraft:lantern\",count:2},{Slot:21b,id:\"minecraft:string\",count:7}]}");
-        set(-6, 0, -6, "barrel[facing=up]{Items:[{Slot:0b,id:\"minecraft:glass\",count:12},{Slot:1b,id:\"minecraft:sand\",count:50}]}");
+        set(-6, 0, -6, "barrel[facing=up]{Items:[{Slot:0b,id:\"minecraft:" + barrel + "\",count:12},{Slot:1b,id:\"minecraft:sand\",count:50}]}");
         set(-5, 0, -5, "crafting_table");
         for (BlockPos pos : List.of(CHEST, new BlockPos(-6, FLOOR, -6))) {
             run("tp @a " + (pos.getX() + .5) + " " + FLOOR + " -2.5 180 30");
