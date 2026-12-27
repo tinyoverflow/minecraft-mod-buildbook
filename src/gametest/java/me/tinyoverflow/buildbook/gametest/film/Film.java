@@ -6,9 +6,11 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.io.UncheckedIOException;
 import java.nio.channels.Channels;
 import java.nio.channels.WritableByteChannel;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Consumer;
@@ -17,6 +19,8 @@ import me.tinyoverflow.buildbook.gametest.film.mixin.MouseHandlerInvoker;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 
@@ -45,6 +49,9 @@ public final class Film {
     private static Process encoder;
     private static WritableByteChannel output;
     private static long startedAt;
+    private static PrintWriter sounds;
+    /** How dark the picture is, for the change to another scene. */
+    private static double dark;
 
     private final ClientGameTestContext context;
 
@@ -57,6 +64,8 @@ public final class Film {
         return running ? start + frame * 1_000_000_000L / RATE : System.nanoTime() + offset;
     }
 
+    public static boolean isRunning() { return running; }
+
     // What the test calls
 
     public void start(Path file) {
@@ -68,6 +77,7 @@ public final class Film {
             client.options.framerateLimit().set(260);
             var target = client.gameRenderer.mainRenderTarget();
             try {
+                sounds = new PrintWriter(Files.newBufferedWriter(Path.of(file + ".tsv")), true);
                 encoder = new ProcessBuilder("ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pixel_format", "rgba", "-video_size", target.width + "x" + target.height,
                     "-framerate", "" + RATE, "-i", "-", "-vf", "vflip,scale=out_color_matrix=bt709", "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-pix_fmt", "yuv420p",
                     "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", file.toString())
@@ -94,11 +104,57 @@ public final class Film {
         context.waitTicks(20);
         context.runOnClient(client -> {
             try {
+                sounds.close();
                 output.close();
                 if (encoder.waitFor() != 0) throw new AssertionError("ffmpeg failed");
             } catch (IOException | InterruptedException e) {
                 throw new AssertionError(e);
             }
+        });
+    }
+
+    /** Nobody sees what happens in between. */
+    public void cut(Runnable change) {
+        move(.4, at -> dark = at);
+        context.runOnClient(client -> {
+            offset = now() - System.nanoTime();
+            running = false;
+            caption = null;
+        });
+        change.run();
+        context.runOnClient(client -> {
+            start = now() - frame * 1_000_000_000L / RATE;
+            running = true;
+        });
+        move(.5, at -> dark = 1 - at);
+    }
+
+    public void fadeOut(double seconds) {
+        move(seconds, at -> dark = at);
+    }
+
+    public void type(String text) {
+        for (char letter : text.toCharArray()) {
+            context.getInput().typeChar(letter);
+            hold(.1);
+        }
+    }
+
+    /** The free camera, always looking at the same or the next target. */
+    public void fly(Vec3 to, Vec3 target, double seconds) {
+        double[] from = context.computeOnClient(client -> {
+            var camera = client.getCameraEntity();
+            return new double[] {camera.getX(), camera.getY(), camera.getZ(), camera.getYRot(), camera.getXRot()};
+        });
+        Vec3 way = context.computeOnClient(client -> target.subtract(to.add(0, client.getCameraEntity().getEyeHeight(), 0)));
+        double turn = net.minecraft.util.Mth.wrapDegrees(Math.toDegrees(Math.atan2(-way.x, way.z)) - from[3]);
+        double pitch = -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance()));
+        move(seconds, at -> {
+            var camera = Minecraft.getInstance().getCameraEntity();
+            camera.setPos(from[0] + (to.x - from[0]) * at, from[1] + (to.y - from[1]) * at, from[2] + (to.z - from[2]) * at);
+            camera.setYRot((float) (from[3] + turn * at));
+            camera.setXRot((float) (from[4] + (pitch - from[4]) * at));
+            camera.setOldPosAndRot();
         });
     }
 
@@ -156,6 +212,23 @@ public final class Film {
 
     // What the game calls
 
+    /** Writes down what sounds when, because the game plays it at the wrong speed. */
+    public static void hear(SoundInstance sound) {
+        if (!running || Thread.currentThread() != renderThread || sound.getSource() == SoundSource.MUSIC || sound.isLooping()) return;
+        var client = Minecraft.getInstance();
+        if (sound.getOrResolve(client.getSoundManager()) == null) return;
+        double volume = Math.clamp(sound.getVolume(), 0, 1);
+        double side = 0;
+        if (!sound.isRelative() && sound.getAttenuation() == SoundInstance.Attenuation.LINEAR) {
+            var ear = client.gameRenderer.mainCamera();
+            Vec3 way = new Vec3(sound.getX(), sound.getY(), sound.getZ()).subtract(ear.position());
+            volume *= Math.max(0, 1 - way.length() / sound.getSound().getAttenuationDistance(sound.getVolume()));
+            double yaw = Math.toRadians(ear.yRot());
+            if (way.length() > .5) side = way.normalize().dot(new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw)));
+        }
+        if (volume > 0) sounds.println(String.join("\t", "" + frame / (double) RATE, sound.getSound().getPath().toString(), "" + volume, "" + Math.clamp(sound.getPitch(), .5, 2), "" + side));
+    }
+
     /** Before each picture. */
     public static void before() {
         if (!running) return;
@@ -190,7 +263,11 @@ public final class Film {
         var client = Minecraft.getInstance();
         g.nextStratum();
         if (caption != null) drawCaption(g, client);
-        if (client.gui.screen() == null) return;
+        if (client.gui.screen() != null) drawMouse(g, client);
+        if (dark > 0) g.fill(0, 0, g.guiWidth(), g.guiHeight(), (int) Math.round(dark * 255) << 24);
+    }
+
+    private static void drawMouse(GuiGraphicsExtractor g, Minecraft client) {
         double scale = client.getWindow().getGuiScale();
         g.pose().pushMatrix();
         g.pose().translate((float) (client.mouseHandler.xpos() / scale), (float) (client.mouseHandler.ypos() / scale));

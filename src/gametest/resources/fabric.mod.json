@@ -14,6 +14,6 @@
       "me.tinyoverflow.buildbook.gametest.VideoGameTest"
     ]
   },
-  "mixins": ["buildbook-gametest.mixins.json"],
+  "mixins": ["buildbook-gametest.mixins.json", "buildbook-gametest.litematica.mixins.json"],
   "depends": { "buildbook": "*" }
 }

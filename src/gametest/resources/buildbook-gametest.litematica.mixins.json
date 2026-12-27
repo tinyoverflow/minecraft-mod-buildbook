@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "package": "me.tinyoverflow.buildbook.gametest.film.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["LitematicaFilmMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

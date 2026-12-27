@@ -9,11 +9,14 @@ import java.util.List;
 import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.BookbinderScreen;
 import me.tinyoverflow.bookbinder.api.Design;
+import me.tinyoverflow.bookbinder.api.widget.BookWidget;
 import me.tinyoverflow.buildbook.Progress;
 import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.book.BuildScreen;
 import me.tinyoverflow.buildbook.core.Site;
 import me.tinyoverflow.buildbook.gametest.film.Film;
+import me.tinyoverflow.buildbook.site.CornerPicker;
+import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
@@ -43,19 +46,29 @@ public final class VideoGameTest extends GalleryGameTest {
                 Session.changed();
             });
             player.run(client -> fi.dy.masa.litematica.config.Configs.InfoOverlays.BLOCK_INFO_LINES_ENABLED.setBooleanValue(false));
-            // Shaders make the blue so strong that the blocks behind it disappear.
-            player.run(client -> fi.dy.masa.litematica.config.Configs.Colors.SCHEMATIC_OVERLAY_COLOR_MISSING.setValueFromString("#0833B3E6"));
-            schematic();
+            player.run(client -> {
+                fi.dy.masa.litematica.compat.iris.IrisRenderingFix.INSTANCE.wasWarned = true;
+                fi.dy.masa.litematica.config.Configs.Colors.SCHEMATIC_OVERLAY_COLOR_MISSING.setValueFromString("#1833B3E6");
+                fi.dy.masa.litematica.config.Configs.Visuals.RENDER_BLOCKS_AS_TRANSLUCENT.setBooleanValue(true);
+                fi.dy.masa.litematica.config.Configs.Visuals.GHOST_BLOCK_ALPHA.setDoubleValue(.55);
+            });
+            foundation();
+            fill(5, 0, -9, 5, 2, -8, "air");
+            // A bit of a tree, beside the player
+            fill(5, 0, 1, 5, 1, 1, "oak_log");
             run("gamemode survival @a");
             storage();
-            String[] items = {"glass 8", "oak_planks 20", "oak_door 1", "spruce_stairs 16", "iron_axe 1"};
-            for (int i = 0; i < items.length; i++) run("item replace entity @p hotbar." + i + " with minecraft:" + items[i]);
+            run("item replace entity @p hotbar.4 with minecraft:iron_axe");
             context.waitTicks(200);
             Shaders.use(context);
             quiet();
             view(3.5, 1.5, 158, -4);
             film.start(Path.of(file));
-            play();
+            byHand();
+            corners();
+            film.cut(this::prepareSchematic);
+            schematicScene();
+            film.fadeOut(1.2);
             film.stop();
         }
     }
@@ -70,8 +83,119 @@ public final class VideoGameTest extends GalleryGameTest {
         fill(0, 0, -8, 0, 0, -8, "air");
     }
 
-    private void play() {
-        film.say(null, "Your schematic stands in the world");
+    private void prepareSchematic() {
+        player.run(client -> {
+            Sites.clear(active());
+            for (var material : active().getMaterials()) active().remove(material);
+            Session.changed();
+        });
+        run("clear @a");
+        schematic();
+        String[] items = {"glass 8", "oak_planks 20", "oak_door 1", "spruce_stairs 16", "iron_axe 1"};
+        for (int i = 0; i < items.length; i++) run("item replace entity @p hotbar." + i + " with minecraft:" + items[i]);
+        view(3.5, 1.5, 158, -4);
+        context.waitTicks(100);
+        quiet();
+    }
+
+    private void byHand() {
+        film.say(null, "Buildbook: the shopping list for your next build");
+        film.look(171, -7, 3);
+        film.say("J", "Write down what you need");
+        film.hold(.6);
+        press(InputConstants.KEY_J);
+        context.waitForScreen(BuildScreen.class);
+        film.hold(.6);
+        note("oak log", "20", "minecraft:oak_log");
+        note("spruce stairs", "72", "minecraft:spruce_stairs");
+        film.hold(.6);
+        press(InputConstants.KEY_ESCAPE);
+
+        film.say(null, "What you collect counts right away");
+        film.hold(.5);
+        press(InputConstants.KEY_5);
+        for (double y : new double[] {1.5, .5}) {
+            film.look(new Vec3(5.1, FLOOR + y, 1.5), .7);
+            context.getInput().holdKey(options -> options.keyAttack);
+            context.waitFor(client -> client.level.getBlockState(new BlockPos(5, FLOOR + (int) y, 1)).isAir(), 100);
+            context.getInput().releaseKey(options -> options.keyAttack);
+            film.hold(.3);
+        }
+        context.getInput().holdKeyFor(options -> options.keyUp, 6);
+        context.waitFor(client -> Progress.of(active(), active().find("minecraft:oak_log").orElseThrow()).carried() == 2, 100);
+        context.getInput().holdKeyFor(options -> options.keyDown, 6);
+        film.hold(.8);
+    }
+
+    private void note(String search, String goal, String item) {
+        var add = player.widget(it -> it.note.left, "add");
+        point(player.area(add), .6);
+        film.click();
+        var sheet = player.get(client -> add.getOverlay());
+        context.waitFor(client -> sheet.acceptsClick(true));
+        // Away from the button, so its tooltip is not in the way
+        var area = player.get(client -> sheet.getArea());
+        point(new Area(area.x(), area.y() + area.h() * 2 / 3, area.w(), 10), .5);
+        film.type(search);
+        film.hold(.5);
+        press(InputConstants.KEY_RETURN);
+        context.waitFor(client -> !sheet.isShowing());
+        film.hold(.4);
+        film.type(goal);
+        film.hold(.3);
+        press(InputConstants.KEY_RETURN);
+        player.run(client -> check(active().find(item).orElseThrow().getGoal() == Integer.parseInt(goal), "Wrong goal for " + item));
+        film.hold(.4);
+    }
+
+    private void corners() {
+        film.say("J", "Mark your building site from above");
+        film.look(171, -7, .8);
+        press(InputConstants.KEY_J);
+        context.waitForScreen(BuildScreen.class);
+        film.hold(.4);
+        point(player.get(client -> ((BookbinderScreen) client.gui.screen()).getTabArea(BuildScreen.PROJECTS)), .7);
+        film.click();
+        var site = player.widget(it -> it.projects.right, "site");
+        point(player.area(site), .7);
+        film.click();
+        var sheet = player.get(client -> site.getOverlay());
+        context.waitFor(client -> sheet.acceptsClick(true));
+        film.hold(.3);
+        // The second and last choice, because there is no schematic yet
+        var area = player.get(client -> sheet.getArea());
+        point(new Area(area.x(), area.y() + area.h() / 2, area.w(), area.h() / 2), .6);
+        film.click();
+        context.waitFor(client -> CornerPicker.isFlying());
+        // The mod explains the rest itself, at the same place.
+        film.say(null, null);
+        film.hold(.3);
+        var above = new Vec3(-9.5, FLOOR + 9.5, -1);
+        // First forwards, otherwise it would pass through the own head
+        film.fly(new Vec3(1, FLOOR + 5, -1), new Vec3(-1, FLOOR + 1, -8), 1.3);
+        film.fly(above, new Vec3(-4.5, FLOOR, -6.5), 2.2);
+        film.hold(.3);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        film.hold(.4);
+        film.fly(above, new Vec3(4.5, FLOOR + 4, -13.5), 1.8);
+        film.hold(.4);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitForScreen(BuildScreen.class);
+        var question = player.get(client -> ((BuildScreen) client.gui.screen()).projects.right.find("site", BookWidget.class).orElseThrow().getOverlay());
+        context.waitFor(client -> question.acceptsClick(true));
+        film.say(null, "What already stands there can count too");
+        film.hold(.9);
+        point(player.get(client -> Player.tree(question.getChildren()).stream().filter(it -> it.getChildren().isEmpty()).toList().getLast().getArea()), .7);
+        film.click();
+        context.waitFor(client -> !question.isShowing());
+        player.run(client -> check(built("minecraft:oak_log") == 16, "The posts do not count"));
+        film.hold(1);
+        press(InputConstants.KEY_ESCAPE);
+        film.hold(1.2);
+    }
+
+    private void schematicScene() {
+        film.say(null, "With Litematica, your schematic is the list");
         film.look(171, -7, 2.6);
 
         film.say("J", "Open the book");
@@ -142,7 +266,15 @@ public final class VideoGameTest extends GalleryGameTest {
         film.click();
         film.hold(.5);
         press(InputConstants.KEY_ESCAPE);
-        film.hold(1.6);
+        film.hold(1);
+        film.cut(() -> {
+            house();
+            run("item replace entity @p hotbar.1 with air");
+            view(5.5, 2.5, 150, -6);
+            quiet();
+        });
+        film.say(null, "Buildbook: only you need it, on any server");
+        film.look(166, -8, 4.5);
     }
 
     private long built(String item) {
