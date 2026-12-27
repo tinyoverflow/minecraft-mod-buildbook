@@ -44,7 +44,7 @@ public final class VideoGameTest extends GalleryGameTest {
             });
             player.run(client -> fi.dy.masa.litematica.config.Configs.InfoOverlays.BLOCK_INFO_LINES_ENABLED.setBooleanValue(false));
             // Shaders make the blue so strong that the blocks behind it disappear.
-            player.run(client -> fi.dy.masa.litematica.config.Configs.Visuals.SCHEMATIC_OVERLAY_ENABLE_SIDES.setBooleanValue(false));
+            player.run(client -> fi.dy.masa.litematica.config.Configs.Colors.SCHEMATIC_OVERLAY_COLOR_MISSING.setValueFromString("#0833B3E6"));
             schematic();
             run("gamemode survival @a");
             storage();
@@ -136,10 +136,11 @@ public final class VideoGameTest extends GalleryGameTest {
         int[] size = player.get(client -> new int[] {client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()});
         film.point(((size[0] - 176) / 2 + 8 + 2 * 18 + 8) * scale, ((size[1] - 168) / 2 + 18 + 8) * scale, .7);
         film.hold(.5);
-        context.getInput().holdShift();
         film.click();
-        context.getInput().releaseShift();
-        film.hold(.4);
+        // Into the inventory
+        film.point(((size[0] - 176) / 2 + 8 + 2 * 18 + 8) * scale, ((size[1] - 168) / 2 + 85 + 8) * scale, .6);
+        film.click();
+        film.hold(.5);
         press(InputConstants.KEY_ESCAPE);
         film.hold(1.6);
     }
