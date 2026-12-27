@@ -1,0 +1,125 @@
+package me.tinyoverflow.buildbook.count;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import me.tinyoverflow.buildbook.core.Contents;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CandleCakeBlock;
+import net.minecraft.world.level.block.FlowerPotBlock;
+import net.minecraft.world.level.block.MultifaceBlock;
+import net.minecraft.world.level.block.VineBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.block.state.properties.SlabType;
+
+/** Which items the player needs for a block. */
+public final class BlockItems {
+    /** Several of the same item in one block. */
+    private static final List<IntegerProperty> AMOUNTS = List.of(BlockStateProperties.CANDLES, BlockStateProperties.PICKLES, BlockStateProperties.EGGS,
+        BlockStateProperties.LAYERS, BlockStateProperties.FLOWER_AMOUNT, BlockStateProperties.SEGMENT_AMOUNT);
+    /** What the player decides while placing. Everything else can change later, like an open door. */
+    private static final Set<String> DIRECTIONS = Set.of("facing", "axis", "half", "type", "face", "hinge", "rotation", "orientation", "attachment", "vertical_direction", "hanging");
+    private static final Map<BlockState, Contents> KNOWN = new ConcurrentHashMap<>();
+
+    /** @param contents what of the plan is there
+     *  @param wrong whether it is placed the wrong way around */
+    public record Match(Contents contents, boolean wrong) {
+        private static final Match NONE = new Match(Contents.NOTHING, false);
+    }
+
+    private BlockItems() {}
+
+    /** Doors and beds have two blocks but are only counted once. */
+    public static Contents of(BlockState state) {
+        return state.isAir() ? Contents.NOTHING : KNOWN.computeIfAbsent(state, BlockItems::find);
+    }
+
+    private static Contents find(BlockState state) {
+        if (isSecondPart(state)) return Contents.NOTHING;
+        Block block = state.getBlock();
+        if (block instanceof FlowerPotBlock pot && pot.getPotted() != Blocks.AIR) return both(Items.FLOWER_POT, pot.getPotted().asItem());
+        if (block instanceof CandleCakeBlock) return both(Items.CAKE, named(block, "_cake", "").asItem());
+        Item item = item(block);
+        return item == Items.AIR ? Contents.NOTHING : Contents.of(id(item), amount(state));
+    }
+
+    private static Contents both(Item first, Item second) {
+        var items = new HashMap<>(Map.of(id(first), 1));
+        if (second != Items.AIR) items.merge(id(second), 1, Integer::sum);
+        return new Contents(items);
+    }
+
+    private static String id(Item item) {
+        return BuiltInRegistries.ITEM.getKey(item).toString();
+    }
+
+    private static Item item(Block block) {
+        // The player makes them out of dirt.
+        if (block == Blocks.FARMLAND || block == Blocks.DIRT_PATH) return Items.DIRT;
+        if (block.asItem() != Items.AIR) return block.asItem();
+        // The lower parts of plants, for example of kelp and big dripleaves, and stems with a pumpkin.
+        for (Block other : List.of(named(block, "_plant", ""), named(block, "_stem", ""), named(block, "attached_", ""), named(block, "_sapling", ""))) {
+            if (other != block && other.asItem() != Items.AIR) return other.asItem();
+        }
+        return Items.AIR;
+    }
+
+    /** The block whose id is a little different, air if there is none. */
+    private static Block named(Block block, String part, String instead) {
+        Identifier id = BuiltInRegistries.BLOCK.getKey(block);
+        return BuiltInRegistries.BLOCK.getOptional(id.withPath(id.getPath().replace(part, instead))).orElse(Blocks.AIR);
+    }
+
+    private static boolean isSecondPart(BlockState state) {
+        return state.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).orElse(null) == DoubleBlockHalf.UPPER
+            || state.getOptionalValue(BlockStateProperties.BED_PART).orElse(null) == BedPart.HEAD;
+    }
+
+    private static int amount(BlockState state) {
+        if (state.getOptionalValue(BlockStateProperties.SLAB_TYPE).orElse(null) == SlabType.DOUBLE) return 2;
+        for (IntegerProperty property : AMOUNTS) if (state.hasProperty(property)) return state.getValue(property);
+        if (state.getBlock() instanceof MultifaceBlock) return Math.max(1, MultifaceBlock.availableFaces(state).size());
+        if (state.getBlock() instanceof VineBlock) {
+            return Math.max(1, (int) Direction.stream().filter(VineBlock.PROPERTY_BY_DIRECTION::containsKey).filter(it -> state.getValue(VineBlock.PROPERTY_BY_DIRECTION.get(it))).count());
+        }
+        return 1;
+    }
+
+    /** Compares a block with the one that should be there. */
+    public static Match compare(BlockState placed, BlockState planned) {
+        Contents wanted = of(planned);
+        if (wanted.isEmpty() || placed.isAir()) return Match.NONE;
+        if (placed == planned) return new Match(wanted, false);
+        // The other half of a bed is where this one should be.
+        if (placed.getBlock() == planned.getBlock() && isSecondPart(placed)) return new Match(wanted, true);
+        Contents there = of(placed).common(wanted);
+        return there.isEmpty() ? Match.NONE : new Match(there, !isSameWay(placed, planned, there.equals(wanted)));
+    }
+
+    private static boolean isSameWay(BlockState placed, BlockState planned, boolean complete) {
+        // A torch on the wall instead of the ground, for example. Pots and candles can still be missing their second item.
+        if (placed.getBlock() != planned.getBlock()) return !complete;
+        for (Property<?> property : planned.getProperties()) {
+            if (!DIRECTIONS.contains(property.getName()) || placed.getValue(property).equals(planned.getValue(property))) continue;
+            if (property == BlockStateProperties.SLAB_TYPE && !complete) continue;
+            // A large chest needs its other half first.
+            if (property == BlockStateProperties.CHEST_TYPE && (placed.getValue(property) == ChestType.SINGLE || planned.getValue(property) == ChestType.SINGLE)) continue;
+            return false;
+        }
+        return true;
+    }
+}

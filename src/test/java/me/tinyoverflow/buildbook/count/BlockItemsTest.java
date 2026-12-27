@@ -1,0 +1,101 @@
+package me.tinyoverflow.buildbook.count;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.Map;
+import me.tinyoverflow.buildbook.core.Contents;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.*;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+class BlockItemsTest {
+    @BeforeAll
+    static void start() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
+
+    private static void check(String expected, BlockState state) {
+        assertEquals(Contents.parse(expected), BlockItems.of(state), state::toString);
+    }
+
+    private static BlockState state(String id) {
+        return BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.parse(id)).defaultBlockState();
+    }
+
+    @Test
+    void blocksBecomeItems() {
+        check("", Blocks.AIR.defaultBlockState());
+        check("", Blocks.WATER.defaultBlockState());
+        check("minecraft:stone*1", Blocks.STONE.defaultBlockState());
+        check("minecraft:torch*1", Blocks.WALL_TORCH.defaultBlockState());
+        check("minecraft:redstone*1", Blocks.REDSTONE_WIRE.defaultBlockState());
+        check("minecraft:dirt*1", Blocks.FARMLAND.defaultBlockState());
+        check("minecraft:kelp*1", Blocks.KELP_PLANT.defaultBlockState());
+        check("minecraft:glow_berries*1", Blocks.CAVE_VINES_PLANT.defaultBlockState());
+        check("minecraft:big_dripleaf*1", Blocks.BIG_DRIPLEAF_STEM.defaultBlockState());
+        check("minecraft:pumpkin_seeds*1", Blocks.ATTACHED_PUMPKIN_STEM.defaultBlockState());
+        check("minecraft:bamboo*1", Blocks.BAMBOO_SAPLING.defaultBlockState());
+        check("minecraft:cauldron*1", Blocks.WATER_CAULDRON.defaultBlockState());
+        check("minecraft:cake*1,minecraft:red_candle*1", state("minecraft:red_candle_cake"));
+        check("minecraft:flower_pot*1,minecraft:poppy*1", Blocks.POTTED_POPPY.defaultBlockState());
+        check("minecraft:flower_pot*1", Blocks.FLOWER_POT.defaultBlockState());
+        check("", Blocks.PISTON_HEAD.defaultBlockState());
+    }
+
+    @Test
+    void amountsAndHalves() {
+        BlockState slab = Blocks.STONE_SLAB.defaultBlockState();
+        check("minecraft:stone_slab*1", slab);
+        check("minecraft:stone_slab*2", slab.setValue(SlabBlock.TYPE, SlabType.DOUBLE));
+        check("minecraft:snow*3", Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 3));
+        check("minecraft:candle*4", state("minecraft:candle").setValue(BlockStateProperties.CANDLES, 4));
+        check("minecraft:glow_lichen*2", Blocks.GLOW_LICHEN.defaultBlockState().setValue(BlockStateProperties.UP, true).setValue(BlockStateProperties.NORTH, true));
+        check("minecraft:vine*2", Blocks.VINE.defaultBlockState().setValue(BlockStateProperties.UP, true).setValue(BlockStateProperties.NORTH, true));
+        BlockState door = Blocks.OAK_DOOR.defaultBlockState();
+        check("minecraft:oak_door*1", door);
+        check("", door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        BlockState bed = state("minecraft:red_bed");
+        check("minecraft:red_bed*1", bed.setValue(BedBlock.PART, BedPart.FOOT));
+        check("", bed.setValue(BedBlock.PART, BedPart.HEAD));
+    }
+
+    @Test
+    void everyBlockCanBeCounted() {
+        for (Block block : BuiltInRegistries.BLOCK) block.getStateDefinition().getPossibleStates().forEach(BlockItems::of);
+    }
+
+    private static void match(String contents, boolean wrong, BlockState placed, BlockState planned) {
+        var match = BlockItems.compare(placed, planned);
+        assertEquals(Contents.parse(contents), match.contents());
+        assertEquals(wrong, match.wrong(), placed + " instead of " + planned);
+    }
+
+    @Test
+    void comparesWithThePlan() {
+        BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState();
+        match("minecraft:oak_stairs*1", false, stairs, stairs);
+        match("minecraft:oak_stairs*1", true, stairs.setValue(StairBlock.FACING, Direction.EAST), stairs.setValue(StairBlock.FACING, Direction.WEST));
+        match("minecraft:oak_stairs*1", true, stairs.setValue(StairBlock.HALF, Half.TOP), stairs);
+        match("minecraft:oak_stairs*1", false, stairs.setValue(StairBlock.SHAPE, StairsShape.INNER_LEFT).setValue(BlockStateProperties.WATERLOGGED, true), stairs);
+        match("", false, Blocks.STONE.defaultBlockState(), stairs);
+        match("", false, stairs, Blocks.AIR.defaultBlockState());
+        BlockState door = Blocks.OAK_DOOR.defaultBlockState();
+        match("minecraft:oak_door*1", false, door.setValue(DoorBlock.OPEN, true), door);
+        match("minecraft:torch*1", true, Blocks.WALL_TORCH.defaultBlockState(), Blocks.TORCH.defaultBlockState());
+        BlockState slab = Blocks.STONE_SLAB.defaultBlockState();
+        match("minecraft:stone_slab*1", false, slab, slab.setValue(SlabBlock.TYPE, SlabType.DOUBLE));
+        match("minecraft:stone_slab*1", true, slab.setValue(SlabBlock.TYPE, SlabType.TOP), slab);
+        match("minecraft:flower_pot*1", false, Blocks.FLOWER_POT.defaultBlockState(), Blocks.POTTED_POPPY.defaultBlockState());
+        BlockState chest = Blocks.CHEST.defaultBlockState();
+        match("minecraft:chest*1", false, chest, chest.setValue(ChestBlock.TYPE, ChestType.LEFT));
+        BlockState bed = state("minecraft:red_bed");
+        match("minecraft:red_bed*1", true, bed.setValue(BedBlock.PART, BedPart.HEAD), bed.setValue(BedBlock.PART, BedPart.FOOT));
+    }
+}
