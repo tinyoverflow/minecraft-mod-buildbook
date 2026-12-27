@@ -1,0 +1,170 @@
+package me.tinyoverflow.buildbook.store;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import me.tinyoverflow.buildbook.core.Box;
+import me.tinyoverflow.buildbook.core.Contents;
+import me.tinyoverflow.buildbook.core.Material;
+import me.tinyoverflow.buildbook.core.Notebook;
+import me.tinyoverflow.buildbook.core.Project;
+import me.tinyoverflow.buildbook.core.Section;
+import me.tinyoverflow.buildbook.core.Site;
+import me.tinyoverflow.buildbook.core.Tally;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+
+/** How projects are written to a file. */
+public final class NotebookNbt {
+    static final int SCHEMA = 1;
+
+    /** The file is from a newer version of the mod. */
+    public static final class NewerVersion extends RuntimeException {
+        private NewerVersion(int schema) {
+            super("Schema " + schema + " is newer than " + SCHEMA);
+        }
+    }
+
+    private NotebookNbt() {}
+
+    public static CompoundTag write(Notebook notebook) {
+        var tag = new CompoundTag();
+        tag.putInt("schema", SCHEMA);
+        tag.putString("active", notebook.getActive().getId().toString());
+        var projects = new ListTag();
+        notebook.getProjects().forEach(it -> projects.add(write(it)));
+        tag.put("projects", projects);
+        return tag;
+    }
+
+    /** Throws an exception if something is missing. */
+    public static Notebook read(CompoundTag tag) {
+        int schema = tag.getInt("schema").orElseThrow();
+        if (schema > SCHEMA) throw new NewerVersion(schema);
+        return new Notebook(tags(tag, "projects").stream().map(NotebookNbt::readProject).toList(), UUID.fromString(tag.getString("active").orElseThrow()));
+    }
+
+    private static List<CompoundTag> tags(CompoundTag tag, String key) {
+        var tags = new ArrayList<CompoundTag>();
+        tag.getListOrEmpty(key).forEach(it -> tags.add(it.asCompound().orElseThrow()));
+        return tags;
+    }
+
+    private static CompoundTag write(Project project) {
+        var tag = new CompoundTag();
+        tag.putString("id", project.getId().toString());
+        tag.putString("name", project.getName());
+        if (project.getChosenIcon() != null) tag.putString("icon", project.getChosenIcon());
+        var materials = new ListTag();
+        for (Material material : project.getMaterials()) {
+            var entry = new CompoundTag();
+            entry.putString("item", material.getItem());
+            entry.putInt("goal", material.getGoal());
+            if (material.isTicked()) entry.putBoolean("ticked", true);
+            if (material.isPlanned()) entry.putBoolean("planned", true);
+            materials.add(entry);
+        }
+        tag.put("materials", materials);
+        switch (project.getSite()) {
+            case null -> {}
+            case Site.Corners corners -> tag.put("corners", write(corners));
+            case Site.Plan plan -> tag.put("plan", write(plan));
+        }
+        return tag;
+    }
+
+    private static Project readProject(CompoundTag tag) {
+        var project = new Project(UUID.fromString(tag.getString("id").orElseThrow()), tag.getString("name").orElseThrow());
+        project.setIcon(tag.getString("icon").orElse(null));
+        tag.getCompound("corners").ifPresent(it -> project.setSite(readCorners(it)));
+        tag.getCompound("plan").ifPresent(it -> project.setSite(readPlan(it)));
+        for (CompoundTag entry : tags(tag, "materials")) {
+            Material material = project.add(entry.getString("item").orElseThrow(), entry.getInt("goal").orElseThrow());
+            material.setTicked(entry.getBooleanOr("ticked", false));
+            material.setPlanned(entry.getBooleanOr("planned", false));
+        }
+        return project;
+    }
+
+    private static CompoundTag write(Site.Corners site) {
+        var tag = new CompoundTag();
+        tag.putString("dimension", site.getPlace().dimension());
+        tag.putLong("seed", site.getPlace().seed());
+        Box box = site.getBox();
+        tag.putIntArray("box", new int[] {box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()});
+        var sections = new ListTag();
+        site.getSections().forEach((key, section) -> {
+            var entry = new CompoundTag();
+            entry.putLong("key", key);
+            var palette = new ListTag();
+            section.getPalette().forEach(it -> palette.add(StringTag.valueOf(it.toString())));
+            entry.put("palette", palette);
+            short[] before = section.getBefore();
+            if (before != null) {
+                var bytes = new byte[before.length * 2];
+                for (int i = 0; i < before.length; i++) {
+                    bytes[2 * i] = (byte) (before[i] >> 8);
+                    bytes[2 * i + 1] = (byte) before[i];
+                }
+                entry.putByteArray("before", bytes);
+            }
+            entry.put("tally", write(section.getTally()));
+            sections.add(entry);
+        });
+        tag.put("sections", sections);
+        return tag;
+    }
+
+    private static Site.Corners readCorners(CompoundTag tag) {
+        int[] box = tag.getIntArray("box").orElseThrow();
+        if (box.length != 6) throw new IllegalArgumentException("A box has six numbers, not " + box.length);
+        var site = new Site.Corners(new Site.Place(tag.getString("dimension").orElseThrow(), tag.getLong("seed").orElseThrow()),
+            Box.between(box[0], box[1], box[2], box[3], box[4], box[5]));
+        for (CompoundTag entry : tags(tag, "sections")) {
+            var palette = new ArrayList<Contents>();
+            entry.getListOrEmpty("palette").forEach(it -> palette.add(Contents.parse(it.asString().orElseThrow())));
+            byte[] bytes = entry.getByteArray("before").orElse(null);
+            short[] before = bytes == null ? null : new short[bytes.length / 2];
+            if (before != null) for (int i = 0; i < before.length; i++) before[i] = (short) (bytes[2 * i] << 8 | bytes[2 * i + 1] & 0xff);
+            site.put(entry.getLong("key").orElseThrow(), new Section(palette, before, readTally(entry.getCompoundOrEmpty("tally"))));
+        }
+        return site;
+    }
+
+    private static CompoundTag write(Site.Plan site) {
+        var tag = new CompoundTag();
+        tag.putString("id", site.getId().toString());
+        tag.putString("name", site.getName());
+        var chunks = new ListTag();
+        site.getChunks().forEach((key, tally) -> {
+            var entry = new CompoundTag();
+            entry.putLong("key", key);
+            entry.put("tally", write(tally));
+            chunks.add(entry);
+        });
+        tag.put("chunks", chunks);
+        return tag;
+    }
+
+    private static Site.Plan readPlan(CompoundTag tag) {
+        var site = new Site.Plan(UUID.fromString(tag.getString("id").orElseThrow()), tag.getString("name").orElseThrow());
+        for (CompoundTag entry : tags(tag, "chunks")) site.put(entry.getLong("key").orElseThrow(), readTally(entry.getCompoundOrEmpty("tally")));
+        return site;
+    }
+
+    private static CompoundTag write(Tally tally) {
+        var tag = new CompoundTag();
+        tally.getCounts().forEach((item, count) -> tag.putIntArray(item, new int[] {count.built(), count.wrong()}));
+        return tag;
+    }
+
+    private static Tally readTally(CompoundTag tag) {
+        var tally = new Tally();
+        for (String item : tag.keySet()) {
+            int[] count = tag.getIntArray(item).orElseThrow();
+            tally.add(item, count[0], count[1]);
+        }
+        return tally;
+    }
+}
