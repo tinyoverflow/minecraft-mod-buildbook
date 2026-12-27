@@ -8,11 +8,11 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import me.tinyoverflow.buildbook.core.Notebook;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -31,7 +31,7 @@ public final class NotebookStore {
 
     private final Path folder;
     /** Servers whose file has to stay as it is. */
-    private final Set<String> readOnly = new HashSet<>();
+    private final Set<String> readOnly = ConcurrentHashMap.newKeySet();
 
     public NotebookStore(Path folder) {
         this.folder = folder;
@@ -68,10 +68,12 @@ public final class NotebookStore {
 
     /** False if it did not work. */
     public boolean save(String server, Notebook notebook) {
-        return readOnly.contains(server) || save(server, NotebookNbt.write(notebook));
+        return save(server, NotebookNbt.write(notebook));
     }
 
-    private boolean save(String server, CompoundTag tag) {
+    /** What {@link NotebookNbt#write} has made. */
+    public boolean save(String server, CompoundTag tag) {
+        if (readOnly.contains(server)) return true;
         Path file = file(server);
         try {
             Files.createDirectories(folder);

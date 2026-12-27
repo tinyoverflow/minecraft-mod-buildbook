@@ -61,7 +61,8 @@ public abstract sealed class Site {
     public static final class Plan extends Site {
         private final UUID id;
         private String name;
-        private final Map<Long, Tally> chunks = new HashMap<>();
+        /** The keys are up to the caller. */
+        private final Map<Long, Tally> sections = new HashMap<>();
 
         public Plan(UUID id, String name) {
             this.id = id;
@@ -72,23 +73,28 @@ public abstract sealed class Site {
         /** What it was called the last time it was there. */
         public String getName() { return name; }
         public void setName(String name) { this.name = name; }
-        public Map<Long, Tally> getChunks() { return Map.copyOf(chunks); }
+        public Map<Long, Tally> getSections() { return Map.copyOf(sections); }
 
-        public void put(long chunk, Tally tally) {
-            chunks.put(chunk, tally);
+        public void put(long key, Tally tally) {
+            sections.put(key, tally);
             changed();
+        }
+
+        /** Forgets everything else, because the schematic is not there anymore. */
+        public void retain(java.util.Set<Long> keys) {
+            if (sections.keySet().retainAll(keys)) changed();
         }
 
         /** The schematic was moved, so nothing of it is known anymore. */
         public void clear() {
-            chunks.clear();
+            sections.clear();
             changed();
         }
 
         @Override
         protected Tally count() {
             var all = new Tally();
-            chunks.values().forEach(all::add);
+            sections.values().forEach(all::add);
             return all;
         }
     }

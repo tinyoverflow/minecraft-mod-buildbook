@@ -1,0 +1,179 @@
+package me.tinyoverflow.buildbook.site;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import java.util.List;
+import me.tinyoverflow.bookbinder.api.Skins;
+import me.tinyoverflow.bookbinder.api.TextLayout;
+import me.tinyoverflow.buildbook.Names;
+import me.tinyoverflow.buildbook.Session;
+import me.tinyoverflow.buildbook.book.BuildScreen;
+import me.tinyoverflow.buildbook.core.Box;
+import me.tinyoverflow.buildbook.core.Project;
+import me.tinyoverflow.buildbook.core.Site;
+import me.tinyoverflow.buildbook.settings.Config;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+
+/** Lets the player choose two corners in the world: left click for the block they look at, right click for where they are. */
+public final class CornerPicker {
+    /** Blocks that the camera can be away from the player, and that it can see. */
+    static final int RANGE = 128;
+    private static final int WIDTH = 150;
+    private static final int GREEN = 0x4aa56c;
+    private static final GizmoStyle FRAME = GizmoStyle.strokeAndFill(0xff000000 | GREEN, 3, 0x22000000 | GREEN);
+    private static final GizmoStyle TARGET = GizmoStyle.stroke(0xffffffff, 2);
+
+    private static Project project;
+    private static ClientLevel level;
+    /** Null on foot. */
+    private static FreeCamera camera;
+    private static CameraType before;
+    private static BlockPos first;
+    /** What a left click would choose, null if nothing is in sight. */
+    private static BlockPos target;
+    private static float health;
+    private static boolean tooLarge;
+
+    private CornerPicker() {}
+
+    public static boolean isActive() { return project != null; }
+    /** Whether the player stays behind while the camera flies. */
+    public static boolean isFlying() { return camera != null; }
+    public static Entity getCamera() { return camera; }
+
+    public static void start(Project chosen) {
+        Minecraft client = Minecraft.getInstance();
+        stop();
+        project = chosen;
+        level = client.level;
+        first = target = null;
+        tooLarge = false;
+        health = client.player.getHealth();
+        client.gui.setScreen(null);
+        if (!Config.CAMERA.get()) return;
+        before = client.options.getCameraType();
+        client.options.setCameraType(CameraType.FIRST_PERSON);
+        camera = new FreeCamera(client.player);
+        client.setCameraEntity(camera);
+    }
+
+    public static void stop() {
+        project = null;
+        level = null;
+        if (camera == null) return;
+        Minecraft client = Minecraft.getInstance();
+        if (client.getCameraEntity() == camera) client.setCameraEntity(client.player);
+        client.options.setCameraType(before);
+        camera = null;
+    }
+
+    /** Escape goes back to the book. */
+    public static void cancel() {
+        Project chosen = project;
+        stop();
+        Minecraft.getInstance().gui.setScreen(BuildScreen.at(chosen, false));
+    }
+
+    /** Before anything else in a tick can move the camera away. */
+    public static void tick(Minecraft client) {
+        if (project == null) return;
+        boolean hurt = client.player == null || client.player.getHealth() < health || client.player.isDeadOrDying();
+        boolean gone = Session.getNotebook() == null || !Session.getNotebook().getProjects().contains(project);
+        // Something else can take the camera too, for example the server.
+        if (hurt || gone || client.level != level || camera != null && client.getCameraEntity() != camera) {
+            stop();
+            return;
+        }
+        health = client.player.getHealth();
+        if (camera != null && client.gui.screen() == null) camera.fly(client.options);
+        else if (camera != null) camera.setOldPosAndRot();
+        target = look(client);
+        draw();
+    }
+
+    private static BlockPos look(Minecraft client) {
+        Entity from = client.getCameraEntity();
+        var eye = from.getEyePosition();
+        var hit = level.clip(new ClipContext(eye, eye.add(from.getLookAngle().scale(RANGE)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, client.player));
+        return hit.getType() == HitResult.Type.MISS ? null : hit.getBlockPos();
+    }
+
+    private static BlockPos here(Minecraft client) {
+        return camera != null ? BlockPos.containing(camera.getEyePosition()) : client.player.blockPosition();
+    }
+
+    private static Box between(BlockPos a, BlockPos b) {
+        return Box.between(a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ());
+    }
+
+    private static void draw() {
+        if (target != null) Gizmos.cuboid(new AABB(target).inflate(.004), TARGET);
+        Box box = null;
+        if (first != null) box = between(first, target == null ? first : target);
+        // The old one, until there is a new corner.
+        else if (project.getSite() instanceof Site.Corners site && site.getPlace().equals(Sites.getPlace())) box = site.getBox();
+        if (box != null) Gizmos.cuboid(new AABB(box.minX(), box.minY(), box.minZ(), box.maxX() + 1, box.maxY() + 1, box.maxZ() + 1).inflate(.01), FRAME);
+    }
+
+    /** Instead of what Minecraft does with its keys. */
+    public static void handleKeys(Minecraft client) {
+        boolean attack = pressed(client.options.keyAttack);
+        boolean use = pressed(client.options.keyUse);
+        // Otherwise it would all happen afterwards.
+        for (KeyMapping key : client.options.keyMappings) while (key.consumeClick()) {}
+        if (attack && target != null) choose(client, target);
+        else if (use) choose(client, here(client));
+    }
+
+    private static boolean pressed(KeyMapping key) {
+        boolean pressed = false;
+        while (key.consumeClick()) pressed = true;
+        return pressed;
+    }
+
+    private static void choose(Minecraft client, BlockPos corner) {
+        client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1f));
+        if (first == null) {
+            first = corner;
+            return;
+        }
+        Box box = between(first, corner);
+        tooLarge = Sites.countSections(box) > Sites.MAX_SECTIONS;
+        if (tooLarge) return;
+        Project chosen = project;
+        stop();
+        Sites.choose(chosen, box);
+        client.gui.setScreen(BuildScreen.at(chosen, true));
+    }
+
+    /** A small sheet of paper that says what to do. */
+    public static void drawHint(GuiGraphicsExtractor g) {
+        if (project == null) return;
+        var font = Minecraft.getInstance().font;
+        var skin = Skins.active();
+        var colors = skin.getPage();
+        int x = (g.guiWidth() - WIDTH) / 2;
+        int y = 6;
+        skin.note(g, x, y, WIDTH, 38, 1);
+        String name = TextLayout.fit(Component.translatable("buildbook.pick.title", Names.of(project)).getString(), WIDTH - 12, font::width);
+        var lines = List.of(name, Component.translatable(tooLarge ? "buildbook.pick.large" : first == null ? "buildbook.pick.first" : "buildbook.pick.second").getString(),
+            Component.translatable("buildbook.pick.cancel", InputConstants.getKey("key.keyboard.escape").getDisplayName()).getString());
+        for (int i = 0; i < lines.size(); i++) {
+            int color = i == 0 ? colors.heading() : i == 2 ? colors.muted() : tooLarge ? skin.getNo() : colors.text();
+            g.text(font, lines.get(i), x + (WIDTH - font.width(lines.get(i))) / 2, y + 5 + i * 10, color, colors.shadow());
+        }
+    }
+}

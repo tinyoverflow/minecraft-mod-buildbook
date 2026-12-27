@@ -136,20 +136,20 @@ public final class NotebookNbt {
         var tag = new CompoundTag();
         tag.putString("id", site.getId().toString());
         tag.putString("name", site.getName());
-        var chunks = new ListTag();
-        site.getChunks().forEach((key, tally) -> {
+        var sections = new ListTag();
+        site.getSections().forEach((key, tally) -> {
             var entry = new CompoundTag();
             entry.putLong("key", key);
             entry.put("tally", write(tally));
-            chunks.add(entry);
+            sections.add(entry);
         });
-        tag.put("chunks", chunks);
+        tag.put("sections", sections);
         return tag;
     }
 
     private static Site.Plan readPlan(CompoundTag tag) {
         var site = new Site.Plan(UUID.fromString(tag.getString("id").orElseThrow()), tag.getString("name").orElseThrow());
-        for (CompoundTag entry : tags(tag, "chunks")) site.put(entry.getLong("key").orElseThrow(), readTally(entry.getCompoundOrEmpty("tally")));
+        for (CompoundTag entry : tags(tag, "sections")) site.put(entry.getLong("key").orElseThrow(), readTally(entry.getCompoundOrEmpty("tally")));
         return site;
     }
 
