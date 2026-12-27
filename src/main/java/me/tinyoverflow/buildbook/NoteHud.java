@@ -18,6 +18,8 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ShulkerBoxMenu;
 import net.minecraft.world.item.ItemStack;
 
 /** The list next to the game. It only shows what is missing. */
@@ -46,8 +48,14 @@ public final class NoteHud {
     private NoteHud() {}
 
     static void tick() {
+        // Stashbook only knows what was taken after a chest is closed. Until then it would count twice.
+        var player = Minecraft.getInstance().player;
+        if (player != null && (player.containerMenu instanceof ChestMenu || player.containerMenu instanceof ShulkerBoxMenu)) return;
         current = null;
     }
+
+    /** Null if the note is not there. */
+    public static Content getShown() { return current; }
 
     public static Content of(Project project) {
         record Open(Material material, Amounts amounts) {}

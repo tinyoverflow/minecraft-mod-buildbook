@@ -6,6 +6,7 @@ import static me.tinyoverflow.buildbook.gametest.Player.check;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import me.tinyoverflow.buildbook.Fetching;
+import me.tinyoverflow.buildbook.NoteHud;
 import me.tinyoverflow.buildbook.Progress;
 import me.tinyoverflow.buildbook.compat.Stock;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -61,7 +62,15 @@ public final class StockGameTest implements FabricClientGameTest {
             context.takeScreenshot("fetch" + suffix);
             openChest(player);
             context.takeScreenshot("fetch-slots" + suffix);
+            point(player, 0);
+            context.getInput().holdShift();
+            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            context.getInput().releaseShift();
+            context.waitTicks(5);
+            missing(player, stashbook ? 32 : 96, "Taken, but the chest is still open");
             player.close();
+            context.waitTicks(5);
+            missing(player, 32, "Taken");
             player.press(InputConstants.KEY_H);
             player.run(client -> check(!Fetching.isActive() && Stock.getHighlighted() == 0, "Still highlighted"));
 
@@ -82,14 +91,26 @@ public final class StockGameTest implements FabricClientGameTest {
         player.context().waitTicks(4);
     }
 
-    private static void note(Player player) {
+    /** On the note. */
+    private static void missing(Player player, long expected, String what) {
+        player.run(client -> {
+            var line = NoteHud.getShown().lines().stream().filter(it -> it.item().equals("minecraft:oak_planks")).findFirst();
+            check(line.isPresent() && line.get().amounts().missing() == expected, what + ": " + NoteHud.getShown());
+        });
+    }
+
+    /** At a slot of the first row of a chest. */
+    private static void point(Player player, int slot) {
         var at = player.get(client -> {
             double scale = client.getWindow().getGuiScale();
-            // The second slot of a chest with three rows.
-            return new double[] {(client.gui.screen().width / 2.0 - 88 + 8 + 18 + 8) * scale, (client.gui.screen().height / 2.0 - 83 + 18 + 8) * scale};
+            return new double[] {(client.gui.screen().width / 2.0 - 88 + 8 + slot * 18 + 8) * scale, (client.gui.screen().height / 2.0 - 83 + 18 + 8) * scale};
         });
         player.context().getInput().setCursorPos(at[0], at[1]);
         player.context().waitTicks(2);
+    }
+
+    private static void note(Player player) {
+        point(player, 1);
         player.press(InputConstants.KEY_J);
         player.toast("noted", "Erde: Notiert, Ziel: 64");
         player.run(client -> check(active().find("minecraft:dirt").isPresent(), "Not written down"));
