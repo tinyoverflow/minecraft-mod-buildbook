@@ -104,6 +104,10 @@ public final class SiteGameTest implements FabricClientGameTest {
         context.waitTicks(5);
         player.run(client -> check(CornerPicker.isFlying() && client.gui.screen() == null && active().getSite() instanceof Site.Corners, "The finished site is not shown"));
         context.takeScreenshot("camera-finished");
+        player.run(client -> {
+            check(CornerPicker.isPlayerInView(), "The camera is still inside of the player");
+            check(client.getEntityRenderDispatcher().extractEntity(client.player, 1).nameTag == null, "The own name is shown");
+        });
         context.waitForScreen(BuildScreen.class);
         player.away();
         context.takeScreenshot("site-before");

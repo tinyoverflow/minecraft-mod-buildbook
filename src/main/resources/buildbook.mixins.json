@@ -11,6 +11,7 @@
     "HudMixin",
     "KeyboardInputMixin",
     "LevelExtractorMixin",
+    "LivingEntityRendererMixin",
     "LocalPlayerMixin",
     "MinecraftMixin",
     "MouseHandlerMixin",
