@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "buildbook",
+  "version": "${version}",
+  "name": "Buildbook",
+  "description": "Keeps track of the materials for what you are building.",
+  "authors": ["tinyoverflow"],
+  "contact": {
+    "sources": "https://github.com/tinyoverflow/minecraft-mod-buildbook",
+    "issues": "https://github.com/tinyoverflow/minecraft-mod-buildbook/issues"
+  },
+  "license": "LGPL-3.0-only",
+  "icon": "assets/buildbook/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["me.tinyoverflow.buildbook.Buildbook"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "bookbinder": ">=${bookbinder}"
+  }
+}
