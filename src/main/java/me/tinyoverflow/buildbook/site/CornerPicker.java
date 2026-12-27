@@ -54,6 +54,11 @@ public final class CornerPicker {
     /** Whether the player stays behind while the camera flies. */
     public static boolean isFlying() { return camera != null; }
     public static Entity getCamera() { return camera; }
+    /** False while the camera is still inside of the player, or almost. */
+    public static boolean isPlayerInView() {
+        var player = Minecraft.getInstance().player;
+        return camera != null && player != null && !player.getBoundingBox().inflate(.4).contains(camera.getEyePosition());
+    }
 
     public static void start(Project chosen) {
         Minecraft client = Minecraft.getInstance();

@@ -56,6 +56,8 @@ public final class SiteGameTest implements FabricClientGameTest {
         player.click(new me.tinyoverflow.bookbinder.api.Area(area.x(), area.y() + area.h() / 2, area.w(), area.h() / 2));
         player.context().waitFor(client -> CornerPicker.isActive());
         player.run(client -> check(client.gui.screen() == null && client.getCameraEntity() != client.player, "The camera does not fly"));
+        player.run(client -> check(!CornerPicker.isPlayerInView(), "The own head is seen from inside"));
+        player.context().takeScreenshot("camera-start");
     }
 
     private static void camera(Player player) {
@@ -69,6 +71,7 @@ public final class SiteGameTest implements FabricClientGameTest {
             check(eye.y > FLOOR + 4, "Not flown up: " + eye);
             check(eye.z > -3 && eye.z < -2, "Not stopped by the wall: " + eye);
             check(client.player.blockPosition().equals(new BlockPos(0, FLOOR, 0)), "The player has moved");
+            check(CornerPicker.isPlayerInView(), "The player is not shown");
         });
         input.lookAt(0, 45);
         context.waitTicks(3);
