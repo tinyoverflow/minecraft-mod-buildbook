@@ -42,7 +42,7 @@ public final class LitematicaGameTest implements FabricClientGameTest {
             java.util.function.Consumer<String> command = world.getServer()::runCommand;
             build(command, -3, 5, "east");
             context.waitTicks(10);
-            var placement = player.get(client -> Placements.place(client.level));
+            var placement = player.get(client -> Placements.place(client.level, ORIGIN, ORIGIN.offset(4, 1, 1), "Haus am See"));
             command.accept("fill -12 " + FLOOR + " -12 12 " + (FLOOR + 5) + " 12 minecraft:air");
             context.waitTicks(10);
 
@@ -114,13 +114,13 @@ public final class LitematicaGameTest implements FabricClientGameTest {
     }
 
     /** Only loaded if Litematica is there. */
-    private static final class Placements {
-        static Object place(net.minecraft.world.level.Level level) {
+    static final class Placements {
+        static Object place(net.minecraft.world.level.Level level, BlockPos from, BlockPos to, String name) {
             var area = new AreaSelection();
-            area.setName("Haus");
-            area.addSubRegionBox(new Box(ORIGIN, ORIGIN.offset(4, 1, 1), "Haus"), true);
+            area.setName(name);
+            area.addSubRegionBox(new Box(from, to, name), true);
             var schematic = LitematicaSchematic.createFromWorld(level, area, new LitematicaSchematic.SchematicSaveInfo(false, true), "Test", message -> {});
-            var placement = SchematicPlacement.createFor(schematic, ORIGIN, "Haus am See", true, true);
+            var placement = SchematicPlacement.createFor(schematic, from, name, true, true);
             DataManager.getSchematicPlacementManager().addSchematicPlacement(placement, false);
             return placement;
         }
