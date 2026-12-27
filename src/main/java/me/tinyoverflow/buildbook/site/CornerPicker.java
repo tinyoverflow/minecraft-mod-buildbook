@@ -32,6 +32,8 @@ public final class CornerPicker {
     /** Blocks that the camera can be away from the player, and that it can see. */
     static final int RANGE = 128;
     private static final int WIDTH = 150;
+    /** Ticks in which the player sees the finished site before the book opens again. */
+    private static final int LOOK = 20;
     /** Bright enough to stand out from grass, also with shaders. */
     private static final int GREEN = 0x7dffa8;
 
@@ -46,6 +48,8 @@ public final class CornerPicker {
     private static float health;
     private static int hurtTime;
     private static boolean tooLarge;
+    /** Ticks until the book opens, 0 while there are corners to choose. */
+    private static int finishing;
 
     private CornerPicker() {}
 
@@ -66,6 +70,7 @@ public final class CornerPicker {
         level = client.level;
         first = target = null;
         tooLarge = false;
+        finishing = 0;
         health = client.player.getHealth();
         hurtTime = client.player.hurtTime;
         client.gui.setScreen(null);
@@ -89,8 +94,9 @@ public final class CornerPicker {
     /** Escape goes back to the book. */
     public static void cancel() {
         Project chosen = project;
+        boolean finished = finishing > 0;
         stop();
-        Minecraft.getInstance().gui.setScreen(BuildScreen.at(chosen, false));
+        Minecraft.getInstance().gui.setScreen(BuildScreen.at(chosen, finished));
     }
 
     /** Before anything else in a tick can move the camera away. */
@@ -107,7 +113,13 @@ public final class CornerPicker {
         hurtTime = client.player.hurtTime;
         if (camera != null && client.gui.screen() == null) camera.fly(client.options);
         else if (camera != null) camera.setOldPosAndRot();
-        target = look(client);
+        if (finishing > 0 && --finishing == 0) {
+            Project chosen = project;
+            stop();
+            client.gui.setScreen(BuildScreen.at(chosen, true));
+            return;
+        }
+        target = finishing > 0 ? null : look(client);
         draw();
     }
 
@@ -159,6 +171,7 @@ public final class CornerPicker {
         boolean use = pressed(client.options.keyUse);
         // Otherwise it would all happen afterwards.
         for (KeyMapping key : client.options.keyMappings) while (key.consumeClick()) {}
+        if (finishing > 0) return;
         if (attack && target != null) choose(client, target);
         else if (use) choose(client, here(client));
     }
@@ -178,15 +191,14 @@ public final class CornerPicker {
         Box box = between(first, corner);
         tooLarge = Sites.countSections(box) > Sites.MAX_SECTIONS;
         if (tooLarge) return;
-        Project chosen = project;
-        stop();
-        Sites.choose(chosen, box);
-        client.gui.setScreen(BuildScreen.at(chosen, true));
+        Sites.choose(project, box);
+        first = target = null;
+        finishing = LOOK;
     }
 
     /** A small sheet of paper that says what to do. */
     public static void drawHint(GuiGraphicsExtractor g) {
-        if (project == null) return;
+        if (project == null || finishing > 0) return;
         var font = Minecraft.getInstance().font;
         var skin = Skins.active();
         var colors = skin.getPage();

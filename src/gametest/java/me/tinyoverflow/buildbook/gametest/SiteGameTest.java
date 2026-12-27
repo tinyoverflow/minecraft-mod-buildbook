@@ -100,6 +100,9 @@ public final class SiteGameTest implements FabricClientGameTest {
         look(player, new BlockPos(3, FLOOR - 1, 9));
         context.takeScreenshot("camera-second");
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(5);
+        player.run(client -> check(CornerPicker.isFlying() && client.gui.screen() == null && active().getSite() instanceof Site.Corners, "The finished site is not shown"));
+        context.takeScreenshot("camera-finished");
         context.waitForScreen(BuildScreen.class);
         player.away();
         context.takeScreenshot("site-before");
