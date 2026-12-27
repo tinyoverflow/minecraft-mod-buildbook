@@ -18,7 +18,6 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
 import me.tinyoverflow.bookbinder.api.Skins;
 import me.tinyoverflow.buildbook.gametest.film.mixin.MouseHandlerInvoker;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -31,6 +30,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -62,18 +62,31 @@ public final class Film {
     /** How dark the picture is, for the change to another scene. */
     private static double dark;
 
-    /** Where the player looks, moved like with a hand on a mouse. */
-    private static Supplier<Vec3> gaze;
+    /** Fades out what is left of a way, with the speed it has at the beginning. So a new way never starts with a jolt. */
+    private record Glide(double left, double speed, long from, double seconds) {
+        double at() {
+            double t = Math.clamp((frame - from) / (double) RATE / seconds, 0, 1), v = speed * seconds;
+            return left + v * t + t * t * t * (-10 * left - 6 * v + t * (15 * left + 8 * v + t * (-6 * left - 3 * v)));
+        }
+
+        boolean isOver() { return frame - from >= seconds * RATE; }
+    }
+
+    /** Where the player looks. */
+    private static Vec3 gaze;
     private static Entity eye;
-    private static double yaw, pitch, yawSpeed, pitchSpeed, softYaw, softPitch, quickness;
-    /** Where the free camera flies to, and how fast it is right now. */
+    private static Glide turnYaw, turnPitch;
+    private static double yaw, pitch, yawSpeed, pitchSpeed, softYaw, softPitch;
+    /** Where the free camera flies to. */
     private static Vec3 flight;
     private static Vec3 flightSpeed = Vec3.ZERO;
-    private static double pace;
+    private static Glide[] flights;
 
     private final ClientGameTestContext context;
     private final Random random = new Random(4);
     private Vec3 goal;
+    private double pace = .075;
+    private double speed;
     private final Set<Function<Options, KeyMapping>> held = new HashSet<>();
 
     public Film(ClientGameTestContext context) {
@@ -96,6 +109,8 @@ public final class Film {
                 Util.setTimeSource(Film::now);
             }
             client.options.framerateLimit().set(260);
+            // The speed of walking changes, but the view should not
+            client.options.fovEffectScale().set(0.0);
             var target = client.gameRenderer.mainRenderTarget();
             try {
                 sounds = new PrintWriter(Files.newBufferedWriter(Path.of(file + ".tsv")), true);
@@ -142,12 +157,13 @@ public final class Film {
 
     /** Nobody sees what happens in between. */
     public void cut(Runnable change) {
-        move(.4, at -> dark = at);
+        move(.8, at -> dark = ease(at));
         stay();
         context.runOnClient(client -> {
             offset = now() - System.nanoTime();
             running = false;
             caption = null;
+            flight = null;
             gaze = null;
             eye = null;
         });
@@ -160,7 +176,7 @@ public final class Film {
 
     /** After a cut, when the player already moves again. */
     public void fadeIn() {
-        move(.5, at -> dark = 1 - at);
+        move(.9, at -> dark = 1 - ease(at));
     }
 
     public void fadeOut(double seconds) {
@@ -170,8 +186,7 @@ public final class Film {
     public void type(String text) {
         for (char letter : text.toCharArray()) {
             context.getInput().typeChar(letter);
-            // Nobody types like a machine.
-            ticks(letter == ' ' ? 3 : 1 + random.nextInt(3));
+            ticks(letter == ' ' ? 3 : 2 + random.nextInt(2));
         }
     }
 
@@ -199,7 +214,13 @@ public final class Film {
 
     /** Starts to walk there, while the player can look somewhere else and work. */
     public void walk(double x, double z) {
+        walk(x, z, .075);
+    }
+
+    /** @param pace .1 is the usual one */
+    public void walk(double x, double z, double pace) {
         goal = new Vec3(x, 0, z);
+        this.pace = pace;
     }
 
     public void arrive() {
@@ -211,6 +232,7 @@ public final class Film {
 
     public void stay() {
         goal = null;
+        speed = 0;
         for (var key : Set.copyOf(held)) hold(key, false);
     }
 
@@ -226,10 +248,13 @@ public final class Film {
             return new double[] {-x * Math.sin(turn) + z * Math.cos(turn), x * Math.cos(turn) + z * Math.sin(turn)};
         });
         double length = Math.hypot(way[0], way[1]);
-        if (length < .2) {
+        if (length < .12) {
             stay();
             return;
         }
+        // Starts and stops gently
+        speed = Math.min(pace * Math.min(1, .3 + length / 1.1), speed + .012);
+        context.runOnClient(client -> client.player.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(speed));
         double forward = way[0] / length, left = way[1] / length;
         hold(FORWARD, forward > .39);
         hold(BACK, forward < -.39);
@@ -247,32 +272,45 @@ public final class Film {
 
     // Looking
 
-    /** Starts to look there, and stays there while the player walks. */
+    /** Starts to look there, and stays there while the player walks. Long ways take longer. */
     public void look(Vec3 at) {
-        context.runOnClient(client -> {
-            gaze = () -> at;
+        double way = context.computeOnClient(client -> {
             adopt(client);
-            double[] to = angles(client);
-            double way = Math.hypot(to[0] - yaw, to[1] - pitch);
-            quickness = Math.clamp(11 - way / 12, 4.2, 10);
+            double[] to = angles(at);
+            return Math.hypot(to[0] - yaw, to[1] - pitch);
+        });
+        look(at, Math.clamp(.6 + way * .02, .7, 2.2));
+    }
+
+    public void look(Vec3 at, double seconds) {
+        context.runOnClient(client -> {
+            adopt(client);
+            gaze = at;
+            double[] to = angles(at);
+            turnYaw = new Glide(yaw - to[0], yawSpeed, frame, seconds);
+            turnPitch = new Glide(pitch - to[1], pitchSpeed, frame, seconds);
         });
     }
 
     /** Until the view rests at its target. */
     public void aim(Vec3 at) {
         look(at);
-        tick();
+        settle();
+    }
+
+    public void settle() {
         until(client -> {
-            double[] to = angles(client);
-            return Math.hypot(to[0] - yaw, to[1] - pitch) < .8 && Math.hypot(yawSpeed, pitchSpeed) < 6;
-        }, 100);
+            double[] to = angles(gaze);
+            return turnYaw.isOver() && Math.hypot(to[0] - softYaw, to[1] - softPitch) < .7;
+        }, 120);
     }
 
     /** The free camera starts to fly there. */
-    public void fly(Vec3 to, double pace) {
+    public void fly(Vec3 to, double seconds) {
         context.runOnClient(client -> {
+            Vec3 left = client.getCameraEntity().position().subtract(to);
             flight = to;
-            Film.pace = pace;
+            flights = new Glide[] {new Glide(left.x, flightSpeed.x, frame, seconds), new Glide(left.y, flightSpeed.y, frame, seconds), new Glide(left.z, flightSpeed.z, frame, seconds)};
         });
     }
 
@@ -287,50 +325,45 @@ public final class Film {
         var entity = client.getCameraEntity();
         if (entity == eye) return;
         eye = entity;
-        double[] shake = shake();
-        yaw = softYaw = entity.getYRot() - shake[0];
-        pitch = softPitch = entity.getXRot() - shake[1];
+        yaw = softYaw = entity.getYRot();
+        pitch = softPitch = entity.getXRot();
         yawSpeed = pitchSpeed = 0;
+        turnYaw = turnPitch = null;
     }
 
-    private static double[] angles(Minecraft client) {
-        Vec3 way = gaze.get().subtract(client.gameRenderer.mainCamera().position());
+    private static double[] angles(Vec3 at) {
+        Vec3 way = at.subtract(Minecraft.getInstance().gameRenderer.mainCamera().position());
         double to = Math.toDegrees(Math.atan2(-way.x, way.z));
         return new double[] {yaw + Mth.wrapDegrees(to - yaw), -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance()))};
     }
 
-    /** No hand is completely still. */
-    private static double[] shake() {
-        double t = frame / (double) RATE;
-        return new double[] {
-            .22 * Math.sin(1.13 * t) + .13 * Math.sin(2.71 * t + 1) + .04 * Math.sin(7.3 * t + 2),
-            .15 * Math.sin(.93 * t + 4) + .09 * Math.sin(2.23 * t + 3) + .03 * Math.sin(6.1 * t)};
-    }
-
-    /** One picture further. The view starts quickly, slows down early and goes a tiny bit too far, like a hand does. */
+    /** One picture further. */
     private static void turn() {
         var client = Minecraft.getInstance();
         if (gaze == null || client.gui.screen() != null || client.player == null) return;
         adopt(client);
-        double dt = 1.0 / RATE;
         if (flight != null && eye != client.player) {
-            Vec3 pull = flight.subtract(eye.position()).scale(pace * pace).subtract(flightSpeed.scale(2 * pace));
-            // Speeds up gently, as if a key was pressed
-            if (pull.length() > 14) pull = pull.normalize().scale(14);
-            flightSpeed = flightSpeed.add(pull.scale(dt));
-            eye.setPos(eye.position().add(flightSpeed.scale(dt)));
+            Vec3 next = flight.add(flights[0].at(), flights[1].at(), flights[2].at());
+            flightSpeed = next.subtract(eye.position()).scale(RATE);
+            eye.setPos(next);
         }
-        double[] to = angles(client);
-        double soft = 1 - Math.exp(-dt / .07);
-        softYaw += (to[0] - softYaw) * soft;
-        softPitch += (to[1] - softPitch) * soft;
-        yawSpeed += (quickness * quickness * (softYaw - yaw) - 2 * .82 * quickness * yawSpeed) * dt;
-        pitchSpeed += (quickness * quickness * (softPitch - pitch) - 2 * .9 * quickness * pitchSpeed) * dt;
-        yaw += yawSpeed * dt;
-        pitch += pitchSpeed * dt;
-        double[] shake = shake();
-        eye.setYRot((float) (yaw + shake[0]));
-        eye.setXRot((float) Math.clamp(pitch + shake[1], -90, 90));
+        double[] to = angles(gaze);
+        if (turnYaw == null) {
+            // Back from the free camera
+            turnYaw = new Glide(yaw - to[0], 0, frame, 1.5);
+            turnPitch = new Glide(pitch - to[1], 0, frame, 1.5);
+        }
+        double nextYaw = to[0] + turnYaw.at(), nextPitch = to[1] + turnPitch.at();
+        yawSpeed = (nextYaw - yaw) * RATE;
+        pitchSpeed = (nextPitch - pitch) * RATE;
+        yaw = nextYaw;
+        pitch = nextPitch;
+        // The player only moves with the ticks, this hides it
+        double soft = 1 - Math.exp(-1.0 / RATE / .09);
+        softYaw += (yaw - softYaw) * soft;
+        softPitch += (pitch - softPitch) * soft;
+        eye.setYRot((float) softYaw);
+        eye.setXRot((float) Math.clamp(softPitch, -90, 90));
         if (eye == client.player) {
             eye.yRotO = eye.getYRot();
             eye.xRotO = eye.getXRot();
@@ -356,14 +389,9 @@ public final class Film {
         double[] from = context.computeOnClient(client -> new double[] {client.mouseHandler.xpos(), client.mouseHandler.ypos(), client.getWindow().getGuiScale()});
         double wayX = x - from[0], wayY = y - from[1];
         double length = Math.hypot(wayX, wayY) / from[2];
-        double bend = (random.nextBoolean() ? 1 : -1) * (.05 + .07 * random.nextDouble());
-        double tooFar = length > 60 ? 1 + (2 + 3 * random.nextDouble()) / length : 1;
-        double seconds = (.2 + .1 * Math.log(1 + length / 10) / Math.log(2)) * (.9 + .25 * random.nextDouble());
-        move(seconds, at -> {
-            // Most of the way is quick, the rest is for the exact place.
-            double t = 1 - Math.pow(1 - at, 1.7);
-            double along = t < .8 ? tooFar * ease(t / .8) : tooFar + (1 - tooFar) * ease((t - .8) / .2);
-            double side = bend * Math.sin(Math.PI * Math.min(1, along));
+        double bend = (random.nextBoolean() ? 1 : -1) * .05;
+        move(Math.clamp(.45 + length / 400, .5, 1.1), at -> {
+            double along = ease(at), side = bend * Math.sin(Math.PI * along);
             moveMouse(from[0] + wayX * along - wayY * side, from[1] + wayY * along + wayX * side);
         });
     }
@@ -376,9 +404,9 @@ public final class Film {
     }
 
     public void click() {
-        ticks(2 + random.nextInt(3));
+        ticks(4);
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-        ticks(3 + random.nextInt(3));
+        ticks(6);
     }
 
     // What the game calls
