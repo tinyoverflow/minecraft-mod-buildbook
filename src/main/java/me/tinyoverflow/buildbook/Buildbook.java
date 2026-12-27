@@ -21,6 +21,9 @@ public final class Buildbook implements ClientModInitializer {
     public static final String ID = "buildbook";
     public static final Logger LOGGER = LoggerFactory.getLogger("Buildbook");
 
+    /** Set by the network. Minecraft drops waiting tasks when it leaves, so a task would sometimes be lost. */
+    private static volatile boolean gone;
+
     public static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(ID, path);
     }
@@ -36,13 +39,18 @@ public final class Buildbook implements ClientModInitializer {
             Schematics.find();
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> Session.flush());
-        ClientPlayConnectionEvents.JOIN.register((listener, sender, client) -> Session.join(client));
-        ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> client.execute(Buildbook::leave));
+        ClientPlayConnectionEvents.JOIN.register((listener, sender, client) -> {
+            leaveIfGone();
+            Session.join(client);
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> gone = true);
         ClientTickEvents.END_CLIENT_TICK.register(Buildbook::tick);
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("note"), NoteHud::draw);
     }
 
-    private static void leave() {
+    private static void leaveIfGone() {
+        if (!gone) return;
+        gone = false;
         CornerPicker.stop();
         Fetching.stop();
         NoteHud.tick();
@@ -51,6 +59,7 @@ public final class Buildbook implements ClientModInitializer {
     }
 
     private static void tick(Minecraft client) {
+        leaveIfGone();
         Session.tick(client);
         NoteHud.tick();
         Keys.tick(client);
