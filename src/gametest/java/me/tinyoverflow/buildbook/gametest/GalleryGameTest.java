@@ -27,13 +27,13 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /** Takes the pictures for the page of the mod. Only runs if GALLERY is set, and stops after the title if it is "title". */
-public final class GalleryGameTest implements FabricClientGameTest {
+public class GalleryGameTest implements FabricClientGameTest {
     /** Height of the grass of the flat world. */
-    private static final int FLOOR = -60;
+    static final int FLOOR = -60;
     private static final Box SITE = Box.between(-5, FLOOR, -15, 5, FLOOR + 8, -7);
-    private Player player;
-    private ClientGameTestContext context;
-    private TestSingleplayerContext game;
+    Player player;
+    ClientGameTestContext context;
+    TestSingleplayerContext game;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -71,27 +71,27 @@ public final class GalleryGameTest implements FabricClientGameTest {
         }
     }
 
-    private void run(String command) { game.getServer().runCommand(command); }
+    void run(String command) { game.getServer().runCommand(command); }
 
-    private void set(int x, int y, int z, String block) { run("setblock " + x + " " + (FLOOR + y) + " " + z + " minecraft:" + block); }
+    void set(int x, int y, int z, String block) { run("setblock " + x + " " + (FLOOR + y) + " " + z + " minecraft:" + block); }
 
-    private void fill(int ax, int ay, int az, int bx, int by, int bz, String block) {
+    void fill(int ax, int ay, int az, int bx, int by, int bz, String block) {
         run("fill " + ax + " " + (FLOOR + ay) + " " + az + " " + bx + " " + (FLOOR + by) + " " + bz + " minecraft:" + block);
     }
 
-    private void view(double x, double z, int yaw, int pitch) {
+    void view(double x, double z, int yaw, int pitch) {
         run("tp @a " + x + " " + FLOOR + " " + z + " " + yaw + " " + pitch);
         context.waitTicks(60);
     }
 
     /** Until all messages are gone. */
-    private void quiet() {
+    void quiet() {
         context.waitFor(client -> ToastOverlay.get().visible().isEmpty(), 1200);
         context.waitTicks(20);
     }
 
     /** A clearing at a lake. */
-    private void meadow() {
+    void meadow() {
         run("tp @a 0.5 " + FLOOR + " 0.5 180 0");
         context.waitTicks(60);
         var random = new Random(7);
@@ -142,7 +142,7 @@ public final class GalleryGameTest implements FabricClientGameTest {
     }
 
     /** What is finished in most pictures: the stones, the posts and the left part of the walls. */
-    private void foundation() {
+    void foundation() {
         walls(0, 0, "stone_bricks");
         for (int x : new int[] {-4, 4}) for (int z : new int[] {-14, -8}) fill(x, 0, z, x, 3, z, "oak_log");
         fill(-3, 1, -8, -1, 3, -8, "oak_planks");
@@ -164,7 +164,7 @@ public final class GalleryGameTest implements FabricClientGameTest {
     }
 
     /** The whole house, for the schematic. */
-    private void house() {
+    void house() {
         walls(0, 0, "stone_bricks");
         walls(1, 3, "oak_planks");
         for (int x : new int[] {-4, 4}) for (int z : new int[] {-14, -8}) fill(x, 0, z, x, 3, z, "oak_log");
@@ -183,7 +183,7 @@ public final class GalleryGameTest implements FabricClientGameTest {
 
     private static final BlockPos CHEST = new BlockPos(-4, FLOOR, -5);
 
-    private void storage() {
+    void storage() {
         set(-4, 0, -5, "chest[facing=south]{Items:[{Slot:2b,id:\"minecraft:spruce_stairs\",count:40},{Slot:4b,id:\"minecraft:bread\",count:12},{Slot:10b,id:\"minecraft:oak_planks\",count:24},{Slot:13b,id:\"minecraft:coal\",count:31},{Slot:15b,id:\"minecraft:lantern\",count:2},{Slot:21b,id:\"minecraft:string\",count:7}]}");
         set(-6, 0, -6, "barrel[facing=up]{Items:[{Slot:0b,id:\"minecraft:glass\",count:12},{Slot:1b,id:\"minecraft:sand\",count:50}]}");
         set(-5, 0, -5, "crafting_table");

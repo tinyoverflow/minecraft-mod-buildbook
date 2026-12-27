@@ -10,8 +10,10 @@
       "me.tinyoverflow.buildbook.gametest.SiteGameTest",
       "me.tinyoverflow.buildbook.gametest.StockGameTest",
       "me.tinyoverflow.buildbook.gametest.LitematicaGameTest",
-      "me.tinyoverflow.buildbook.gametest.GalleryGameTest"
+      "me.tinyoverflow.buildbook.gametest.GalleryGameTest",
+      "me.tinyoverflow.buildbook.gametest.VideoGameTest"
     ]
   },
+  "mixins": ["buildbook-gametest.mixins.json"],
   "depends": { "buildbook": "*" }
 }
