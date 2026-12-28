@@ -16,7 +16,14 @@ import me.tinyoverflow.bookbinder.api.widget.EntryView;
 import me.tinyoverflow.bookbinder.internal.selection.SelectionTool;
 import me.tinyoverflow.buildbook.book.BuildScreen;
 import me.tinyoverflow.buildbook.core.Site;
+import me.tinyoverflow.buildbook.Progress;
+import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.preview.Preview;
+import me.tinyoverflow.buildbook.schematic.Layers;
+import me.tinyoverflow.buildbook.schematic.Layout;
+import me.tinyoverflow.buildbook.settings.Config;
+import me.tinyoverflow.buildbook.site.Sites;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import me.tinyoverflow.buildbook.schematic.SchematicFiles;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -55,6 +62,9 @@ public final class SchematicGameTest implements FabricClientGameTest {
             note(player, world.getServer()::runCommand);
             others(player);
             again(player);
+            chosen(player);
+            layers(player, world.getServer()::runCommand);
+            archive(player, world.getServer()::runCommand);
         }
         player.run(client -> check(!Preview.isReady(), "The preview is still there after leaving"));
     }
@@ -170,10 +180,10 @@ public final class SchematicGameTest implements FabricClientGameTest {
         look(player, middle);
         context.waitTicks(12);
         context.takeScreenshot("schematic-middle");
-        // Two steps up and back, and a turn.
+        // Two steps away and back, and a turn.
         input.scroll(2);
         context.waitTicks(15);
-        player.run(client -> check(SelectionTool.getBox().minY() == FLOOR + 2, "Not moved: " + SelectionTool.getBox()));
+        player.run(client -> check(SelectionTool.getBox().minY() == FLOOR && SelectionTool.getBox().minZ() == 9, "Not moved: " + SelectionTool.getBox()));
         input.scroll(-2);
         context.waitTicks(15);
         double distance = player.get(client -> client.getCameraEntity().getEyePosition().distanceTo(middle));
@@ -288,6 +298,93 @@ public final class SchematicGameTest implements FabricClientGameTest {
         player.press(InputConstants.KEY_ESCAPE);
         context.waitForScreen(BuildScreen.class);
         player.run(client -> check(active().getSite() == before, "It was changed"));
+        player.close();
+    }
+
+    private static Site.Plan plan() { return (Site.Plan) active().getSite(); }
+
+    private static int layer(Player player) { return player.get(client -> Sites.getLayer(plan())) - FLOOR; }
+
+    /** Only the schematic of the active project, but all of them while something is placed. */
+    private static void chosen(Player player) {
+        var context = player.context();
+        var house = player.get(client -> active());
+        player.run(client -> {
+            Config.GHOSTS.set(Config.Shown.ACTIVE);
+            Session.getNotebook().setActive(Session.getNotebook().getProjects().getLast());
+        });
+        context.waitTicks(5);
+        player.run(client -> check(active() != house && !Preview.isReady(), "The other schematic can still be seen"));
+        player.run(client -> me.tinyoverflow.buildbook.site.SitePicker.start(active()));
+        context.waitFor(client -> Preview.isReady());
+        player.run(client -> Config.GHOSTS_PLACING.set(false));
+        context.waitTicks(5);
+        player.run(client -> check(!Preview.isReady(), "The option does nothing while placing"));
+        player.press(InputConstants.KEY_ESCAPE);
+        context.waitForScreen(BuildScreen.class);
+        player.close();
+        player.run(client -> {
+            Config.GHOSTS_PLACING.set(true);
+            Config.GHOSTS.set(Config.Shown.ALL);
+            Session.getNotebook().setActive(house);
+        });
+    }
+
+    /** One after the other from the bottom to the top, and a message at the end. */
+    private static void layers(Player player, java.util.function.Consumer<String> run) {
+        var context = player.context();
+        player.run(client -> Config.GHOST_LAYERS.set(Config.Layer.CURRENT));
+        check(layer(player) == 0, "Layer " + layer(player));
+        for (int y = 0; y < 4; y++) {
+            context.waitTicks(10);
+            context.waitFor(client -> Preview.isReady());
+            context.waitTicks(5);
+            context.takeScreenshot("schematic-layer-" + y);
+            check(layer(player) == y, "Layer " + layer(player) + " instead of " + y);
+            player.run(client -> check(!Progress.isBuilt(active()), "Finished too early"));
+            int now = y;
+            var commands = player.get(client -> {
+                var layout = Layout.of(Sites.getSchematic(plan()), plan().getDrawing().placement());
+                var all = new java.util.ArrayList<String>();
+                house().forEach((pos, state) -> {
+                    // Both halves of the door at once, and the water when there are walls around it.
+                    if (pos.getY() != now && !(state.getBlock() instanceof DoorBlock && now == 1 && pos.getY() == 2) || state.getBlock() instanceof DoorBlock && now == 2) return;
+                    all.add("setblock " + layout.worldX(pos.getX(), pos.getZ()) + " " + layout.worldY(pos.getY()) + " " + layout.worldZ(pos.getX(), pos.getZ()) + " " + BlockStateParser.serialize(state.rotate(layout.rotation())));
+                });
+                return all;
+            });
+            commands.forEach(run);
+        }
+        context.waitTicks(20);
+        player.run(client -> check(Sites.getLayer(plan()) == Layers.ALL && Progress.isBuilt(active()), "Not finished: " + Sites.getLayer(plan()) + " " + active().getSite().getTally()));
+        player.toast("built." + player.get(client -> active().getId()), "Haus am See: Fertig gebaut");
+        context.takeScreenshot("schematic-built");
+    }
+
+    /** Nothing is counted in the archive. Back again, it knows what has changed since then. */
+    private static void archive(Player player, java.util.function.Consumer<String> run) {
+        var context = player.context();
+        var house = player.get(client -> active());
+        var id = player.get(client -> plan().getId());
+        player.open();
+        player.tab(BuildScreen.PROJECTS);
+        player.click(it -> it.projects.right, "archive");
+        context.waitTicks(10);
+        player.away();
+        context.takeScreenshot("schematic-archive");
+        player.run(client -> check(house.isArchived() && active() != house && Session.getNotebook().getOpen().size() == 1, "Not in the archive"));
+        player.run(client -> check(!Preview.isReady(), "It can still be seen"));
+        var box = player.get(client -> ((Site.Plan) house.getSite()).getDrawing().placement().box());
+        run.accept("setblock " + box.minX() + " " + (FLOOR + 3) + " " + box.minZ() + " air");
+        context.waitTicks(30);
+        player.run(client -> check(house.getSite().getTally().get(BRICKS).built() == 54, "It is still counted"));
+        player.click(it -> it.projects.right, "restore");
+        context.waitTicks(30);
+        context.waitFor(client -> Preview.isReady());
+        player.run(client -> check(!house.isArchived() && house.getSite().getTally().get(BRICKS).built() == 53 && ((Site.Plan) house.getSite()).getId().equals(id), "Not counted again: " + house.getSite().getTally()));
+        player.away();
+        context.takeScreenshot("schematic-restored");
+        player.run(client -> Config.GHOST_LAYERS.set(Config.Layer.ALL));
         player.close();
     }
 }
