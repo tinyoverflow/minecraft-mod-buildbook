@@ -46,6 +46,9 @@ public final class Project {
         if (!(site instanceof Site.Plan)) materials.forEach(it -> it.setPlanned(false));
     }
 
+    /** Like a new one. */
+    public boolean isBlank() { return name.isBlank() && icon == null && site == null && materials.isEmpty(); }
+
     public List<Material> getMaterials() { return List.copyOf(materials); }
 
     public Optional<Material> find(String item) {

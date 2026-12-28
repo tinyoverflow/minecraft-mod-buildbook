@@ -89,7 +89,8 @@ public final class ProjectsPage {
         Session.changed();
     }
 
-    public boolean isRemovable() { return Session.getShown().getProjects().size() > 1; }
+    /** An empty one would take the place of the last one, so there is no use in deleting it if it is empty already. */
+    public boolean isRemovable() { return Session.getShown().getProjects().size() > 1 || !getSelected().isBlank(); }
     public Component getDeleteText() {
         int count = getSelected().getMaterials().size();
         Component name = Names.of(getSelected());

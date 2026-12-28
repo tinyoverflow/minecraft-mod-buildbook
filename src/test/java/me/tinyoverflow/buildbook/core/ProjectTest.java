@@ -2,6 +2,7 @@ package me.tinyoverflow.buildbook.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -67,11 +68,22 @@ class ProjectTest {
     void thereIsAlwaysAnActiveProject() {
         var notebook = new Notebook(List.of(), null);
         Project first = notebook.getActive();
-        notebook.remove(first);
-        assertSame(first, notebook.getActive());
         Project second = notebook.create();
         notebook.setActive(second);
         notebook.remove(second);
         assertSame(first, notebook.getActive());
+    }
+
+    @Test
+    void anEmptyProjectTakesThePlaceOfTheLastOne() {
+        var tower = Project.create("Tower");
+        tower.add("glass", 1);
+        var notebook = new Notebook(List.of(tower), null);
+        assertFalse(tower.isBlank());
+        notebook.remove(tower);
+        assertEquals(1, notebook.getProjects().size());
+        assertNotSame(tower, notebook.getActive());
+        assertSame(notebook.getProjects().getFirst(), notebook.getActive());
+        assertTrue(notebook.getActive().isBlank());
     }
 }

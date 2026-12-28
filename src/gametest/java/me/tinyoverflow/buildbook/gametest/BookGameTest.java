@@ -40,6 +40,7 @@ public final class BookGameTest implements FabricClientGameTest {
             again.getConnection().waitForChunksRender();
             player.run(client -> check(Session.getNotebook().getProjects().size() == 2 && active().getName().equals("Haus am See") && active().getMaterials().size() == 8,
                 "After joining again: " + Session.getNotebook().getProjects().size() + " " + active().getName() + " " + active().getMaterials().size()));
+            removeLast(player);
         }
         player.run(client -> check(Session.getNotebook() == null, "Still there after leaving"));
     }
@@ -206,6 +207,26 @@ public final class BookGameTest implements FabricClientGameTest {
         context.takeScreenshot("note-remove");
         player.press(InputConstants.KEY_ESCAPE);
         player.run(client -> check(active().getMaterials().size() == 8, "Removed without a confirmation"));
+        player.close();
+    }
+
+    /** Everything is ticked, and it is the only project. */
+    private static void removeLast(Player player) {
+        var context = player.context();
+        player.run(client -> {
+            Session.getNotebook().remove(Session.getNotebook().getProjects().getLast());
+            active().getMaterials().forEach(it -> it.setTicked(true));
+            Session.changed();
+        });
+        player.open();
+        player.tab(BuildScreen.PROJECTS);
+        context.takeScreenshot("projects-last");
+        player.confirm(player.sheet(player.widget(it -> it.projects.right, "delete")));
+        context.takeScreenshot("projects-last-deleted");
+        player.run(client -> check(Session.getNotebook().getProjects().size() == 1 && active().isBlank(), "The last project is still there"));
+        player.click(it -> it.projects.right, "delete");
+        var delete = player.widget(it -> it.projects.right, "delete");
+        player.run(client -> check(delete.getOverlay() == null || !delete.getOverlay().isShowing(), "An empty project can be deleted"));
         player.close();
     }
 }

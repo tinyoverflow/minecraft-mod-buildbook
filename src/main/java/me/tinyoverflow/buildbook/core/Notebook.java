@@ -29,9 +29,10 @@ public final class Notebook {
         return project;
     }
 
-    /** The last one stays. */
+    /** An empty one takes the place of the last one. */
     public void remove(Project project) {
-        if (projects.size() < 2 || !projects.remove(project)) return;
+        if (!projects.remove(project)) return;
+        if (projects.isEmpty()) create();
         if (active == project) active = projects.getFirst();
     }
 }
