@@ -79,6 +79,14 @@ Without Stashbook, **H** still marks the needed items in every container you ope
 - Copper still counts when it gets old or when you wax it.
 - Some servers hide ores by sending wrong blocks to your client. There, a building site you marked out inside of solid stone can count too much. Schematics and sites above the ground are hardly affected.
 
+## For resource packs
+
+The handles of a building site are two [Blockbench](https://www.blockbench.net) projects with their textures and animations: [`corner.bbmodel` and `side.bbmodel`](https://github.com/tinyoverflow/minecraft-mod-buildbook/tree/main/src/main/resources/assets/buildbook/blockbench). Change them in Blockbench and save them in your pack at the same place, `assets/buildbook/blockbench/`.
+
+- The animation `show` plays when you look at a handle, and `hide` when you look away. Both have to be there.
+- The mod uses cubes, groups and keyframes for position, rotation and scale. Keyframes need plain numbers, not formulas.
+- Textures have to be saved inside of the project, which is what Blockbench does unless you turn it off.
+
 ## Settings
 
 All settings are in the book, behind the last tab: how the note looks, on which side it is, and if the view flies when you choose corners. There you also choose between the light book, the dark book and the look of your resource pack. All keys can be changed in Minecraft's own controls menu.
