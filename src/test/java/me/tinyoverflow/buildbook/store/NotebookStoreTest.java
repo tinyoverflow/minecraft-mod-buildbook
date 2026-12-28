@@ -63,7 +63,7 @@ class NotebookStoreTest {
     void serversAreSeparate() {
         var store = new NotebookStore(folder);
         store.save("a", example());
-        assertEquals(1, store.load("b").notebook().getProjects().size());
+        assertEquals(0, store.load("b").notebook().getProjects().size());
         assertNotEquals(store.file("a b"), store.file("a_b"));
     }
 

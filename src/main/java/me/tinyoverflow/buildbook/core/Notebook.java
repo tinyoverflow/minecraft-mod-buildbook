@@ -4,19 +4,27 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** All projects on a server, at least one. One of them is the active one, its materials are on the note. */
+/** All projects on a server. One of them is the active one, its materials are on the note. */
 public final class Notebook {
     private final List<Project> projects = new ArrayList<>();
     private Project active;
 
     /** @param active null for the first one */
     public Notebook(List<Project> projects, UUID active) {
-        this.projects.addAll(projects);
-        if (projects.isEmpty()) this.projects.add(Project.create(""));
-        this.active = this.projects.stream().filter(it -> it.getId().equals(active)).findFirst().orElse(this.projects.getFirst());
+        // Older versions always kept an empty one.
+        if (projects.size() > 1 || projects.stream().anyMatch(it -> !it.isBlank())) this.projects.addAll(projects);
+        this.active = this.projects.stream().filter(it -> it.getId().equals(active)).findFirst().orElseGet(this::first);
     }
 
-    public List<Project> getProjects() { return List.copyOf(projects); }
+    private Project first() { return projects.isEmpty() ? Project.create("") : projects.getFirst(); }
+
+    public List<Project> getProjects() {
+        // Something was written on the note although there was no project.
+        if (projects.isEmpty() && !active.isBlank()) projects.add(active);
+        return List.copyOf(projects);
+    }
+
+    /** Never null. Without a project it is an empty one that is not in the list until there is something in it. */
     public Project getActive() { return active; }
 
     public void setActive(Project project) {
@@ -24,18 +32,12 @@ public final class Notebook {
     }
 
     public Project create() {
-        Project project = Project.create("");
+        Project project = getProjects().isEmpty() ? active : Project.create("");
         projects.add(project);
         return project;
     }
 
-    /** Whether there is nothing in it yet. */
-    public boolean isBlank() { return projects.stream().allMatch(Project::isBlank); }
-
-    /** An empty one takes the place of the last one. */
     public void remove(Project project) {
-        if (!projects.remove(project)) return;
-        if (projects.isEmpty()) create();
-        if (active == project) active = projects.getFirst();
+        if (projects.remove(project) && active == project) active = first();
     }
 }

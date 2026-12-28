@@ -236,10 +236,17 @@ public final class BookGameTest implements FabricClientGameTest {
         context.takeScreenshot("projects-last");
         player.confirm(player.sheet(player.widget(it -> it.projects.right, "delete")));
         context.takeScreenshot("projects-last-deleted");
-        player.run(client -> check(Session.getNotebook().getProjects().size() == 1 && active().isBlank(), "The last project is still there"));
-        player.click(it -> it.projects.right, "delete");
-        var delete = player.widget(it -> it.projects.right, "delete");
-        player.run(client -> check(delete.getOverlay() == null || !delete.getOverlay().isShowing(), "An empty project can be deleted"));
+        player.run(client -> check(Session.getNotebook().getProjects().isEmpty(), "The last project is still there"));
+        player.tab(BuildScreen.NOTE);
+        context.takeScreenshot("note-last-deleted");
+        player.tab(BuildScreen.PROJECTS);
+        player.click(it -> it.projects.left, "create");
+        context.getInput().typeChars("Turm");
+        context.waitTicks(3);
+        context.takeScreenshot("projects-first");
+        player.run(client -> check(Session.getNotebook().getProjects().size() == 1 && active().getName().equals("Turm"), "No new project: " + active().getName()));
+        player.confirm(player.sheet(player.widget(it -> it.projects.right, "delete")));
+        player.run(client -> check(Session.getNotebook().getProjects().isEmpty(), "The new project is still there"));
         player.close();
     }
 }

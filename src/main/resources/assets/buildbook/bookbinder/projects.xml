@@ -10,7 +10,7 @@
             <IconButton Name="create" Icon="Plus" Tooltip="{Text buildbook.projects.new}" Click="{Binding create}" Width="16" Height="16"/>
         </Row>
         <EntryView Name="list" Items="{Binding projects}" Selected="{Binding selected}" EntryHeight="24" Gap="2" Padding="0" Height="*"
-                   EmptyTitle="{Text bookbinder.search.none}" EmptyText="{Text bookbinder.search.other}">
+                   EmptyTitle="{Binding noneTitle}" EmptyText="{Binding noneText}">
             <Entry>
                 <my:project_row Project="{Binding .}" Query="{Binding $root.query}" Height="*"/>
             </Entry>

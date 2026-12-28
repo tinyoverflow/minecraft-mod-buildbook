@@ -11,7 +11,6 @@ import me.tinyoverflow.bookbinder.api.widget.BookWidget;
 import me.tinyoverflow.bookbinder.api.widget.EntryView;
 import me.tinyoverflow.bookbinder.api.widget.NumberField;
 import me.tinyoverflow.buildbook.Buildbook;
-import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.core.Project;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -33,7 +32,7 @@ public final class BuildScreen extends BookbinderScreen {
     public BuildScreen() {
         super(Component.translatable("buildbook.title"));
         // Without a project there is nothing to see on the note.
-        if (Session.getShown().isBlank()) openTab(tabs().get(1));
+        if (!projects.isPresent()) openTab(tabs().get(1));
     }
 
     /** Opened where the player has just chosen a site. */
@@ -51,21 +50,24 @@ public final class BuildScreen extends BookbinderScreen {
 
     @Override
     protected List<BookTab> tabs() {
-        // Without a material there is nothing to say about it.
-        var item = new BookPage() {
+        return List.of(
+            new BookTab(NOTE, Component.translatable("buildbook.note"), () -> new ItemStack(Items.WRITABLE_BOOK), note.left, onlyIf(note::isPresent, note.right)),
+            new BookTab(PROJECTS, Component.translatable("buildbook.projects"), () -> new ItemStack(Items.BRICKS), projects.left, onlyIf(projects::isPresent, projects.right)));
+    }
+
+    /** Without something to show, the page stays empty. */
+    private static BookPage onlyIf(BooleanSupplier present, BookPage page) {
+        return new BookPage() {
             @Override
             public void draw(Pen pen, float delta) {
-                if (note.isPresent()) note.right.draw(pen, delta);
+                if (present.getAsBoolean()) page.draw(pen, delta);
             }
 
             @Override
             public List<BookWidget> widgets() {
-                return note.isPresent() ? note.right.widgets() : List.of();
+                return present.getAsBoolean() ? page.widgets() : List.of();
             }
         };
-        return List.of(
-            new BookTab(NOTE, Component.translatable("buildbook.note"), () -> new ItemStack(Items.WRITABLE_BOOK), note.left, item),
-            new BookTab(PROJECTS, Component.translatable("buildbook.projects"), () -> new ItemStack(Items.BRICKS), projects.left, projects.right));
     }
 
     @Override

@@ -4,6 +4,7 @@
   "key.buildbook.fetch": "Fehlende Items hervorheben",
   "buildbook.note": "Merkzettel",
   "buildbook.projects": "Vorhaben",
+  "buildbook.projects.empty": "Noch keine Vorhaben",
   "buildbook.edit": "Bearbeiten",
   "buildbook.unnamed": "Ohne Namen",
   "buildbook.switch": "Vorhaben wechseln",

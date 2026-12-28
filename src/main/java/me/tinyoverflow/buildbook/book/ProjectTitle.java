@@ -45,6 +45,10 @@ final class ProjectTitle extends BookWidget {
     public void draw(Pen pen, float delta) {
         Area area = getArea();
         var colors = pen.getColors();
+        if (projects().isEmpty()) {
+            pen.heading(Component.translatable("buildbook.note").getString(), area.x() + area.w() / 2);
+            return;
+        }
         Project project = Session.getShown().getActive();
         String name = TextLayout.fit(Names.of(project).getString(), area.w() - 20, pen::measure);
         int width = pen.measure(name) + 3 + BookIcon.ARROW.getWidth();
@@ -58,6 +62,7 @@ final class ProjectTitle extends BookWidget {
 
     @Override
     public boolean click(double x, double y, boolean doubleClick) {
+        if (projects().isEmpty()) return false;
         sheet.open();
         return true;
     }

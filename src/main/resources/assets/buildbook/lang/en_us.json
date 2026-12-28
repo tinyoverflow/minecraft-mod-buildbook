@@ -4,6 +4,7 @@
   "key.buildbook.fetch": "Highlight missing items",
   "buildbook.note": "Shopping list",
   "buildbook.projects": "Projects",
+  "buildbook.projects.empty": "No projects yet",
   "buildbook.edit": "Edit",
   "buildbook.unnamed": "Unnamed",
   "buildbook.switch": "Switch project",

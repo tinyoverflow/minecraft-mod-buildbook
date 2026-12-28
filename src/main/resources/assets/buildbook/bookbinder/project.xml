@@ -39,7 +39,7 @@
         <Row Gap="4">
             <TextButton Name="activate" Text="{Binding activateLabel}" Click="{Binding activate}" Enabled="{Binding inactive}" Style="Primary" Width="*"/>
             <my:remove Name="delete" Tooltip="{Text buildbook.delete}" Question="{Text buildbook.delete.question}" Explanation="{Binding deleteText}"
-                       Confirm="{Text buildbook.delete.confirm}" Click="{Binding delete}" Enabled="{Binding removable}"/>
+                       Confirm="{Text buildbook.delete.confirm}" Click="{Binding delete}"/>
         </Row>
     </Column>
 </Page>

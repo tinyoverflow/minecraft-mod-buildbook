@@ -65,9 +65,10 @@ class ProjectTest {
     }
 
     @Test
-    void thereIsAlwaysAnActiveProject() {
+    void anotherProjectIsActiveIfTheActiveOneIsGone() {
         var notebook = new Notebook(List.of(), null);
-        Project first = notebook.getActive();
+        Project first = notebook.create();
+        assertSame(first, notebook.getActive());
         Project second = notebook.create();
         notebook.setActive(second);
         notebook.remove(second);
@@ -75,15 +76,23 @@ class ProjectTest {
     }
 
     @Test
-    void anEmptyProjectTakesThePlaceOfTheLastOne() {
+    void theLastProjectCanBeDeleted() {
         var tower = Project.create("Tower");
-        tower.add("glass", 1);
         var notebook = new Notebook(List.of(tower), null);
-        assertFalse(tower.isBlank());
         notebook.remove(tower);
-        assertEquals(1, notebook.getProjects().size());
+        assertEquals(List.of(), notebook.getProjects());
         assertNotSame(tower, notebook.getActive());
-        assertSame(notebook.getProjects().getFirst(), notebook.getActive());
         assertTrue(notebook.getActive().isBlank());
+        // Also a new one without a name.
+        notebook.remove(notebook.create());
+        assertEquals(List.of(), notebook.getProjects());
+    }
+
+    @Test
+    void writingOnTheNoteStartsAProject() {
+        var notebook = new Notebook(List.of(Project.create("")), null);
+        assertEquals(List.of(), notebook.getProjects());
+        notebook.getActive().add("glass", 1);
+        assertEquals(List.of(notebook.getActive()), notebook.getProjects());
     }
 }

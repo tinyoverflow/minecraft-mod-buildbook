@@ -39,6 +39,10 @@ public final class ProjectsPage {
     public void setOrder(SortOrder order) { projects.setOrder(order); }
     public List<Project> getProjects() { return projects.of(Session.getShown().getProjects()); }
 
+    public boolean isPresent() { return !Session.getShown().getProjects().isEmpty(); }
+    public Component getNoneTitle() { return Component.translatable(isPresent() ? "bookbinder.search.none" : "buildbook.projects.empty"); }
+    public Component getNoneText() { return Component.translatable(isPresent() ? "bookbinder.search.other" : "buildbook.empty.text"); }
+
     public Project getSelected() {
         if (selected == null || !Session.getShown().getProjects().contains(selected)) selected = Session.getShown().getActive();
         return selected;
@@ -89,8 +93,6 @@ public final class ProjectsPage {
         Session.changed();
     }
 
-    /** An empty one would take the place of the last one, so there is no use in deleting it if it is empty already. */
-    public boolean isRemovable() { return Session.getShown().getProjects().size() > 1 || !getSelected().isBlank(); }
     public Component getDeleteText() {
         int count = getSelected().getMaterials().size();
         Component name = Names.of(getSelected());
