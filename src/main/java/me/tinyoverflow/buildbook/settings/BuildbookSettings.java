@@ -1,12 +1,15 @@
 package me.tinyoverflow.buildbook.settings;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Supplier;
 import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.BookInfo;
 import me.tinyoverflow.bookbinder.api.BookbinderMod;
 import me.tinyoverflow.bookbinder.api.Pen;
+import me.tinyoverflow.bookbinder.api.SegmentedBar;
 import me.tinyoverflow.bookbinder.api.settings.Setting;
 import me.tinyoverflow.bookbinder.api.settings.SettingValue;
 import me.tinyoverflow.bookbinder.api.settings.SettingsChapter;
@@ -45,15 +48,17 @@ public final class BuildbookSettings implements BookbinderMod {
             .withTab(BuildScreen.NOTE, Component.translatable("buildbook.note")).withTab(BuildScreen.PROJECTS, Component.translatable("buildbook.projects")));
     }
 
-    /** The note with two materials. */
+    /** The note with two materials. The sheet next to the book is narrower than a real note, so title and names are short. */
     private static final class Preview extends BookWidget {
-        private static final List<NoteHud.Line> LINES = List.of(line("minecraft:oak_planks", new Amounts(192, 96, 0, 32, 20)), line("minecraft:glass", new Amounts(64, 10, 0, 8, 0)));
+        private static final List<NoteHud.Line> LINES = List.of(line("minecraft:stone", new Amounts(192, 96, 0, 32, 20)), line("minecraft:glass", new Amounts(64, 10, 0, 8, 0)));
+        private final Map<String, SegmentedBar> bars = new HashMap<>();
         private final Supplier<Config.Note> style;
 
         Preview(Supplier<Config.Note> style) {
             super(new Area(0, 0, 120, 60));
             this.style = style;
             setWidth(Length.FILL);
+            setVisible(() -> style.get() != Config.Note.OFF);
         }
 
         private static NoteHud.Line line(String item, Amounts amounts) {
@@ -62,11 +67,11 @@ public final class BuildbookSettings implements BookbinderMod {
 
         @Override
         public void draw(Pen pen, float delta) {
-            if (style.get() == Config.Note.OFF) return;
             // In the main menu there are no items yet, so they are only looked up here.
             var lines = LINES.stream().map(it -> new NoteHud.Line(it.item(), ItemIds.icon(it.item()), ItemIds.name(it.item()).getString(), it.amounts())).toList();
             var content = new NoteHud.Content(text("preview").getString(), 64, lines, 0, false);
-            NoteHud.draw(pen.getGraphics(), content, getArea().x() + (getArea().w() - NoteHud.width(content)) / 2, getArea().y() + 2, style.get() == Config.Note.PAPER);
+            int width = Math.min(getArea().w(), NoteHud.width(content));
+            NoteHud.draw(pen.getGraphics(), content, getArea().x() + (getArea().w() - width) / 2, getArea().y() + 2, width, bars, style.get() == Config.Note.PAPER);
         }
     }
 }

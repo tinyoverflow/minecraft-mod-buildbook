@@ -78,7 +78,7 @@ public final class NoteHud {
         var content = current;
         int width = width(content);
         int x = Config.SIDE.get() == Config.Side.LEFT ? MARGIN : g.guiWidth() - MARGIN - width;
-        draw(g, content, x, Math.max(MARGIN, Math.min(TOP, g.guiHeight() - height(content) - 50)), Config.NOTE.get() == Config.Note.PAPER);
+        draw(g, content, x, Math.max(MARGIN, Math.min(TOP, g.guiHeight() - height(content) - 50)), width, BARS, Config.NOTE.get() == Config.Note.PAPER);
     }
 
     public static int width(Content content) {
@@ -95,12 +95,12 @@ public final class NoteHud {
         return HEADER + (content.done ? 14 : content.lines.size() * ROW + (content.more > 0 ? 10 : 0)) + 2;
     }
 
-    public static void draw(GuiGraphicsExtractor g, Content content, int x, int y, boolean paper) {
+    /** @param bars one for each material. They move, so every place that shows a note needs its own */
+    public static void draw(GuiGraphicsExtractor g, Content content, int x, int y, int width, Map<String, SegmentedBar> bars, boolean paper) {
         var font = Minecraft.getInstance().font;
         var skin = Skins.active();
         var pen = new Pen(g, font, skin, -9999, -9999);
         var colors = skin.getPage();
-        int width = width(content);
         int heading = paper ? colors.heading() : 0xffffd98a;
         int text = paper ? colors.text() : 0xffffffff;
         int muted = paper ? colors.muted() : 0xffbdbdbd;
@@ -115,7 +115,7 @@ public final class NoteHud {
             pen.text(done(), x + 18, y + HEADER, text, shadow);
             return;
         }
-        BARS.keySet().removeIf(it -> content.lines.stream().noneMatch(line -> line.item.equals(it)));
+        bars.keySet().removeIf(it -> content.lines.stream().noneMatch(line -> line.item.equals(it)));
         for (int i = 0; i < content.lines.size(); i++) {
             Line line = content.lines.get(i);
             int top = y + 17 + i * ROW;
@@ -128,7 +128,7 @@ public final class NoteHud {
             String missing = Numbers.format(line.amounts.missing());
             pen.textRight(missing, x + width - 6, top + 1, muted, shadow);
             pen.text(TextLayout.fit(line.name, width - 34 - font.width(missing), font::width), x + 23, top + 1, text, shadow);
-            var bar = BARS.computeIfAbsent(line.item, it -> new SegmentedBar());
+            var bar = bars.computeIfAbsent(line.item, it -> new SegmentedBar());
             bar.setSegments(Rows.segments(line.amounts));
             bar.draw(g, x + 23, top + 10, width - 29, 4);
         }

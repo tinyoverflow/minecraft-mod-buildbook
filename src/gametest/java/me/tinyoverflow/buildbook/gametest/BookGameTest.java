@@ -188,6 +188,18 @@ public final class BookGameTest implements FabricClientGameTest {
         player.click(player.get(client -> ((BuildScreen) client.gui.screen()).getSettingsTabArea()));
         player.away();
         context.takeScreenshot("settings");
+        // The style, with the preview on the sheet next to the book. It has to fit in every window.
+        for (int[] window : new int[][] {{1680, 944, 3}, {1280, 720, 3}, {1920, 1080, 4}, {1280, 720, 2}}) {
+            player.window(window[0], window[1], window[2]);
+            for (var style : me.tinyoverflow.buildbook.settings.Config.Note.values()) {
+                player.run(client -> me.tinyoverflow.buildbook.settings.Config.NOTE.set(style));
+                player.point(294, 43);
+                context.waitTicks(15);
+                context.takeScreenshot("settings-" + style.name().toLowerCase(java.util.Locale.ROOT) + "-" + window[0] + "-" + window[2]);
+            }
+        }
+        player.run(client -> me.tinyoverflow.buildbook.settings.Config.NOTE.set(me.tinyoverflow.buildbook.settings.Config.Note.PAPER));
+        player.window(1680, 944, 4);
         player.close();
     }
 

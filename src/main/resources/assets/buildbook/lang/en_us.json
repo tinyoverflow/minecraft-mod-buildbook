@@ -116,5 +116,5 @@
   "buildbook.settings.site.description": "How you choose the corners of a building site.",
   "buildbook.settings.camera": "Free camera",
   "buildbook.settings.camera.description": "To choose the corners, the camera flies while you stand still. It cannot pass through blocks. Without it, you walk there yourself.",
-  "buildbook.settings.preview": "Lake house"
+  "buildbook.settings.preview": "Cabin"
 }
