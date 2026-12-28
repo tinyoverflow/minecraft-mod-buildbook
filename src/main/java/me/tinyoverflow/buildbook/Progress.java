@@ -64,6 +64,12 @@ public final class Progress {
         return project.getMaterials().stream().map(it -> of(project, it)).reduce(Amounts.NONE, Amounts::plus);
     }
 
+    /** Whether everything stands at the site, the right way around. What the player has ticked is fine too. */
+    public static boolean isBuilt(Project project) {
+        return siteOf(project) != null && !project.getMaterials().isEmpty() && wrong(project) == 0
+            && project.getMaterials().stream().allMatch(it -> it.isTicked() || of(project, it).built() >= it.getGoal());
+    }
+
     /** What the player still has to put into their inventory. */
     public static Map<Item, Long> toFetch(Project project) {
         var wanted = new HashMap<Item, Long>();

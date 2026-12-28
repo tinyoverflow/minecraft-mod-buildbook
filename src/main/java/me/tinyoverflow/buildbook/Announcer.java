@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import me.tinyoverflow.bookbinder.api.BookToast;
 import me.tinyoverflow.bookbinder.api.Toasts;
 import me.tinyoverflow.buildbook.compat.Stock;
@@ -14,7 +15,7 @@ import me.tinyoverflow.buildbook.settings.Config;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
-/** Tells the player when something was collected. Only what they did counts, not what they changed in the book. */
+/** Tells the player when something was collected or a project is built. Only what they did counts, not what they changed in the book. */
 public final class Announcer {
     /** Stashbook needs a moment after a container was closed. */
     private static final int REST = 5;
@@ -24,6 +25,8 @@ public final class Announcer {
 
     private static Situation situation;
     private static Map<String, Seen> seen = Map.of();
+    /** Which projects were built the last time. Null if that is not known. */
+    private static Map<UUID, Boolean> built;
     private static final Set<String> TOLD = new HashSet<>();
     private static int rest;
 
@@ -32,6 +35,7 @@ public final class Announcer {
     /** The next change is not worth a message. */
     public static void skip() {
         situation = null;
+        built = null;
     }
 
     static void reset() {
@@ -44,9 +48,10 @@ public final class Announcer {
         if (client.player.containerMenu != client.player.inventoryMenu || !client.player.containerMenu.getCarried().isEmpty()) rest = REST;
         if (rest-- > 0) return;
         rest = REST;
-        // Nobody works on it at the moment.
+        lookAtSites();
+        // Nobody collects for it at the moment.
         if (!Session.getNotebook().isPinned()) {
-            skip();
+            situation = null;
             return;
         }
         Project project = Session.getNotebook().getActive();
@@ -59,6 +64,18 @@ public final class Announcer {
         if (here.equals(situation)) compare(project, now);
         situation = here;
         seen = now;
+    }
+
+    /** Of all projects, because one can build without the note too. */
+    private static void lookAtSites() {
+        var now = new HashMap<UUID, Boolean>();
+        for (Project project : Session.getNotebook().getProjects()) {
+            boolean done = Progress.isBuilt(project);
+            now.put(project.getId(), done);
+            if (!done || !Config.BUILT.get() || built == null || built.getOrDefault(project.getId(), true) || !TOLD.add(project.getId() + "built" + Progress.of(project).goal())) continue;
+            Toasts.show(BookToast.of(Buildbook.ID, Names.of(project)).text(Component.translatable("buildbook.toast.built")).icon(ItemIds.icon(Names.icon(project))).id("built." + project.getId()));
+        }
+        built = now;
     }
 
     private static void compare(Project project, Map<String, Seen> now) {
