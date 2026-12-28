@@ -303,6 +303,10 @@ public class GalleryGameTest implements FabricClientGameTest {
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTicks(3);
         look(new Vec3(-9.5, FLOOR + 9.5, -1), new BlockPos(4, FLOOR + 3, -14));
+        for (int i = 0; i < 2; i++) {
+            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            context.waitTicks(3);
+        }
         context.waitTicks(60);
         context.takeScreenshot("camera");
         player.press(InputConstants.KEY_ESCAPE);

@@ -29,11 +29,11 @@ import me.tinyoverflow.buildbook.site.CornerPicker;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.minecraft.network.chat.Component;
 
-/** Green when a project has a site. A click offers nothing, two corners, and every schematic in this world. */
+/** Green when a project has a site. A click offers nothing, a place in the world, and every schematic in this world. */
 public final class SiteButton extends BookWidget {
-    /** Without a placement it is one of the first two. */
+    /** Without a placement it is one of the others. */
     private record Choice(Kind kind, Schematics.Placement placement) {}
-    private enum Kind { NONE, CORNERS, PLAN }
+    private enum Kind { NONE, ADJUST, CORNERS, PLAN }
 
     private final Supplier<Project> project;
     private final BookOverlay sheet;
@@ -44,7 +44,7 @@ public final class SiteButton extends BookWidget {
     SiteButton(Supplier<Project> project) {
         super(new Area(0, 0, 16, 16));
         this.project = project;
-        sheet = ChoiceSheet.of(() -> new Area(getArea().x() + getArea().w() - 176, getArea().y() + 18, 176, 0), Align.START, () -> choices, SiteButton::name, this::line, this::isChosen, this::choose);
+        sheet = ChoiceSheet.of(() -> new Area(getArea().x() + getArea().w() - 176, getArea().y() + 18, 176, 0), Align.START, () -> choices, this::name, this::line, this::isChosen, this::choose);
         var self = new Popover[1];
         question = self[0] = new Popover(new Column(8)
             .add(new TextLine(() -> Component.translatable("buildbook.site")).setStyle(TextStyle.HEADING).setAlign(Align.CENTER).setWidth(Length.FILL))
@@ -58,10 +58,11 @@ public final class SiteButton extends BookWidget {
             .setWidth(Length.fixed(190))).setCentered().setPadding(10);
     }
 
-    private static Component name(Choice choice) {
+    private Component name(Choice choice) {
         return switch (choice.kind) {
             case NONE -> Component.translatable("buildbook.site.none");
-            case CORNERS -> Component.translatable("buildbook.site.corners");
+            case ADJUST -> Component.translatable("buildbook.site.adjust");
+            case CORNERS -> Component.translatable(isAdjustable() ? "buildbook.site.again" : "buildbook.site.corners");
             case PLAN -> Component.literal(choice.placement.name());
         };
     }
@@ -69,10 +70,12 @@ public final class SiteButton extends BookWidget {
     private Component line(Choice choice) {
         return switch (choice.kind) {
             case NONE -> Component.translatable("buildbook.site.none.text");
-            case CORNERS -> project.get().getSite() instanceof Site.Corners site ? size(site.getBox()) : Component.translatable("buildbook.site.corners.text");
+            case ADJUST, CORNERS -> choice.kind == Kind.ADJUST == isAdjustable() && project.get().getSite() instanceof Site.Corners site ? size(site.getBox()) : Component.translatable("buildbook.site.corners.text");
             case PLAN -> Component.translatable("buildbook.site.plan.text");
         };
     }
+
+    private boolean isAdjustable() { return choices.stream().anyMatch(it -> it.kind == Kind.ADJUST); }
 
     private static Component size(Box box) {
         return Component.translatable("buildbook.site.size", box.width(), box.height(), box.depth());
@@ -82,7 +85,7 @@ public final class SiteButton extends BookWidget {
         Site site = Progress.siteOf(project.get());
         return switch (choice.kind) {
             case NONE -> site == null;
-            case CORNERS -> site instanceof Site.Corners;
+            case ADJUST, CORNERS -> choice.kind == Kind.ADJUST == isAdjustable() && site instanceof Site.Corners;
             case PLAN -> site instanceof Site.Plan plan && plan.getId().equals(choice.placement.id());
         };
     }
@@ -90,6 +93,7 @@ public final class SiteButton extends BookWidget {
     private void choose(Choice choice) {
         switch (choice.kind) {
             case NONE -> Sites.clear(project.get());
+            case ADJUST -> CornerPicker.adjust(project.get());
             case CORNERS -> CornerPicker.start(project.get());
             case PLAN -> {
                 if (!isChosen(choice)) Sites.choose(project.get(), choice.placement);
@@ -120,6 +124,7 @@ public final class SiteButton extends BookWidget {
     @Override
     public boolean click(double x, double y, boolean doubleClick) {
         var now = new ArrayList<>(List.of(new Choice(Kind.NONE, null), new Choice(Kind.CORNERS, null)));
+        if (CornerPicker.canAdjust(project.get())) now.add(1, new Choice(Kind.ADJUST, null));
         Schematics.getPlacements().forEach(it -> now.add(new Choice(Kind.PLAN, it)));
         choices = now;
         sheet.open();

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiPredicate;
+import java.util.function.IntPredicate;
 
 /**
  * 16 x 16 x 16 blocks of a site. Remembers what stood there before the building began, because that does not count.
@@ -50,6 +51,19 @@ public final class Section {
         this.palette = new ArrayList<>(palette);
         this.before = before;
         this.tally = tally;
+    }
+
+    /**
+     * The same blocks after the site has got other corners. Needs an {@link #update} afterwards.
+     *
+     * @param now what stands there
+     * @param inside whether a block is inside of the new corners
+     * @param known whether it was inside of the old ones
+     */
+    public Section resized(Contents[] now, IntPredicate inside, IntPredicate known) {
+        var start = new Contents[SIZE];
+        for (int i = 0; i < SIZE; i++) start[i] = !inside.test(i) ? Contents.NOTHING : !known.test(i) ? now[i] : before == null ? Contents.NOTHING : palette.get(before[i]);
+        return new Section(start);
     }
 
     private void set(int block, short index) {

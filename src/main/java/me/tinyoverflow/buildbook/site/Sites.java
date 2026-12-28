@@ -271,6 +271,39 @@ public final class Sites {
         finish();
     }
 
+    /**
+     * Moves the corners of a site. What was built inside of both stays built, and what stands in the new part does not count.
+     * True if there is something in the new part that could count too.
+     */
+    public static boolean resize(Project project, Box box) {
+        var old = (Site.Corners) project.getSite();
+        int before = countBefore(project);
+        var site = new Site.Corners(place, box);
+        for (long section : sectionsOf(box)) {
+            Section known = old.getSection(section);
+            LevelChunk chunk = chunk(section);
+            if (known == null) continue;
+            if (chunk != null && !chunk.isEmpty()) {
+                site.put(section, known.resized(contents(box, section, blocks(chunk, section)), it -> contains(box, section, it), it -> contains(old.getBox(), section, it)));
+            } else if (isSame(old.getBox(), box, section)) site.put(section, known);
+        }
+        project.setSite(site);
+        for (long section : sectionsOf(box)) scan(section);
+        finish();
+        return countBefore(project) > before;
+    }
+
+    /** Whether both contain the same blocks of a section. */
+    private static boolean isSame(Box a, Box b, long section) {
+        for (int i = 0; i < Section.SIZE; i++) if (contains(a, section, i) != contains(b, section, i)) return false;
+        return true;
+    }
+
+    /** @param block see {@link Blueprint#index} */
+    private static boolean contains(Box box, long section, int block) {
+        return box.contains((SectionPos.x(section) << 4) + (block & 15), (SectionPos.y(section) << 4) + (block >> 8), (SectionPos.z(section) << 4) + (block >> 4 & 15));
+    }
+
     /** What stood at the site before and is needed for the project. */
     public static int countBefore(Project project) {
         if (!(project.getSite() instanceof Site.Corners site)) return 0;

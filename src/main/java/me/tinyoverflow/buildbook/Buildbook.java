@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
@@ -30,6 +31,7 @@ public final class Buildbook implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        LevelRenderEvents.COLLECT_SUBMITS.register(CornerPicker::submit);
         Parts.register();
         Keys.register();
         Sites.register();

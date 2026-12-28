@@ -97,4 +97,21 @@ class SectionTest {
         assertTrue(section.update(world, (old, now) -> old.equals(DIRT) && now.equals(GRASS)));
         assertFalse(section.update(world, (old, now) -> old.equals(DIRT) && now.equals(GRASS)));
     }
+
+    @Test
+    void whatWasBuiltStillCountsWhenTheSiteGrows() {
+        world[0] = STONE;
+        var section = new Section(world);
+        world[1] = STONE;
+        world[2] = STONE;
+        assertEquals(2, built(section, "stone"));
+        world[8] = STONE;
+        // The site had the blocks 0 to 7, and now it has 1 to 15.
+        var resized = section.resized(world, it -> it > 0 && it < 16, it -> it < 8);
+        world[0] = Contents.NOTHING;
+        assertEquals(2, built(resized, "stone"));
+        world[9] = STONE;
+        assertEquals(3, built(resized, "stone"));
+        assertEquals(1, resized.countBefore(Set.of("stone")));
+    }
 }

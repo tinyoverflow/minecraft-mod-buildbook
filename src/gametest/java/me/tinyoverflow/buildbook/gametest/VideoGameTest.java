@@ -335,6 +335,10 @@ public final class VideoGameTest extends GalleryGameTest {
         film.settle();
         film.hold(.7);
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        film.hold(.5);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        film.hold(1.2);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         context.waitForScreen(BuildScreen.class);
         var question = player.get(client -> ((BuildScreen) client.gui.screen()).projects.right.find("site", BookWidget.class).orElseThrow().getOverlay());
         context.waitFor(client -> question.acceptsClick(true));

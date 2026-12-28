@@ -25,10 +25,13 @@ Every project has its own list, name and icon. One of them is on your note, and 
 
 ## Building sites
 
-Tell Buildbook where you build, and it counts the blocks you have placed there. Click the button next to the name of a project and choose **Two corners**. Your view leaves your body and flies to the corners, but not through walls:
+Tell Buildbook where you build, and it counts the blocks you have placed there. Click the button next to the name of a project and choose **Mark it out yourself**. Your view leaves your body and flies to where you want to build, but not through walls:
 
-- **Left click** chooses the marked block. That is the one you look at, or a place in the air if there is nothing in sight.
-- **The mouse wheel** moves the mark up into the air or down into the ground. So the frame can be as high as your house will be, before the first wall stands.
+1. **The ground:** click one corner, then the opposite one.
+2. **The height:** look up or down until the frame is as high as your house will be, and click.
+3. **The rest:** pull at the golden handles on the corners and sides until everything fits, then right-click.
+
+The mouse wheel does the same block by block. You can also mark a place in the air or below the ground. To change the size later, click the same button and choose **Change the size**. What you have built stays counted.
 
 ![Flying above an unfinished house, with a green frame around the building site](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/camera.jpg)
 
@@ -61,7 +64,7 @@ Without Stashbook, **H** still marks the needed items in every container you ope
 - **Projects:** as many as you like, separate for each server and world.
 - **Note on your screen:** on paper or plain, left or right, or not at all.
 - **Counts what is packed:** items in shulker boxes and bundles you carry are found too.
-- **Building sites:** two corners in the world, or a schematic from Litematica.
+- **Building sites:** a frame in the world that you can pull into shape, or a schematic from Litematica.
 - **Three looks:** light book, dark book, or the textures of your resource pack.
 - **Languages:** English and German.
 
@@ -74,7 +77,7 @@ Without Stashbook, **H** still marks the needed items in every container you ope
 - Your client only sees the part of the world around you. While you are far away, a building site keeps the numbers from your last visit.
 - A building site counts blocks, no matter who has placed them. Tools, ingots and other things that are not blocks are only counted in your inventory and storage.
 - Copper still counts when it gets old or when you wax it.
-- Some servers hide ores by sending wrong blocks to your client. There, a building site with two corners inside of solid stone can count too much. Schematics and sites above the ground are hardly affected.
+- Some servers hide ores by sending wrong blocks to your client. There, a building site you marked out inside of solid stone can count too much. Schematics and sites above the ground are hardly affected.
 
 ## Settings
 
