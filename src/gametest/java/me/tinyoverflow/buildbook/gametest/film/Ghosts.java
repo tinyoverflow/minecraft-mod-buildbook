@@ -8,14 +8,16 @@ import net.minecraft.util.profiling.Profiler;
 
 /**
  * Litematica draws the blocks of a schematic in the middle of the picture, where shaders swallow them.
- * For the film they are drawn on top of the finished picture instead.
+ * For the film and the pictures they are drawn on top of the finished picture instead.
  */
 public final class Ghosts {
     private static final boolean LITEMATICA = FabricLoader.getInstance().isModLoaded("litematica");
-    private static boolean drawing;
+    private static boolean drawing, onTop;
 
     private Ghosts() {}
 
+    public static void putOnTop() { onTop = LITEMATICA; }
+    public static boolean areOnTop() { return onTop; }
     public static boolean isDrawing() { return drawing; }
 
     public static void draw() {

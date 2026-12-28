@@ -5,7 +5,6 @@ import static me.tinyoverflow.buildbook.gametest.Player.check;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
 import java.util.List;
 import java.util.function.Function;
 import me.tinyoverflow.bookbinder.api.Area;
@@ -26,21 +25,12 @@ import me.tinyoverflow.buildbook.site.CornerPicker;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.Vec3;
 
 /** Plays the tutorial and records it to the file in VIDEO. Needs Litematica and Stashbook. */
 public final class VideoGameTest extends GalleryGameTest {
-    /** A glade in a flower forest, between a river and mountains. */
-    private static final String SEED = "2056734";
-    static final int GROUND = 65;
-
     private Film film;
 
     @Override
@@ -51,10 +41,7 @@ public final class VideoGameTest extends GalleryGameTest {
         player = new Player(context);
         film = new Film(context);
         int height = Integer.parseInt(System.getenv().getOrDefault("VIDEO_HEIGHT", "1080"));
-        try (var world = context.worldBuilder().adjustSettings(creator -> {
-            creator.setWorldType(new WorldCreationUiState.WorldTypeEntry(creator.getSettings().worldgenLoadContext().lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.NORMAL)));
-            creator.setSeed(SEED);
-        }).create()) {
+        try (var world = createWorld()) {
             game = world;
             player.window(height * 16 / 9, height, height / 360);
             for (String command : List.of("gamerule send_command_feedback false", "gamerule advance_time false", "gamerule advance_weather false", "gamerule spawn_mobs false", "gamerule show_advancement_messages false", "recipe give @a *", "time set 2500")) run(command);
@@ -62,13 +49,7 @@ public final class VideoGameTest extends GalleryGameTest {
             player.run(client -> {
                 me.tinyoverflow.bookbinder.internal.Config.get().setDesign(Design.LIGHT);
             });
-            player.run(client -> fi.dy.masa.litematica.config.Configs.InfoOverlays.BLOCK_INFO_LINES_ENABLED.setBooleanValue(false));
-            player.run(client -> {
-                fi.dy.masa.litematica.compat.iris.IrisRenderingFix.INSTANCE.wasWarned = true;
-                fi.dy.masa.litematica.config.Configs.Colors.SCHEMATIC_OVERLAY_COLOR_MISSING.setValueFromString("#1833B3E6");
-                fi.dy.masa.litematica.config.Configs.Visuals.RENDER_BLOCKS_AS_TRANSLUCENT.setBooleanValue(true);
-                fi.dy.masa.litematica.config.Configs.Visuals.GHOST_BLOCK_ALPHA.setDoubleValue(.55);
-            });
+            LitematicaGameTest.Placements.pretty(player);
             foundation();
             fill(5, 0, -9, 5, 2, -8, "air");
             // A bit of a tree, beside the player
@@ -100,50 +81,6 @@ public final class VideoGameTest extends GalleryGameTest {
                 throw error;
             }
         }
-    }
-
-    /** Makes space for the house and the camera, and leaves the rest as it is. */
-    private void glade() {
-        player.run(client -> client.options.renderDistance().set(20));
-        run("tp @a 0.5 " + (FLOOR + 1) + " 0.5 180 0");
-        run("gamemode spectator @a");
-        context.waitTicks(200);
-        game.getServer().runOnServer(server -> {
-            var level = server.overworld();
-            var trunks = new ArrayDeque<BlockPos>();
-            for (BlockPos pos : BlockPos.betweenClosed(-12, FLOOR - 1, -18, 11, FLOOR + 25, 9)) if (level.getBlockState(pos).is(BlockTags.LOGS)) trunks.add(pos.immutable());
-            while (!trunks.isEmpty()) {
-                BlockPos pos = trunks.poll();
-                if (!level.getBlockState(pos).is(BlockTags.LOGS)) continue;
-                level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-                for (BlockPos next : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) if (level.getBlockState(next).is(BlockTags.LOGS)) trunks.add(next.immutable());
-            }
-        });
-        // The leaves fall by themselves
-        run("gamerule random_tick_speed 4000");
-        context.waitTicks(100);
-        run("gamerule random_tick_speed 0");
-        game.getServer().runOnServer(server -> {
-            var level = server.overworld();
-            var air = Blocks.AIR.defaultBlockState();
-            for (int x = -10; x <= 9; x++) for (int z = -17; z <= 7; z++) {
-                boolean flat = level.getBlockState(new BlockPos(x, FLOOR - 1, z)).is(Blocks.GRASS_BLOCK) && !level.getBlockState(new BlockPos(x, FLOOR, z)).isSolidRender();
-                boolean used = x >= -7 && x <= 6 && z <= 5;
-                if (flat && !used) continue;
-                for (int y = FLOOR + 4; y >= FLOOR; y--) level.setBlock(new BlockPos(x, y, z), air, 18);
-                if (flat) continue;
-                level.setBlock(new BlockPos(x, FLOOR - 1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 18);
-                for (int y = FLOOR - 2; y > FLOOR - 5; y--) if (!level.getBlockState(new BlockPos(x, y, z)).isSolidRender()) level.setBlock(new BlockPos(x, y, z), Blocks.DIRT.defaultBlockState(), 18);
-            }
-        });
-        for (String flower : List.of("-7 -3 orange_tulip", "-8 -1 orange_tulip", "-9 -4 white_tulip", "-7 -8 azure_bluet", "-6 -2 short_grass", "-8 -5 short_grass", "6 -6 orange_tulip", "7 -4 short_grass", "7 -7 white_tulip", "-2 -5 oxeye_daisy", "8 -2 orange_tulip", "6 -9 short_grass")) {
-            String[] it = flower.split(" ");
-            set(Integer.parseInt(it[0]), 0, Integer.parseInt(it[1]), it[2] + " keep");
-        }
-        run("kill @e[type=!player]");
-        run("gamemode creative @a");
-        run("tp @a 0.5 " + FLOOR + " 0.5 180 0");
-        context.waitTicks(400);
     }
 
     private static final Vec3 HOUSE = new Vec3(.3, FLOOR + 2, -9);

@@ -4,8 +4,8 @@ import static me.tinyoverflow.buildbook.gametest.Player.active;
 import static me.tinyoverflow.buildbook.gametest.Player.check;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import java.util.ArrayDeque;
 import java.util.List;
-import java.util.Random;
 import me.tinyoverflow.bookbinder.api.Design;
 import me.tinyoverflow.bookbinder.api.settings.BookbinderSettings;
 import me.tinyoverflow.bookbinder.internal.ToastOverlay;
@@ -20,17 +20,23 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /** Takes the pictures for the page of the mod. Only runs if GALLERY is set, and stops after the title if it is "title". */
 public class GalleryGameTest implements FabricClientGameTest {
-    /** Height of the grass of the flat world. */
-    /** The video plays in a generated world. */
-    static final int FLOOR = System.getenv("VIDEO") == null ? -60 : VideoGameTest.GROUND;
+    /** A glade in a flower forest, between a river and mountains. */
+    private static final String SEED = "2056734";
+    /** Height of the lowest blocks above the grass. */
+    static final int FLOOR = 65;
     /** What is in the barrel. */
     String barrel = "glass";
     private static final Box SITE = Box.between(-5, FLOOR, -15, 5, FLOOR + 8, -7);
@@ -43,11 +49,11 @@ public class GalleryGameTest implements FabricClientGameTest {
         if (System.getenv("GALLERY") == null) return;
         this.context = context;
         player = new Player(context);
-        try (var world = context.worldBuilder().create()) {
+        try (var world = createWorld()) {
             game = world;
             player.window(2560, 1440, 5);
             for (String command : List.of("gamerule send_command_feedback false", "gamerule advance_time false", "gamerule advance_weather false", "gamerule spawn_mobs false", "gamerule show_advancement_messages false", "recipe give @a *", "time set 2500")) run(command);
-            meadow();
+            glade();
             project();
             foundation();
             storage();
@@ -93,25 +99,55 @@ public class GalleryGameTest implements FabricClientGameTest {
         context.waitTicks(20);
     }
 
-    /** A clearing at a lake. */
-    void meadow() {
+    TestSingleplayerContext createWorld() {
+        return context.worldBuilder().adjustSettings(creator -> {
+            creator.setWorldType(new WorldCreationUiState.WorldTypeEntry(creator.getSettings().worldgenLoadContext().lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.NORMAL)));
+            creator.setSeed(SEED);
+        }).create();
+    }
+
+    /** Makes space for the house and the camera, and leaves the rest as it is. */
+    void glade() {
+        player.run(client -> client.options.renderDistance().set(20));
+        run("tp @a 0.5 " + (FLOOR + 1) + " 0.5 180 0");
+        run("gamemode spectator @a");
+        context.waitTicks(200);
+        game.getServer().runOnServer(server -> {
+            var level = server.overworld();
+            var trunks = new ArrayDeque<BlockPos>();
+            for (BlockPos pos : BlockPos.betweenClosed(-12, FLOOR - 1, -18, 11, FLOOR + 25, 9)) if (level.getBlockState(pos).is(BlockTags.LOGS)) trunks.add(pos.immutable());
+            while (!trunks.isEmpty()) {
+                BlockPos pos = trunks.poll();
+                if (!level.getBlockState(pos).is(BlockTags.LOGS)) continue;
+                level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+                for (BlockPos next : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) if (level.getBlockState(next).is(BlockTags.LOGS)) trunks.add(next.immutable());
+            }
+        });
+        // The leaves fall by themselves
+        run("gamerule random_tick_speed 4000");
+        context.waitTicks(100);
+        run("gamerule random_tick_speed 0");
+        game.getServer().runOnServer(server -> {
+            var level = server.overworld();
+            var air = Blocks.AIR.defaultBlockState();
+            for (int x = -10; x <= 9; x++) for (int z = -17; z <= 7; z++) {
+                boolean flat = level.getBlockState(new BlockPos(x, FLOOR - 1, z)).is(Blocks.GRASS_BLOCK) && !level.getBlockState(new BlockPos(x, FLOOR, z)).isSolidRender();
+                boolean used = x >= -7 && x <= 6 && z <= 5;
+                if (flat && !used) continue;
+                for (int y = FLOOR + 4; y >= FLOOR; y--) level.setBlock(new BlockPos(x, y, z), air, 18);
+                if (flat) continue;
+                level.setBlock(new BlockPos(x, FLOOR - 1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 18);
+                for (int y = FLOOR - 2; y > FLOOR - 5; y--) if (!level.getBlockState(new BlockPos(x, y, z)).isSolidRender()) level.setBlock(new BlockPos(x, y, z), Blocks.DIRT.defaultBlockState(), 18);
+            }
+        });
+        for (String flower : List.of("-7 -3 orange_tulip", "-8 -1 orange_tulip", "-9 -4 white_tulip", "-7 -8 azure_bluet", "-6 -2 short_grass", "-8 -5 short_grass", "6 -6 orange_tulip", "7 -4 short_grass", "7 -7 white_tulip", "-2 -5 oxeye_daisy", "8 -2 orange_tulip", "6 -9 short_grass")) {
+            String[] it = flower.split(" ");
+            set(Integer.parseInt(it[0]), 0, Integer.parseInt(it[1]), it[2] + " keep");
+        }
+        run("kill @e[type=!player]");
+        run("gamemode creative @a");
         run("tp @a 0.5 " + FLOOR + " 0.5 180 0");
-        context.waitTicks(60);
-        var random = new Random(7);
-        for (int x = -36; x <= 36; x += 4) for (int z = 0; z < 3; z++) {
-            run("place feature minecraft:" + (random.nextInt(4) == 0 ? "birch" : "oak") + " " + (x + random.nextInt(3)) + " " + FLOOR + " " + (-22 - z * 6 - random.nextInt(4)));
-        }
-        fill(9, -1, -17, 24, -1, -4, "water");
-        fill(8, -1, -14, 8, -1, -7, "water");
-        for (int i = 0; i < 130; i++) {
-            int x = random.nextInt(37) - 18;
-            int z = -random.nextInt(20);
-            // Not directly in front of the camera
-            if (x >= 8 || z > -5 || SITE.contains(x, FLOOR, z)) continue;
-            set(x, 0, z, new String[] {"short_grass", "short_grass", "fern", "dandelion", "cornflower", "oxeye_daisy"}[random.nextInt(6)] + " keep");
-        }
-        for (int z = -13; z <= -8; z += 2) fill(7, 0, z, 7, 1 + random.nextInt(2), z, "sugar_cane");
-        run("kill @e[type=item]");
+        context.waitTicks(400);
     }
 
     private void project() {
@@ -289,6 +325,7 @@ public class GalleryGameTest implements FabricClientGameTest {
 
     /** The same house as a schematic, with some stairs the wrong way round. */
     private void plan() {
+        LitematicaGameTest.Placements.pretty(player);
         fill(5, 0, -9, 5, 2, -8, "air");
         house();
         player.run(client -> LitematicaGameTest.Placements.place(client.level, new BlockPos(-5, FLOOR, -15), new BlockPos(5, FLOOR + 7, -7), "Lake house"));
