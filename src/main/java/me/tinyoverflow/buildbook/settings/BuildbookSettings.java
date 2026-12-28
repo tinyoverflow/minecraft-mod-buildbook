@@ -10,6 +10,7 @@ import me.tinyoverflow.bookbinder.api.BookInfo;
 import me.tinyoverflow.bookbinder.api.BookbinderMod;
 import me.tinyoverflow.bookbinder.api.Pen;
 import me.tinyoverflow.bookbinder.api.SegmentedBar;
+import me.tinyoverflow.bookbinder.api.UpdateSource;
 import me.tinyoverflow.bookbinder.api.settings.Setting;
 import me.tinyoverflow.bookbinder.api.settings.SettingValue;
 import me.tinyoverflow.bookbinder.api.settings.SettingsChapter;
@@ -46,6 +47,11 @@ public final class BuildbookSettings implements BookbinderMod {
                 Setting.toggle(text("ghosts.placing"), Config.GHOSTS_PLACING).setDescription(text("ghosts.placing.description")),
                 Setting.toggle(text("built"), Config.BUILT).setDescription(text("built.description")));
         return chapter;
+    }
+
+    @Override
+    public UpdateSource getUpdates() {
+        return UpdateSource.github("tinyoverflow/minecraft-mod-buildbook").withModrinth("JgGgI9fs");
     }
 
     @Override
