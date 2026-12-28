@@ -27,6 +27,7 @@ import me.tinyoverflow.buildbook.Buildbook;
 import me.tinyoverflow.buildbook.schematic.Layers;
 import me.tinyoverflow.buildbook.schematic.Layout;
 import me.tinyoverflow.buildbook.schematic.Schematic;
+import me.tinyoverflow.buildbook.settings.Config;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -82,6 +83,9 @@ final class Ghost implements AutoCloseable {
     private final Schematic schematic;
     private final ClientLevel level;
     private final Map<Long, BitSet> built = new ConcurrentHashMap<>();
+    /** Placed, but the wrong way around. */
+    private final Map<Long, BitSet> wrong = new ConcurrentHashMap<>();
+    private boolean marking = Config.GHOST_WRONG.get();
     private final Map<Long, Mesh> meshes = new HashMap<>();
     private final Set<Long> dirty;
     /** An empty result is null inside of the future. */
@@ -145,9 +149,12 @@ final class Ghost implements AutoCloseable {
     }
 
     BitSet getBuilt(long section) { return built.get(section); }
+    BitSet getWrong(long section) { return wrong.get(section); }
 
-    /** Those blocks cannot be seen anymore. The set belongs to it from now on. */
-    void setBuilt(long section, BitSet done) {
+    /** What is built cannot be seen anymore, and what is wrong is red. The sets belong to it from now on. */
+    void setBuilt(long section, BitSet done, BitSet turned) {
+        var known = wrong.put(section, turned);
+        if (known == null ? !turned.isEmpty() : !known.equals(turned)) dirty.add(section);
         var before = built.put(section, done);
         if (before == null ? !done.isEmpty() : !before.equals(done)) touch(section);
     }
@@ -162,6 +169,12 @@ final class Ghost implements AutoCloseable {
     /** Collects what is finished, and starts with what is next to the camera. */
     private void work(Vec3 camera) {
         var client = Minecraft.getInstance();
+        if (marking != Config.GHOST_WRONG.get()) {
+            marking = !marking;
+            wrong.forEach((section, turned) -> {
+                if (!turned.isEmpty()) dirty.add(section);
+            });
+        }
         Object now = client.getModelManager().getBlockStateModelSet();
         if (now != models) {
             models = now;
@@ -193,7 +206,7 @@ final class Ghost implements AutoCloseable {
             long section = best;
             dirty.remove(section);
             var known = figures;
-            var blocks = new GhostBlocks(schematic, box, built, layers, top, level, BlockPos.containing(camera));
+            var blocks = new GhostBlocks(schematic, box, built, marking ? wrong : Map.of(), layers, top, level, BlockPos.containing(camera));
             running.put(section, CompletableFuture.supplyAsync(() -> GhostMesh.of(blocks, known, section), Util.backgroundExecutor()));
         }
     }

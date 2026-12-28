@@ -1,5 +1,6 @@
 package me.tinyoverflow.buildbook.count;
 
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,7 @@ import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.level.block.state.properties.SlabType;
 
 /** Which items the player needs for a block. */
@@ -43,6 +45,9 @@ public final class BlockItems {
     public record Match(Contents contents, boolean wrong) {
         private static final Match NONE = new Match(Contents.NOTHING, false);
     }
+
+    /** Whether a block is the planned one. Something on the way there is missing too, like half of a double slab. */
+    public enum Fit { MISSING, WRONG, RIGHT }
 
     private BlockItems() {}
 
@@ -130,11 +135,46 @@ public final class BlockItems {
         return there.isEmpty() ? Match.NONE : new Match(there, !isSameWay(placed, planned, there.equals(wanted)));
     }
 
+    /** Also for blocks without an item, like the upper half of a door. */
+    public static Fit fit(BlockState placed, BlockState planned) {
+        if (placed == planned) return Fit.RIGHT;
+        if (placed.isAir()) return Fit.MISSING;
+        Contents wanted = of(planned);
+        if (wanted.isEmpty()) {
+            if (placed.getBlock() != planned.getBlock()) return Fit.MISSING;
+            return isSameWay(placed, planned, true) ? Fit.RIGHT : Fit.WRONG;
+        }
+        Match match = compare(placed, planned);
+        if (match.wrong()) return Fit.WRONG;
+        return match.contents().equals(wanted) ? Fit.RIGHT : Fit.MISSING;
+    }
+
+    /** The sides that vines and lichen are on. Empty for everything else. */
+    private static Set<Direction> sides(BlockState state) {
+        var sides = EnumSet.noneOf(Direction.class);
+        if (state.getBlock() instanceof MultifaceBlock) sides.addAll(MultifaceBlock.availableFaces(state));
+        if (state.getBlock() instanceof VineBlock) VineBlock.PROPERTY_BY_DIRECTION.forEach((side, property) -> {
+            if (state.getValue(property)) sides.add(side);
+        });
+        return sides;
+    }
+
+    /** Rails bend and climb on their own, depending on their neighbors. Only straight ones are up to the player. */
+    private static boolean isCrossing(Object placed, Object planned) {
+        return placed == RailShape.NORTH_SOUTH && planned == RailShape.EAST_WEST || placed == RailShape.EAST_WEST && planned == RailShape.NORTH_SOUTH;
+    }
+
     private static boolean isSameWay(BlockState placed, BlockState planned, boolean complete) {
         // A torch on the wall instead of the ground, for example. Pots and candles can still be missing their second item.
         boolean aged = complete && !of(placed).equals(of(planned)) && Aging.isSame(of(planned), of(placed));
         if (placed.getBlock() != planned.getBlock() && !aged) return !complete;
+        var sides = sides(placed);
+        var wanted = sides(planned);
+        int most = Math.min(sides.size(), wanted.size());
+        sides.retainAll(wanted);
+        if (sides.size() < most) return false;
         for (Property<?> property : planned.getProperties()) {
+            if (placed.hasProperty(property) && isCrossing(placed.getValue(property), planned.getValue(property))) return false;
             if (!DIRECTIONS.contains(property.getName()) || !placed.hasProperty(property) || placed.getValue(property).equals(planned.getValue(property))) continue;
             if (property == BlockStateProperties.SLAB_TYPE && !complete) continue;
             // A large chest needs its other half first.

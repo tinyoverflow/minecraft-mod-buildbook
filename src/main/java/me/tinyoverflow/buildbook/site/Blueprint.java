@@ -109,7 +109,7 @@ public final class Blueprint {
             var state = part.states.get(i);
             var match = BlockItems.compare(blocks.get(place & 15, place >> 8, place >> 4 & 15), state);
             if (match.wrong() || !match.contents().equals(BlockItems.of(state))) open = Math.min(open, part.layers.getInt(i));
-            match.contents().items().forEach((item, count) -> tally.add(item, count, match.wrong() ? count : 0));
+            match.contents().items().forEach((item, count) -> tally.add(item, count, match.wrong() && !item.equals(BlockItems.WATER) ? count : 0));
         }
         return new Found(tally, open);
     }

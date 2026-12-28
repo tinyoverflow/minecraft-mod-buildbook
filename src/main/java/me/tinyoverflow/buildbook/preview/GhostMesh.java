@@ -28,6 +28,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -43,6 +44,8 @@ record GhostMesh(List<Layer> layers) implements AutoCloseable {
 
     private static final Kind SOLID = new Kind(TextureAtlas.LOCATION_BLOCKS, false);
     private static final Kind CLEAR = new Kind(TextureAtlas.LOCATION_BLOCKS, true);
+    /** For what is placed the wrong way around. */
+    private static final int WRONG = 0xffff5048;
     private static final int BYTES = 1 << 14;
 
     private record Open(ByteBufferBuilder memory, BufferBuilder builder) {
@@ -73,18 +76,22 @@ record GhostMesh(List<Layer> layers) implements AutoCloseable {
                 BlockState state = blocks.getBlockState(pos);
                 if (state.isAir()) continue;
                 if (!state.getFluidState().isEmpty()) fluids.tesselate(blocks, pos, ofLayer::apply, state, state.getFluidState());
+                int tint = blocks.isWrong(pos) ? WRONG : -1;
                 BlockStateModel model = models.get(state);
                 boolean faces = state.getRenderShape() == RenderShape.MODEL && hasFaces(model);
                 if (faces) {
-                    renderer.tesselateBlock((left, top, front, quad, instance) -> ofLayer.apply(quad.materialInfo().layer()).putBlockBakedQuad(left, top, front, quad, instance), x, y, z, blocks, pos, state, model, state.getSeed(pos));
+                    renderer.tesselateBlock((left, top, front, quad, instance) -> {
+                        instance.multiplyColor(tint);
+                        ofLayer.apply(quad.materialInfo().layer()).putBlockBakedQuad(left, top, front, quad, instance);
+                    }, x, y, z, blocks, pos, state, model, state.getSeed(pos));
                 }
                 Figure figure = figures.get(state);
                 if (figure != null) {
-                    for (var part : figure.parts()) Figure.add(part, builders.apply(new Kind(part.texture(), false)), x, y, z);
+                    for (var part : figure.parts()) Figure.add(part, builders.apply(new Kind(part.texture(), false)), x, y, z, tint);
                 } else if (!faces && !(state.getBlock() instanceof LiquidBlock) && !BlockItems.of(state).isEmpty()) {
                     // From another mod, for example. Its shape is good enough.
                     var sprite = model.particleMaterial().sprite();
-                    for (AABB box : state.getShape(blocks, pos).toAabbs()) addBox(builders.apply(SOLID), box, x, y, z, sprite);
+                    for (AABB box : state.getShape(blocks, pos).toAabbs()) addBox(builders.apply(SOLID), box, x, y, z, sprite, tint);
                 }
             }
             open.forEach((kind, it) -> {
@@ -129,7 +136,7 @@ record GhostMesh(List<Layer> layers) implements AutoCloseable {
         return false;
     }
 
-    private static void addBox(BufferBuilder builder, AABB box, int x, int y, int z, TextureAtlasSprite sprite) {
+    private static void addBox(BufferBuilder builder, AABB box, int x, int y, int z, TextureAtlasSprite sprite, int tint) {
         for (Direction side : Direction.values()) {
             // Two directions along the side, so that the corners go around it as seen from outside.
             Direction up = side.getAxis() == Direction.Axis.Y ? Direction.NORTH : Direction.UP;
@@ -153,7 +160,7 @@ record GhostMesh(List<Layer> layers) implements AutoCloseable {
                 double pz = place(box, Direction.Axis.Z, side, up, right, corner);
                 double u = side.getAxis() == Direction.Axis.X ? pz : px;
                 double v = side.getAxis() == Direction.Axis.Y ? pz : 1 - py;
-                builder.addVertex((float) (x + px), (float) (y + py), (float) (z + pz), shade, sprite.getU((float) Math.clamp(u, 0, 1)), sprite.getV((float) Math.clamp(v, 0, 1)),
+                builder.addVertex((float) (x + px), (float) (y + py), (float) (z + pz), ARGB.multiply(shade, tint), sprite.getU((float) Math.clamp(u, 0, 1)), sprite.getV((float) Math.clamp(v, 0, 1)),
                     OverlayTexture.NO_OVERLAY, LightCoordsUtil.FULL_BRIGHT, side.getStepX(), side.getStepY(), side.getStepZ());
             }
         }

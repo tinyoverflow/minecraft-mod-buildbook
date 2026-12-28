@@ -113,4 +113,36 @@ class BlockItemsTest {
         BlockState bed = state("minecraft:red_bed");
         match("minecraft:red_bed*1", true, bed.setValue(BedBlock.PART, BedPart.HEAD), bed.setValue(BedBlock.PART, BedPart.FOOT));
     }
+
+    @Test
+    void railsAndVinesHaveADirectionToo() {
+        BlockState rail = Blocks.RAIL.defaultBlockState();
+        match("minecraft:rail*1", true, rail.setValue(RailBlock.SHAPE, RailShape.EAST_WEST), rail.setValue(RailBlock.SHAPE, RailShape.NORTH_SOUTH));
+        // It bends on its own as soon as its neighbors are there.
+        match("minecraft:rail*1", false, rail.setValue(RailBlock.SHAPE, RailShape.EAST_WEST), rail.setValue(RailBlock.SHAPE, RailShape.SOUTH_EAST));
+        BlockState vine = Blocks.VINE.defaultBlockState();
+        BlockState north = vine.setValue(BlockStateProperties.NORTH, true);
+        match("minecraft:vine*1", true, vine.setValue(BlockStateProperties.EAST, true), north);
+        match("minecraft:vine*1", false, north.setValue(BlockStateProperties.EAST, true), north);
+        match("minecraft:vine*1", false, north, north.setValue(BlockStateProperties.EAST, true));
+        BlockState lichen = Blocks.GLOW_LICHEN.defaultBlockState();
+        match("minecraft:glow_lichen*1", true, lichen.setValue(BlockStateProperties.UP, true), lichen.setValue(BlockStateProperties.DOWN, true));
+    }
+
+    @Test
+    void everythingWithADirectionIsChecked() {
+        BlockState log = Blocks.OAK_LOG.defaultBlockState();
+        assertEquals(BlockItems.Fit.WRONG, BlockItems.fit(log.setValue(BlockStateProperties.AXIS, Direction.Axis.X), log));
+        assertEquals(BlockItems.Fit.RIGHT, BlockItems.fit(log, log));
+        assertEquals(BlockItems.Fit.MISSING, BlockItems.fit(Blocks.STONE.defaultBlockState(), log));
+        assertEquals(BlockItems.Fit.MISSING, BlockItems.fit(Blocks.AIR.defaultBlockState(), log));
+        // The upper half needs no item, but it is turned too.
+        BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER);
+        assertEquals(BlockItems.Fit.WRONG, BlockItems.fit(door.setValue(DoorBlock.FACING, Direction.SOUTH), door.setValue(DoorBlock.FACING, Direction.NORTH)));
+        assertEquals(BlockItems.Fit.RIGHT, BlockItems.fit(door.setValue(DoorBlock.OPEN, true), door));
+        BlockState water = Blocks.WATER.defaultBlockState();
+        assertEquals(BlockItems.Fit.RIGHT, BlockItems.fit(water.setValue(LiquidBlock.LEVEL, 2), water.setValue(LiquidBlock.LEVEL, 3)));
+        BlockState slab = Blocks.STONE_SLAB.defaultBlockState();
+        assertEquals(BlockItems.Fit.MISSING, BlockItems.fit(slab, slab.setValue(SlabBlock.TYPE, SlabType.DOUBLE)));
+    }
 }

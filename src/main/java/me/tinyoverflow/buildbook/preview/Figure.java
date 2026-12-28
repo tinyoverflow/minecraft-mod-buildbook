@@ -66,9 +66,9 @@ record Figure(List<Part> parts) {
         return ((RenderSetupAccessor) (Object) setup).buildbook$getTextures().get("Sampler0") instanceof TextureBindingAccessor it ? it.buildbook$getLocation() : null;
     }
 
-    static void add(Part part, BufferBuilder builder, int x, int y, int z) {
+    static void add(Part part, BufferBuilder builder, int x, int y, int z, int tint) {
         for (Corner it : part.corners) {
-            builder.addVertex(x + it.x, y + it.y, z + it.z, it.color, it.u, it.v, OverlayTexture.NO_OVERLAY, LightCoordsUtil.FULL_BRIGHT, it.normalX, it.normalY, it.normalZ);
+            builder.addVertex(x + it.x, y + it.y, z + it.z, ARGB.multiply(it.color, tint), it.u, it.v, OverlayTexture.NO_OVERLAY, LightCoordsUtil.FULL_BRIGHT, it.normalX, it.normalY, it.normalZ);
         }
     }
 

@@ -23,11 +23,17 @@ import net.minecraft.world.level.material.FluidState;
  * What of a schematic can be seen, without what was cut off or is built already. Always bright, so it can also be seen at night.
  *
  * @param built the keys are those of {@link SectionPos#asLong}, and the bits those of {@link #index}
+ * @param wrong like {@code built}, for what is placed the wrong way around. Empty if that is not marked
  * @param top the highest layer that can be seen
  * @param tint where the color of grass and leaves comes from
  */
-record GhostBlocks(Schematic schematic, BlockBox box, Map<Long, BitSet> built, Layers layers, int top, ClientLevel level, BlockPos tint) implements BlockAndTintGetter, BlockGetter {
+record GhostBlocks(Schematic schematic, BlockBox box, Map<Long, BitSet> built, Map<Long, BitSet> wrong, Layers layers, int top, ClientLevel level, BlockPos tint) implements BlockAndTintGetter, BlockGetter {
     static int index(int x, int y, int z) { return (y & 15) << 8 | (z & 15) << 4 | x & 15; }
+
+    boolean isWrong(BlockPos pos) {
+        var turned = wrong.get(SectionPos.asLong(pos));
+        return turned != null && turned.get(index(pos.getX(), pos.getY(), pos.getZ()));
+    }
 
     @Override
     public BlockState getBlockState(BlockPos pos) {

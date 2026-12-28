@@ -175,7 +175,8 @@ public final class Preview {
         Layout layout = ghost.getLayout();
         BlockBox box = layout.placement().box();
         var rotation = layout.rotation();
-        var changed = new HashMap<Long, BitSet>();
+        var built = new HashMap<Long, BitSet>();
+        var wrong = new HashMap<Long, BitSet>();
         int left = SectionPos.x(section) * 16;
         int bottom = SectionPos.y(section) * 16;
         int front = SectionPos.z(section) * 16;
@@ -186,21 +187,16 @@ public final class Preview {
             int localZ = layout.localZ(left + x, front + z);
             BlockState wanted = ghost.getSchematic().get(localX, localY, localZ);
             if (wanted.isAir()) continue;
-            var done = changed.computeIfAbsent(SectionPos.asLong(localX >> 4, localY >> 4, localZ >> 4), it -> ghost.getBuilt(it) == null ? new BitSet() : (BitSet) ghost.getBuilt(it).clone());
-            done.set(GhostBlocks.index(localX, localY, localZ), isBuilt(blocks.get(x, y, z), wanted.rotate(rotation)));
+            long part = SectionPos.asLong(localX >> 4, localY >> 4, localZ >> 4);
+            int index = GhostBlocks.index(localX, localY, localZ);
+            var fit = BlockItems.fit(blocks.get(x, y, z), wanted.rotate(rotation));
+            built.computeIfAbsent(part, it -> copy(ghost.getBuilt(it))).set(index, fit == BlockItems.Fit.RIGHT);
+            wrong.computeIfAbsent(part, it -> copy(ghost.getWrong(it))).set(index, fit == BlockItems.Fit.WRONG);
         }
-        changed.forEach(ghost::setBuilt);
+        built.forEach((part, done) -> ghost.setBuilt(part, done, wrong.get(part)));
     }
 
-    private static boolean isBuilt(BlockState now, BlockState wanted) {
-        if (now == wanted) return true;
-        if (now.isAir()) return false;
-        var items = BlockItems.of(wanted);
-        // Flowing water or the upper half of a door, for example.
-        if (items.isEmpty()) return now.getBlock() == wanted.getBlock();
-        var match = BlockItems.compare(now, wanted);
-        return !match.wrong() && match.contents().equals(items);
-    }
+    private static BitSet copy(BitSet known) { return known == null ? new BitSet() : (BitSet) known.clone(); }
 
     private static void draw(CameraRenderState camera) {
         long now = System.nanoTime();

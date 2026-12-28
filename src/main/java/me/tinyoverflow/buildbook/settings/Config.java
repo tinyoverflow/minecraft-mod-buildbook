@@ -32,6 +32,8 @@ public final class Config {
     /** Whether the player sees all schematics completely while they choose a place, no matter what the other options say. */
     public static final SettingValue<Boolean> GHOSTS_PLACING = FILE.toggle("ghostsPlacing", true);
     public static final SettingValue<Layer> GHOST_LAYERS = FILE.choice("ghostLayers", Layer.ALL);
+    /** Whether blocks that are placed the wrong way around are red. */
+    public static final SettingValue<Boolean> GHOST_WRONG = FILE.toggle("ghostWrong", true);
 
     private Config() {}
 }
