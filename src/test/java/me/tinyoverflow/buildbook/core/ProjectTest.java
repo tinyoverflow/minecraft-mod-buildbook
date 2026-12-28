@@ -76,6 +76,17 @@ class ProjectTest {
     }
 
     @Test
+    void theNoteComesBackWithTheFirstNewProject() {
+        var notebook = new Notebook(List.of(Project.create("Tower"), Project.create("Wall")), null);
+        assertTrue(notebook.isPinned());
+        notebook.setPinned(false);
+        notebook.remove(notebook.getActive());
+        assertFalse(notebook.isPinned());
+        notebook.remove(notebook.getActive());
+        assertTrue(notebook.isPinned());
+    }
+
+    @Test
     void theLastProjectCanBeDeleted() {
         var tower = Project.create("Tower");
         var notebook = new Notebook(List.of(tower), null);

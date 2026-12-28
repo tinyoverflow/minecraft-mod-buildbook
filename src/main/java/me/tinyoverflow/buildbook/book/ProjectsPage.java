@@ -85,10 +85,13 @@ public final class ProjectsPage {
         right.find("materials", EntryView.class).ifPresent(list -> book.edit(list, entry));
     }
 
-    public boolean isInactive() { return getSelected() != Session.getShown().getActive(); }
-    public Component getActivateLabel() { return Component.translatable(isInactive() ? "buildbook.activate" : "buildbook.active"); }
-    public void activate() {
+    private boolean isPinned() { return isPresent() && Session.getShown().isPinned() && getSelected() == Session.getShown().getActive(); }
+    public Component getPinLabel() { return Component.translatable(isPinned() ? "buildbook.unpin" : "buildbook.pin"); }
+    /** Puts it on the note, or takes it off again. */
+    public void pin() {
+        boolean off = isPinned();
         Session.getShown().setActive(getSelected());
+        Session.getShown().setPinned(!off);
         Announcer.skip();
         Session.changed();
     }

@@ -41,6 +41,14 @@ class NotebookStoreTest {
     }
 
     @Test
+    void whatWasTakenOffTheNoteStaysOff() {
+        var before = example();
+        assertTrue(NotebookNbt.read(NotebookNbt.write(before)).isPinned());
+        before.setPinned(false);
+        assertFalse(NotebookNbt.read(NotebookNbt.write(before)).isPinned());
+    }
+
+    @Test
     void everythingComesBack() {
         Notebook before = example();
         assertTrue(new NotebookStore(folder).save("play.example.org", before));

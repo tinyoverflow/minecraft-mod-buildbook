@@ -44,6 +44,11 @@ public final class Announcer {
         if (client.player.containerMenu != client.player.inventoryMenu || !client.player.containerMenu.getCarried().isEmpty()) rest = REST;
         if (rest-- > 0) return;
         rest = REST;
+        // Nobody works on it at the moment.
+        if (!Session.getNotebook().isPinned()) {
+            skip();
+            return;
+        }
         Project project = Session.getNotebook().getActive();
         var now = new HashMap<String, Seen>();
         for (Material material : project.getMaterials()) {

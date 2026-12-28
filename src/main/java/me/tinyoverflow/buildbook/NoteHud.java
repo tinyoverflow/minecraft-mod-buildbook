@@ -68,7 +68,7 @@ public final class NoteHud {
         CornerPicker.drawHint(g);
         Minecraft client = Minecraft.getInstance();
         var notebook = Session.getNotebook();
-        if (notebook == null || Config.NOTE.get() == Config.Note.OFF || CornerPicker.isActive()) return;
+        if (notebook == null || !notebook.isPinned() || Config.NOTE.get() == Config.Note.OFF || CornerPicker.isActive()) return;
         Project project = notebook.getActive();
         if (project.getMaterials().isEmpty()) return;
         // The debug screen has its own texts there.

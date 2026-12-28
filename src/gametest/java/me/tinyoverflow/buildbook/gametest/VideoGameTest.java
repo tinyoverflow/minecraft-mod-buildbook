@@ -187,7 +187,7 @@ public final class VideoGameTest extends GalleryGameTest {
         note(it -> it.projects.right, "oak log", "20", "minecraft:oak_log", () -> film.cue(3), () -> film.voice("twenty"));
         film.voice("active");
         film.cue(.3);
-        point(player.area(player.widget(it -> it.projects.right, "activate")));
+        point(player.area(player.widget(it -> it.projects.right, "pin")));
         film.click();
         film.pause(.4);
         player.run(client -> check(active().getName().equals("Lake house"), "Active: " + active().getName()));

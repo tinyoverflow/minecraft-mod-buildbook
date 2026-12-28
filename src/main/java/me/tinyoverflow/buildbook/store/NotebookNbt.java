@@ -32,6 +32,7 @@ public final class NotebookNbt {
         var tag = new CompoundTag();
         tag.putInt("schema", SCHEMA);
         tag.putString("active", notebook.getActive().getId().toString());
+        if (!notebook.isPinned()) tag.putBoolean("off", true);
         var projects = new ListTag();
         notebook.getProjects().forEach(it -> projects.add(write(it)));
         tag.put("projects", projects);
@@ -42,7 +43,9 @@ public final class NotebookNbt {
     public static Notebook read(CompoundTag tag) {
         int schema = tag.getInt("schema").orElseThrow();
         if (schema > SCHEMA) throw new NewerVersion(schema);
-        return new Notebook(tags(tag, "projects").stream().map(NotebookNbt::readProject).toList(), UUID.fromString(tag.getString("active").orElseThrow()));
+        var notebook = new Notebook(tags(tag, "projects").stream().map(NotebookNbt::readProject).toList(), UUID.fromString(tag.getString("active").orElseThrow()));
+        notebook.setPinned(!tag.getBooleanOr("off", false));
+        return notebook;
     }
 
     private static List<CompoundTag> tags(CompoundTag tag, String key) {

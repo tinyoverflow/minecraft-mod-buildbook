@@ -4,10 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** All projects on a server. One of them is the active one, its materials are on the note. */
+/** All projects on a server. One of them is the active one, its materials are on the note, unless it was taken off. */
 public final class Notebook {
     private final List<Project> projects = new ArrayList<>();
     private Project active;
+    private boolean pinned = true;
 
     /** @param active null for the first one */
     public Notebook(List<Project> projects, UUID active) {
@@ -31,6 +32,10 @@ public final class Notebook {
         if (projects.contains(project)) active = project;
     }
 
+    /** If the active project is on the note at the edge of the screen. */
+    public boolean isPinned() { return pinned; }
+    public void setPinned(boolean pinned) { this.pinned = pinned; }
+
     public Project create() {
         Project project = getProjects().isEmpty() ? active : Project.create("");
         projects.add(project);
@@ -39,5 +44,7 @@ public final class Notebook {
 
     public void remove(Project project) {
         if (projects.remove(project) && active == project) active = first();
+        // Who starts anew wants to see it.
+        if (projects.isEmpty()) pinned = true;
     }
 }

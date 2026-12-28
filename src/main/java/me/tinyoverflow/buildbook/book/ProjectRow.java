@@ -16,7 +16,7 @@ import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.core.Project;
 import net.minecraft.network.chat.Component;
 
-/** The active one has a check mark. */
+/** The one on the note has a check mark. */
 final class ProjectRow extends BookWidget {
     private final Project project;
     private final Supplier<Component> query;
@@ -42,7 +42,7 @@ final class ProjectRow extends BookWidget {
         pen.textRight(percent, right, area.y() + 4, colors.muted(), colors.shadow());
         String name = TextLayout.fit(Names.of(project).getString(), right - x - pen.measure(percent) - 18, pen::measure);
         pen.marked(name, x, area.y() + 4, colors.text(), colors.shadow(), SearchQuery.of(query.get().getString()));
-        if (project == Session.getShown().getActive()) pen.icon(BookIcon.CHECK, x + pen.measure(name) + 4, area.y() + 5, pen.getSkin().getYes());
+        if (Session.getShown().isPinned() && project == Session.getShown().getActive()) pen.icon(BookIcon.CHECK, x + pen.measure(name) + 4, area.y() + 5, pen.getSkin().getYes());
         bar.setSegments(Rows.segments(amounts));
         bar.draw(pen.getGraphics(), x, area.y() + 16, area.w() - 30, 5);
     }
