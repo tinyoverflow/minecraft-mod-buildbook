@@ -2,7 +2,7 @@
   { "file": "note.jpg", "featured": true, "title": "What is missing", "description": "A small note on your screen shows what your build still needs." },
   { "file": "list.png", "title": "Shopping list", "description": "Built, carried, stored or missing: the bars show where your materials are." },
   { "file": "projects.png", "title": "Projects", "description": "Every build has its own list, name and icon." },
-  { "file": "camera.jpg", "title": "Building site", "description": "Fly to two corners, and Buildbook counts what you place in between." },
+  { "file": "camera.jpg", "title": "Building site", "description": "Fly to the corners and pull the frame into shape. Buildbook counts what you place inside." },
   { "file": "plan.jpg", "title": "With Litematica", "description": "A schematic becomes your list, and every block is checked." },
   { "file": "wrong.png", "title": "Placed wrong", "description": "A red exclamation mark shows that some blocks are turned the wrong way." },
   { "file": "fetch.jpg", "title": "With Stashbook", "description": "One key highlights the containers that have what you need." },

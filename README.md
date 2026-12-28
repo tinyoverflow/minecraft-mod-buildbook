@@ -33,7 +33,7 @@ Tell Buildbook where you build, and it counts the blocks you have placed there. 
 
 The mouse wheel does the same block by block. You can also mark a place in the air or below the ground. To change the size later, click the same button and choose **Change the size**. What you have built stays counted.
 
-![Flying above an unfinished house, with a green frame around the building site](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/camera.jpg)
+![Flying above an unfinished house, with a green frame and golden handles around the building site](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/camera.jpg)
 
 What stood there before does not count, unless you say so. If you take a block away again, it is missing again.
 
