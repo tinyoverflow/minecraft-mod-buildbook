@@ -11,16 +11,14 @@ import java.util.Set;
  */
 public record BuildList(List<String> items, int more) {
     /**
-     * @param open all materials that are not completely built
+     * @param open all materials that are not completely built. Nothing else is shown
      * @param hotbar the items of all slots
-     * @param held always there, even if it is finished or not needed. Null if it is not a block
      * @param rows as many are shown, or more if the hotbar has more
      */
-    public static BuildList of(List<String> open, List<String> hotbar, String held, int rows) {
+    public static BuildList of(List<String> open, List<String> hotbar, int rows) {
         var needed = Set.copyOf(open);
         var items = new LinkedHashSet<String>();
-        for (String item : hotbar) if (needed.contains(item) || item.equals(held)) items.add(item);
-        if (held != null) items.add(held);
+        for (String item : hotbar) if (needed.contains(item)) items.add(item);
         for (String item : open) if (items.size() < rows) items.add(item);
         return new BuildList(List.copyOf(items), (int) open.stream().filter(it -> !items.contains(it)).count());
     }

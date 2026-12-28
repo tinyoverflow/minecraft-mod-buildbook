@@ -10,18 +10,17 @@ class BuildListTest {
 
     @Test
     void theHotbarComesFirst() {
-        assertEquals(new BuildList(List.of("d", "b", "a"), 1), BuildList.of(OPEN, List.of("sword", "d", "b", "d"), null, 3));
+        assertEquals(new BuildList(List.of("d", "b", "a"), 1), BuildList.of(OPEN, List.of("sword", "d", "b", "d"), 3));
     }
 
     @Test
-    void whatIsHeldIsAlwaysThere() {
-        // Finished, or not needed at all.
-        assertEquals(new BuildList(List.of("c", "x", "a"), 2), BuildList.of(OPEN, List.of("c", "x", "y"), "x", 3));
-        assertEquals(new BuildList(List.of("x"), 0), BuildList.of(List.of(), List.of("x"), "x", 3));
+    void onlyWhatIsNeededIsThere() {
+        assertEquals(new BuildList(List.of("c", "a", "b"), 1), BuildList.of(OPEN, List.of("c", "x", "y"), 3));
+        assertEquals(new BuildList(List.of(), 0), BuildList.of(List.of(), List.of("x"), 3));
     }
 
     @Test
     void theHotbarIsNeverCutOff() {
-        assertEquals(new BuildList(List.of("d", "c", "b"), 1), BuildList.of(OPEN, List.of("d", "c", "b"), "d", 2));
+        assertEquals(new BuildList(List.of("d", "c", "b"), 1), BuildList.of(OPEN, List.of("d", "c", "b"), 2));
     }
 }

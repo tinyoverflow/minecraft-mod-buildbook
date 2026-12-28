@@ -36,10 +36,15 @@ public final class Progress {
         return project.getMaterials().stream().mapToInt(it -> wrong(project, it)).sum();
     }
 
-    public static Amounts of(Project project, Material material) {
+    public static Amounts of(Project project, Material material) { return of(project, material, 0); }
+
+    /** For building: what is placed the wrong way around is still to do. */
+    public static Amounts right(Project project, Material material) { return of(project, material, wrong(project, material)); }
+
+    private static Amounts of(Project project, Material material, int wrong) {
         Site site = siteOf(project);
         Item item = ItemIds.find(material.getItem());
-        int built = built(project, site, material);
+        int built = built(project, site, material) - wrong;
         long carried = Session.getCarried().getOrDefault(item, 0L);
         long stored = Stock.count(item);
         if (material.getItem().equals(BlockItems.WATER)) {

@@ -63,6 +63,7 @@ public final class SchematicGameTest implements FabricClientGameTest {
             others(player);
             again(player);
             chosen(player);
+            turned(player, world.getServer()::runCommand);
             layers(player, world.getServer()::runCommand);
             archive(player, world.getServer()::runCommand);
         }
@@ -248,11 +249,10 @@ public final class SchematicGameTest implements FabricClientGameTest {
         context.waitTicks(5);
         context.takeScreenshot("schematic-note");
         shows(player, "minecraft:glass 0 / 4", "minecraft:bricks 7 / 54 *", "minecraft:oak_planks 0 / 35", "minecraft:chest 0 / 1", "minecraft:oak_door 0 / 1", "minecraft:water_bucket 0 / 1");
-        // Not needed, but in the hand. There is no place for the last one anymore.
+        // Not needed, even if it is in the hand.
         player.press(InputConstants.KEY_3);
         context.waitTicks(5);
-        context.takeScreenshot("schematic-note-unplanned");
-        shows(player, "minecraft:glass 0 / 4", "minecraft:dirt nicht geplant *", "minecraft:bricks 7 / 54", "minecraft:oak_planks 0 / 35", "minecraft:chest 0 / 1", "minecraft:oak_door 0 / 1");
+        shows(player, "minecraft:glass 0 / 4", "minecraft:bricks 7 / 54", "minecraft:oak_planks 0 / 35", "minecraft:chest 0 / 1", "minecraft:oak_door 0 / 1", "minecraft:water_bucket 0 / 1");
         player.press(InputConstants.KEY_5);
         context.waitTicks(5);
         shows(player, "minecraft:glass 0 / 4", "minecraft:bricks 7 / 54", "minecraft:oak_planks 0 / 35", "minecraft:chest 0 / 1", "minecraft:oak_door 0 / 1", "minecraft:water_bucket 0 / 1");
@@ -330,6 +330,39 @@ public final class SchematicGameTest implements FabricClientGameTest {
         });
     }
 
+    /** A door that opens to the wrong side is not built. */
+    private static void turned(Player player, java.util.function.Consumer<String> run) {
+        var context = player.context();
+        var commands = player.get(client -> {
+            var layout = Layout.of(Sites.getSchematic(plan()), plan().getDrawing().placement());
+            var all = new java.util.ArrayList<String>();
+            house().forEach((pos, state) -> {
+                if (state.getBlock() instanceof DoorBlock) all.add("setblock " + layout.worldX(pos.getX(), pos.getZ()) + " " + layout.worldY(pos.getY()) + " " + layout.worldZ(pos.getX(), pos.getZ()) + " "
+                    + BlockStateParser.serialize(state.rotate(layout.rotation()).rotate(net.minecraft.world.level.block.Rotation.CLOCKWISE_90)));
+            });
+            // In front of it.
+            all.add("tp @p " + (layout.worldX(4, -3) + .5) + " " + FLOOR + " " + (layout.worldZ(4, -3) + .5) + " facing " + (layout.worldX(3, 0) + .5) + " " + (FLOOR + 2) + " " + (layout.worldZ(3, 0) + .5));
+            return all;
+        });
+        commands.forEach(run);
+        context.waitTicks(10);
+        context.waitFor(client -> Preview.isReady());
+        context.waitTicks(5);
+        context.takeScreenshot("schematic-wrong");
+        player.run(client -> {
+            check(Progress.wrong(active()) == 1, "Wrong: " + Progress.wrong(active()));
+            var line = me.tinyoverflow.buildbook.NoteHud.getShown().lines().stream().filter(it -> it.item().equals("minecraft:oak_door")).findFirst().orElseThrow();
+            check(line.count().equals("0 / 1 !") && line.wrong(), "The door counts as built: " + line);
+            Config.GHOST_WRONG.set(false);
+        });
+        context.waitTicks(5);
+        context.waitFor(client -> Preview.isReady());
+        context.waitTicks(5);
+        context.takeScreenshot("schematic-wrong-off");
+        player.run(client -> Config.GHOST_WRONG.set(true));
+        run.accept("tp @p 0.5 " + FLOOR + " 0.5 0 0");
+    }
+
     /** One after the other from the bottom to the top, and a message at the end. */
     private static void layers(Player player, java.util.function.Consumer<String> run) {
         var context = player.context();
@@ -358,6 +391,7 @@ public final class SchematicGameTest implements FabricClientGameTest {
         context.waitTicks(20);
         player.run(client -> check(Sites.getLayer(plan()) == Layers.ALL && Progress.isBuilt(active()), "Not finished: " + Sites.getLayer(plan()) + " " + active().getSite().getTally()));
         player.toast("built." + player.get(client -> active().getId()), "Haus am See: Fertig gebaut");
+        player.run(client -> check(me.tinyoverflow.buildbook.NoteHud.getShown() == null, "The note is still there"));
         context.takeScreenshot("schematic-built");
     }
 

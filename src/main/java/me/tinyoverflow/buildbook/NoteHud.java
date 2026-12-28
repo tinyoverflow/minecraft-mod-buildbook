@@ -27,7 +27,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ShulkerBoxMenu;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 
 /** The list next to the game. It shows what is missing, and at the building site what is not built yet. */
@@ -46,14 +45,14 @@ public final class NoteHud {
     /**
      * One line of the note.
      *
-     * @param amounts null if it is not needed
      * @param count what is at the right
      * @param held whether the player builds with it right now
+     * @param wrong whether some are placed the wrong way around
      */
-    public record Line(String item, ItemStack icon, String name, Amounts amounts, String count, boolean held) {
+    public record Line(String item, ItemStack icon, String name, Amounts amounts, String count, boolean held, boolean wrong) {
         /** With what is missing. */
         public Line(String item, ItemStack icon, String name, Amounts amounts) {
-            this(item, icon, name, amounts, Numbers.format(amounts.missing()), false);
+            this(item, icon, name, amounts, Numbers.format(amounts.missing()), false, false);
         }
     }
 
@@ -63,8 +62,9 @@ public final class NoteHud {
     /** They move, so each material needs its own. */
     private static final Map<String, SegmentedBar> BARS = new HashMap<>();
 
-    /** Only made once per tick. */
+    /** Only made once per tick. Null if there is nothing to show. */
     private static Content current;
+    private static boolean fresh;
     private static Project shown;
     private static boolean building;
 
@@ -75,6 +75,7 @@ public final class NoteHud {
         var player = Minecraft.getInstance().player;
         if (player != null && (player.containerMenu instanceof ChestMenu || player.containerMenu instanceof ShulkerBoxMenu)) return;
         current = null;
+        fresh = false;
     }
 
     /** Null if the note is not there. */
@@ -83,30 +84,32 @@ public final class NoteHud {
     /** Whether the note is a list for building instead of collecting. */
     public static boolean isBuilding() { return building; }
 
+    /** Null if everything is built. */
     private static Content of(Project project) {
         var player = Minecraft.getInstance().player;
         building = Config.BUILDING.get() && player != null && Progress.siteOf(project) != null && Sites.isNear(project, player.position(), building && shown == project ? FAR : NEAR);
+        if (Progress.isBuilt(project)) return null;
         return building ? toBuild(project, player) : toCollect(project);
     }
 
     private static Content toBuild(Project project, Player player) {
         var amounts = new LinkedHashMap<String, Amounts>();
-        for (Material it : project.getMaterials()) amounts.put(it.getItem(), Progress.of(project, it));
+        for (Material it : project.getMaterials()) amounts.put(it.getItem(), Progress.right(project, it));
         var open = project.getMaterials().stream().filter(it -> !it.isTicked() && amounts.get(it.getItem()).built() < it.getGoal()).map(Material::getItem).toList();
         var hotbar = IntStream.range(0, Inventory.getSelectionSize()).mapToObj(player.getInventory()::getItem).filter(it -> !it.isEmpty()).map(it -> ItemIds.of(it.getItem())).toList();
-        var stack = player.getInventory().getSelectedItem();
-        String held = stack.isEmpty() ? null : ItemIds.of(stack.getItem());
-        if (held != null && !amounts.containsKey(held) && !(stack.getItem() instanceof BlockItem)) held = null;
-        var list = BuildList.of(open, hotbar, held, ROWS);
+        String held = ItemIds.of(player.getInventory().getSelectedItem().getItem());
+        var list = BuildList.of(open, hotbar, ROWS);
+        if (list.items().isEmpty()) return null;
+        var wrong = project.getMaterials().stream().filter(it -> Progress.wrong(project, it) > 0).map(Material::getItem).toList();
         var lines = new ArrayList<Line>();
         for (String item : list.items()) {
             Amounts known = amounts.get(item);
-            String count = known == null ? Component.translatable("buildbook.building.unplanned").getString() : Numbers.format(known.built() + known.ticked()) + " / " + Numbers.format(known.goal());
-            lines.add(new Line(item, ItemIds.icon(item), ItemIds.name(item).getString(), known, count, item.equals(held)));
+            String count = Numbers.format(known.built() + known.ticked()) + " / " + Numbers.format(known.goal()) + (wrong.contains(item) ? " !" : "");
+            lines.add(new Line(item, ItemIds.icon(item), ItemIds.name(item).getString(), known, count, item.equals(held), wrong.contains(item)));
         }
         var all = amounts.values().stream().reduce(Amounts.NONE, Amounts::plus);
         int percent = all.goal() == 0 ? 0 : (int) ((all.built() + all.ticked()) * 100 / all.goal());
-        return new Content(Names.of(project).getString(), percent, lines, list.more(), lines.isEmpty());
+        return new Content(Names.of(project).getString(), percent, lines, list.more(), false);
     }
 
     private static Content toCollect(Project project) {
@@ -124,9 +127,11 @@ public final class NoteHud {
         if (project.getMaterials().isEmpty()) return;
         // The debug screen has its own texts there.
         if (client.gui.hud.getDebugOverlay().showDebugScreen()) return;
-        if (current == null || shown != project) current = of(project);
+        if (!fresh || shown != project) current = of(project);
+        fresh = true;
         shown = project;
         var content = current;
+        if (content == null) return;
         int width = width(content);
         int x = Config.SIDE.get() == Config.Side.LEFT ? MARGIN : g.guiWidth() - MARGIN - width;
         draw(g, content, x, Math.max(MARGIN, Math.min(TOP, g.guiHeight() - height(content) - 50)), width, BARS, Config.NOTE.get() == Config.Note.PAPER);
@@ -140,7 +145,7 @@ public final class NoteHud {
         return Math.clamp(widest, LEAST, MOST);
     }
 
-    private static String done() { return Component.translatable(building ? "buildbook.building.done" : "buildbook.toast.all").getString(); }
+    private static String done() { return Component.translatable("buildbook.toast.all").getString(); }
 
     public static int height(Content content) {
         return HEADER + (content.done ? 14 : content.lines.size() * ROW + (content.more > 0 ? 10 : 0)) + 2;
@@ -177,9 +182,8 @@ public final class NoteHud {
             pose.scale(14 / 16f, 14 / 16f);
             g.fakeItem(line.icon, 0, 0);
             pose.popMatrix();
-            pen.textRight(line.count, x + width - 6, top + 1, muted, shadow);
+            pen.textRight(line.count, x + width - 6, top + 1, line.wrong ? skin.getNo() : muted, shadow);
             pen.text(TextLayout.fit(line.name, width - 34 - font.width(line.count), font::width), x + 23, top + 1, text, shadow);
-            if (line.amounts == null) continue;
             var bar = bars.computeIfAbsent(line.item, it -> new SegmentedBar());
             bar.setSegments(Rows.segments(line.amounts));
             bar.draw(g, x + 23, top + 10, width - 29, 4);
