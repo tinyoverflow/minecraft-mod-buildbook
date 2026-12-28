@@ -56,8 +56,8 @@ public final class SiteGameTest implements FabricClientGameTest {
         player.tab(BuildScreen.PROJECTS);
         var sheet = player.sheet(player.widget(it -> it.projects.right, "site"));
         var area = player.get(client -> sheet.getArea());
-        // The second and last row, because Litematica is not there or has nothing.
-        player.click(new me.tinyoverflow.bookbinder.api.Area(area.x(), area.y() + area.h() / 2, area.w(), area.h() / 2));
+        // The second of three rows, because Litematica is not there or has nothing.
+        player.click(new me.tinyoverflow.bookbinder.api.Area(area.x(), area.y() + area.h() / 3, area.w(), area.h() / 3));
         player.context().waitFor(client -> SelectionTool.isActive());
         player.run(client -> check(Math.abs(client.gameRenderer.mainCamera().position().y - client.player.getEyeY()) < .05, "The view jumps at the start: " + client.gameRenderer.mainCamera().position()));
         player.run(client -> check(client.gui.screen() == null && client.getCameraEntity() != client.player, "The camera does not fly"));

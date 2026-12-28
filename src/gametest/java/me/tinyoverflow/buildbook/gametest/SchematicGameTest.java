@@ -1,0 +1,293 @@
+package me.tinyoverflow.buildbook.gametest;
+
+import static me.tinyoverflow.buildbook.gametest.Player.FLOOR;
+import static me.tinyoverflow.buildbook.gametest.Player.active;
+import static me.tinyoverflow.buildbook.gametest.Player.check;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import me.tinyoverflow.bookbinder.api.Area;
+import me.tinyoverflow.bookbinder.api.selection.BlockBox;
+import me.tinyoverflow.bookbinder.api.widget.EntryView;
+import me.tinyoverflow.bookbinder.internal.selection.SelectionTool;
+import me.tinyoverflow.buildbook.book.BuildScreen;
+import me.tinyoverflow.buildbook.core.Site;
+import me.tinyoverflow.buildbook.preview.Preview;
+import me.tinyoverflow.buildbook.schematic.SchematicFiles;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
+
+/** Places a small house from a file, turns and cuts it, and builds a part of it. */
+public final class SchematicGameTest implements FabricClientGameTest {
+    private static final String BRICKS = "minecraft:bricks";
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        var player = new Player(context);
+        player.german();
+        write();
+        try (var world = context.worldBuilder().create()) {
+            player.window(1680, 944, 4);
+            player.platform(world);
+            Shaders.use(context);
+            player.run(client -> active().setName("Haus am See"));
+            choose(player);
+            place(player);
+            build(player, world.getServer()::runCommand);
+            note(player, world.getServer()::runCommand);
+            others(player);
+            again(player);
+        }
+        player.run(client -> check(!Preview.isReady(), "The preview is still there after leaving"));
+    }
+
+    /** 7 x 6 x 5: walls of bricks, windows, a door, a roof, a chest, leaves and water. */
+    private static Map<BlockPos, BlockState> house() {
+        var all = new LinkedHashMap<BlockPos, BlockState>();
+        for (int x = 0; x < 7; x++) for (int z = 0; z < 5; z++) {
+            all.put(new BlockPos(x, 0, z), Blocks.OAK_PLANKS.defaultBlockState());
+            boolean wall = x == 0 || x == 6 || z == 0 || z == 4;
+            for (int y = 1; y < 4; y++) if (wall) all.put(new BlockPos(x, y, z), (y == 2 && (x == 1 || x == 5) ? Blocks.GLASS : Blocks.BRICKS).defaultBlockState());
+            if (z == 0 || z == 4) all.put(new BlockPos(x, 4, z), Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, z == 0 ? Direction.SOUTH : Direction.NORTH));
+            else if (z == 1 || z == 3) all.put(new BlockPos(x, 5, z), Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, z == 1 ? Direction.SOUTH : Direction.NORTH));
+            else all.put(new BlockPos(x, 5, z), Blocks.OAK_PLANKS.defaultBlockState());
+        }
+        var door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        all.put(new BlockPos(3, 1, 0), door);
+        all.put(new BlockPos(3, 2, 0), door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        all.put(new BlockPos(1, 1, 3), Blocks.CHEST.defaultBlockState());
+        all.put(new BlockPos(5, 1, 3), Blocks.WATER.defaultBlockState());
+        // The door has to be visible through it.
+        all.put(new BlockPos(4, 5, 0), Blocks.WATER.defaultBlockState());
+        all.put(new BlockPos(2, 5, 0), Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.RED).defaultBlockState());
+        // They have no model but a figure.
+        all.put(new BlockPos(1, 5, 0), Blocks.CHEST.defaultBlockState());
+        all.put(new BlockPos(3, 5, 0), Blocks.BANNER.pick(net.minecraft.world.item.DyeColor.BLUE).defaultBlockState());
+        all.put(new BlockPos(5, 5, 0), Blocks.DECORATED_POT.defaultBlockState());
+        all.put(new BlockPos(6, 5, 0), Blocks.SKELETON_SKULL.defaultBlockState());
+        all.put(new BlockPos(0, 5, 2), Blocks.OAK_LEAVES.defaultBlockState());
+        return all;
+    }
+
+    private static ListTag numbers(int... numbers) {
+        var list = new ListTag();
+        for (int it : numbers) list.add(IntTag.valueOf(it));
+        return list;
+    }
+
+    private static void write() {
+        var palette = new ListTag();
+        var blocks = new ListTag();
+        house().forEach((pos, state) -> {
+            var block = new CompoundTag();
+            block.put("pos", numbers(pos.getX(), pos.getY(), pos.getZ()));
+            block.putInt("state", palette.size());
+            palette.add(NbtUtils.writeBlockState(state));
+            blocks.add(block);
+        });
+        var tag = new CompoundTag();
+        tag.putInt("DataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
+        tag.put("size", numbers(7, 6, 5));
+        tag.put("palette", palette);
+        tag.put("blocks", blocks);
+        try {
+            Files.createDirectories(SchematicFiles.getFolder().resolve("Dorf"));
+            NbtIo.writeCompressed(tag, SchematicFiles.getFolder().resolve("Dorf/Kleines Haus.nbt"));
+            Files.writeString(SchematicFiles.getFolder().resolve("Kaputt.litematic"), "?");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** From the button in the book to the list of files. */
+    @SuppressWarnings("unchecked")
+    private static void choose(Player player) {
+        var context = player.context();
+        player.open();
+        player.tab(BuildScreen.PROJECTS);
+        var button = player.widget(it -> it.projects.right, "site");
+        var sheet = player.sheet(button);
+        context.takeScreenshot("schematic-sheet");
+        var area = player.get(client -> sheet.getArea());
+        player.click(new Area(area.x(), area.y() + area.h() * 2 / 3, area.w(), area.h() / 3));
+        context.waitTicks(10);
+        player.away();
+        context.takeScreenshot("schematic-files");
+        var list = (EntryView<String>) player.get(client -> Player.tree(button.getOverlay().getChildren()).stream().filter(it -> it instanceof EntryView).findFirst().orElseThrow());
+        player.run(client -> check(list.getEntries().equals(java.util.List.of("Dorf/Kleines Haus.nbt", "Kaputt.litematic")), "Files: " + list.getEntries()));
+        player.click(player.get(client -> list.getEntryArea("Kaputt.litematic")));
+        player.toast("schematic", "Bauplan nicht lesbar: Kaputt");
+        player.open();
+        player.tab(BuildScreen.PROJECTS);
+        var next = player.widget(it -> it.projects.right, "site");
+        var again = player.sheet(next);
+        var place = player.get(client -> again.getArea());
+        player.click(new Area(place.x(), place.y() + place.h() * 2 / 3, place.w(), place.h() / 3));
+        context.waitTicks(10);
+        var files = (EntryView<String>) player.get(client -> Player.tree(next.getOverlay().getChildren()).stream().filter(it -> it instanceof EntryView).findFirst().orElseThrow());
+        player.click(player.get(client -> files.getEntryArea("Dorf/Kleines Haus.nbt")));
+        context.waitFor(client -> SelectionTool.isActive() && client.gui.screen() == null);
+        context.waitFor(client -> Preview.isReady());
+        context.waitTicks(20);
+        context.takeScreenshot("schematic-start");
+        player.run(client -> check(SelectionTool.getBox().equals(new BlockBox(-3, FLOOR, 7, 3, FLOOR + 5, 11)), "Placed at " + SelectionTool.getBox()));
+    }
+
+    private static void look(Player player, Vec3 at) {
+        player.run(client -> {
+            var camera = client.getCameraEntity();
+            var way = at.subtract(camera.getEyePosition());
+            camera.setYRot((float) Math.toDegrees(Math.atan2(-way.x, way.z)));
+            camera.setXRot((float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())));
+        });
+        player.context().waitTicks(3);
+    }
+
+    private static void place(Player player) {
+        var context = player.context();
+        var input = context.getInput();
+        input.holdKeyFor(InputConstants.KEY_SPACE, 14);
+        context.waitTicks(10);
+        var middle = new Vec3(.5, FLOOR + 3, 9.5);
+        look(player, middle);
+        context.waitTicks(12);
+        context.takeScreenshot("schematic-middle");
+        // Two steps up and back, and a turn.
+        input.scroll(2);
+        context.waitTicks(15);
+        player.run(client -> check(SelectionTool.getBox().minY() == FLOOR + 2, "Not moved: " + SelectionTool.getBox()));
+        input.scroll(-2);
+        context.waitTicks(15);
+        double distance = player.get(client -> client.getCameraEntity().getEyePosition().distanceTo(middle));
+        double size = 1.25 * Math.max(1, Math.sqrt(distance / 10));
+        look(player, middle.add(0, 0, -22 / 16.0 * size));
+        context.waitTicks(12);
+        input.pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(2);
+        context.takeScreenshot("schematic-turning");
+        context.waitTicks(20);
+        context.takeScreenshot("schematic-turned");
+        player.run(client -> check(SelectionTool.getPlacement().turns() == 1, "Not turned: " + SelectionTool.getPlacement()));
+        // The roof is cut off.
+        double top = player.get(client -> SelectionTool.getBox().maxY() + 1.0);
+        var box = player.get(client -> SelectionTool.getBox());
+        look(player, new Vec3((box.minX() + box.maxX() + 1) / 2.0, top, (box.minZ() + box.maxZ() + 1) / 2.0));
+        context.waitTicks(3);
+        input.scroll(-2);
+        context.waitFor(client -> Preview.isReady());
+        context.waitTicks(20);
+        context.takeScreenshot("schematic-cut");
+        player.run(client -> check(SelectionTool.getBox().height() == 4, "Not cut: " + SelectionTool.getBox()));
+        input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        context.waitForScreen(BuildScreen.class);
+        context.waitTicks(20);
+        player.away();
+        context.takeScreenshot("schematic-list");
+        player.run(client -> {
+            check(active().getSite() instanceof Site.Plan plan && plan.getDrawing().placement().turns() == 1, "No schematic: " + active().getSite());
+            check(active().find("minecraft:oak_stairs").isEmpty(), "What was cut off is needed");
+            // 20 blocks around the house, three rows of them, without four windows and a door.
+            check(active().find(BRICKS).orElseThrow().getGoal() == 3 * 20 - 4 - 2, "Bricks: " + active().find(BRICKS).orElseThrow().getGoal());
+        });
+        player.close();
+    }
+
+    /** The first row of a wall disappears from the preview, and it is counted. */
+    private static void build(Player player, java.util.function.Consumer<String> run) {
+        var context = player.context();
+        context.waitFor(client -> Preview.isReady());
+        context.waitTicks(20);
+        context.takeScreenshot("schematic-placed");
+        var box = player.get(client -> ((Site.Plan) active().getSite()).getDrawing().placement().box());
+        run.accept("fill " + box.minX() + " " + (FLOOR + 1) + " " + box.minZ() + " " + box.minX() + " " + (FLOOR + 1) + " " + box.maxZ() + " " + BRICKS);
+        context.waitTicks(20);
+        context.waitFor(client -> Preview.isReady());
+        context.waitTicks(20);
+        context.takeScreenshot("schematic-building");
+        player.run(client -> check(me.tinyoverflow.buildbook.NoteHud.getShown().lines().getFirst().amounts().missing() == 54 - 7, "The note does not count it"));
+        player.run(client -> check(active().getSite().getTally().get(BRICKS).built() == 7, "Built: " + active().getSite().getTally().get(BRICKS)));
+    }
+
+    /** The note counts what is built, and starts with the hotbar. */
+    private static void note(Player player, java.util.function.Consumer<String> run) {
+        var context = player.context();
+        run.accept("item replace entity @p hotbar.1 with minecraft:glass 4");
+        run.accept("item replace entity @p hotbar.2 with minecraft:dirt 4");
+        run.accept("item replace entity @p hotbar.4 with minecraft:diamond_sword");
+        run.accept("item replace entity @p hotbar.5 with minecraft:bricks 20");
+        context.waitTicks(5);
+        player.press(InputConstants.KEY_6);
+        context.waitTicks(5);
+        context.takeScreenshot("schematic-note");
+        shows(player, "minecraft:glass 0 / 4", "minecraft:bricks 7 / 54 *", "minecraft:oak_planks 0 / 35", "minecraft:chest 0 / 1", "minecraft:oak_door 0 / 1", "minecraft:water_bucket 0 / 1");
+        // Not needed, but in the hand. There is no place for the last one anymore.
+        player.press(InputConstants.KEY_3);
+        context.waitTicks(5);
+        context.takeScreenshot("schematic-note-unplanned");
+        shows(player, "minecraft:glass 0 / 4", "minecraft:dirt nicht geplant *", "minecraft:bricks 7 / 54", "minecraft:oak_planks 0 / 35", "minecraft:chest 0 / 1", "minecraft:oak_door 0 / 1");
+        player.press(InputConstants.KEY_5);
+        context.waitTicks(5);
+        shows(player, "minecraft:glass 0 / 4", "minecraft:bricks 7 / 54", "minecraft:oak_planks 0 / 35", "minecraft:chest 0 / 1", "minecraft:oak_door 0 / 1", "minecraft:water_bucket 0 / 1");
+        // Away from the site it is about collecting again.
+        run.accept("tp @p 0.5 " + (FLOOR + 60) + " 0.5");
+        context.waitTicks(5);
+        player.run(client -> check(!me.tinyoverflow.buildbook.NoteHud.isBuilding(), "Still building far away"));
+        run.accept("tp @p 0.5 " + FLOOR + " 0.5 0 0");
+        run.accept("clear @p");
+        context.waitTicks(10);
+    }
+
+    private static void shows(Player player, String... lines) {
+        var shown = player.get(client -> me.tinyoverflow.buildbook.NoteHud.getShown().lines().stream().map(it -> it.item() + " " + it.count() + (it.held() ? " *" : "")).toList());
+        check(shown.equals(java.util.List.of(lines)), "On the note: " + shown);
+    }
+
+    /** Another project on the note does not hide it, and neither does taking the note off. */
+    private static void others(Player player) {
+        var context = player.context();
+        var house = player.get(client -> active());
+        player.run(client -> {
+            var other = me.tinyoverflow.buildbook.Session.getNotebook().create();
+            other.setName("Strandhaus");
+            me.tinyoverflow.buildbook.Session.getNotebook().setActive(other);
+        });
+        context.waitTicks(10);
+        player.run(client -> check(Preview.isReady(), "Another project hides it"));
+        context.takeScreenshot("schematic-other");
+        player.run(client -> me.tinyoverflow.buildbook.Session.getNotebook().setActive(house));
+    }
+
+    /** It can still be moved, and Escape leaves it where it was. */
+    private static void again(Player player) {
+        var context = player.context();
+        var before = player.get(client -> active().getSite());
+        player.run(client -> {
+            check(me.tinyoverflow.buildbook.site.SitePicker.canMove(active()), "It cannot be moved");
+            me.tinyoverflow.buildbook.site.SitePicker.move(active());
+        });
+        context.waitTicks(10);
+        player.run(client -> check(SelectionTool.getPlacement().box().height() == 4, "The cut is lost"));
+        player.press(InputConstants.KEY_ESCAPE);
+        context.waitForScreen(BuildScreen.class);
+        player.run(client -> check(active().getSite() == before, "It was changed"));
+        player.close();
+    }
+}

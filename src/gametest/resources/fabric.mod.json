@@ -8,6 +8,7 @@
     "fabric-client-gametest": [
       "me.tinyoverflow.buildbook.gametest.BookGameTest",
       "me.tinyoverflow.buildbook.gametest.SiteGameTest",
+      "me.tinyoverflow.buildbook.gametest.SchematicGameTest",
       "me.tinyoverflow.buildbook.gametest.StockGameTest",
       "me.tinyoverflow.buildbook.gametest.LitematicaGameTest",
       "me.tinyoverflow.buildbook.gametest.GalleryGameTest",
