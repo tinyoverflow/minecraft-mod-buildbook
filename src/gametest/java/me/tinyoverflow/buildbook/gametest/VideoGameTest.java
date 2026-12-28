@@ -203,33 +203,47 @@ public final class VideoGameTest extends GalleryGameTest {
     }
 
     private void byHand() {
-        film.say(null, "Buildbook: the shopping list for your next build");
+        film.voice("intro");
         film.look(HOUSE);
         film.walk(3.5, 1.9);
-        film.hold(1.6);
-        film.look(new Vec3(1.5, FLOOR + 1.6, -8));
+        film.cue(3.6);
+        // Back to the chests
+        film.look(new Vec3(-3.4, FLOOR + .8, -5), 1.8);
+        film.walk(2.4, .6, .06);
+        film.cue(7.2);
+        film.look(new Vec3(1.5, FLOOR + 1.6, -8), 1.8);
+        film.walk(3.5, 1.4, .05);
+        film.cue(9);
+        film.say(null, "Buildbook: a shopping list for your builds");
+        film.pause(1);
         film.arrive();
-        film.hold(.5);
+        film.voice("list");
+        film.cue(1.4);
         film.say("J", "Write down what you need");
-        film.hold(.9);
+        film.cue(2.2);
         press(InputConstants.KEY_J);
         context.waitForScreen(BuildScreen.class);
-        film.hold(1);
-        note("oak log", "20", "minecraft:oak_log");
-        note("spruce stairs", "72", "minecraft:spruce_stairs");
-        film.hold(1);
+        film.hold(.3);
+        note("oak log", "20", "minecraft:oak_log", () -> film.voice("twenty"));
+        film.voice("stairs");
+        note("spruce stairs", "72", "minecraft:spruce_stairs", () -> film.voice("forty"));
+        film.pause(.5);
         press(InputConstants.KEY_ESCAPE);
 
         film.say(null, "What you collect counts right away");
-        film.hold(.8);
+        film.hold(.3);
+        film.voice("stays");
+        film.cue(.8);
         film.look(new Vec3(5.2, FLOOR + 1.6, 1.6));
         film.hold(.4);
         press(InputConstants.KEY_5);
         film.walk(3.2, 1.7);
         film.arrive();
         film.aim(new Vec3(5.1, FLOOR + 1.55, 1.6));
+        film.voice("grab");
         chop(1);
         film.aim(new Vec3(5.1, FLOOR + .6, 1.4));
+        film.voice("another");
         chop(0);
         film.look(new Vec3(5.9, FLOOR + .4, 1.4), 1);
         film.walk(4.7, 1.5);
@@ -238,12 +252,13 @@ public final class VideoGameTest extends GalleryGameTest {
         // It may have jumped too far away
         if (player.get(client -> carriedLogs() < 2)) run("tp @e[type=item] @p");
         film.until(client -> carriedLogs() == 2, 100);
+        film.voice("counts");
         film.look(HOUSE);
         film.hold(.3);
         film.walk(3.6, 1.2);
         film.arrive();
         film.settle();
-        film.hold(.4);
+        film.pause(.6);
     }
 
     private static long carriedLogs() {
@@ -257,7 +272,7 @@ public final class VideoGameTest extends GalleryGameTest {
         film.hold(.15);
     }
 
-    private void note(String search, String goal, String item) {
+    private void note(String search, String goal, String item, Runnable added) {
         var add = player.widget(it -> it.note.left, "add");
         point(player.area(add));
         film.click();
@@ -277,7 +292,9 @@ public final class VideoGameTest extends GalleryGameTest {
         film.hold(.5);
         film.click();
         context.waitFor(client -> !sheet.isShowing());
-        film.hold(.5);
+        film.hold(.3);
+        added.run();
+        film.hold(.2);
         // The number is marked already, so typing replaces it
         var amount = player.area(player.widget(it -> it.note.right, "goal"));
         point(new Area(amount.x() + amount.w() / 2 - 6, amount.y() + 12, 30, 12));
@@ -290,8 +307,10 @@ public final class VideoGameTest extends GalleryGameTest {
     }
 
     private void corners() {
-        film.say("J", "Mark your building site from above");
-        film.hold(.9);
+        film.voice("where");
+        film.cue(1.2);
+        film.say("J", "Mark your building site");
+        film.cue(2.4);
         film.stay();
         press(InputConstants.KEY_J);
         context.waitForScreen(BuildScreen.class);
@@ -307,18 +326,20 @@ public final class VideoGameTest extends GalleryGameTest {
         // The second and last choice, because there is no schematic yet
         var area = player.get(client -> sheet.getArea());
         point(new Area(area.x(), area.y() + area.h() / 2, area.w(), area.h() / 2));
-        // The mod explains the rest itself, at the same place.
+        // The mod explains the rest itself
         film.say(null, null);
         film.click();
         context.waitFor(client -> CornerPicker.isFlying());
         film.hold(.3);
         // First forwards, otherwise it would pass through the own head
         film.look(new Vec3(-2, FLOOR + 1.5, -8), 2);
+        film.voice("camera");
         film.fly(new Vec3(0, FLOOR + 5, -1.5), 2.6);
         film.hold(1.6);
         film.fly(new Vec3(-7, FLOOR + 5.2, -2), 2.8);
         film.hold(.6);
         // The lower end of the post at the front
+        film.voice("corner");
         film.look(new Vec3(-3.6, FLOOR + .5, -7), 2.2);
         film.hold(2.3);
         film.settle();
@@ -326,10 +347,13 @@ public final class VideoGameTest extends GalleryGameTest {
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
         film.hold(.9);
         // The upper end of the post on the other side
+        film.voice("fly");
         film.fly(new Vec3(-7.5, FLOOR + 9, -.5), 2.8);
         film.hold(.3);
         film.look(new Vec3(4.45, FLOOR + 4, -13.45), 2.4);
-        film.hold(2.5);
+        film.hold(.6);
+        film.voice("opposite");
+        film.hold(1.9);
         film.settle();
         film.hold(.7);
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
@@ -338,13 +362,15 @@ public final class VideoGameTest extends GalleryGameTest {
         context.waitFor(client -> question.acceptsClick(true));
         film.land();
         film.say(null, "What already stands there can count too");
-        film.hold(1.4);
+        film.voice("noticed");
+        film.pause(.1);
+        film.voice("sure");
         point(player.get(client -> Player.tree(question.getChildren()).stream().filter(it -> it.getChildren().isEmpty()).toList().getLast().getArea()));
         film.click();
         context.waitFor(client -> !question.isShowing());
         player.run(client -> check(built("minecraft:oak_log") == 16, "The posts do not count"));
         player.run(client -> check(active().getSite() instanceof Site.Corners chosen && chosen.getBox().equals(Box.between(-4, FLOOR, -8, 4, FLOOR + 3, -14)), "Other corners: " + active().getSite()));
-        film.hold(1.3);
+        film.pause(.8);
         press(InputConstants.KEY_ESCAPE);
         film.hold(.3);
         film.look(new Vec3(.5, FLOOR + 2, -8), 2);
@@ -352,24 +378,24 @@ public final class VideoGameTest extends GalleryGameTest {
     }
 
     private void schematicScene() {
-        film.say(null, "With Litematica, your schematic is the list");
+        film.say(null, "Litematica: your schematic is the list");
         film.look(new Vec3(1, FLOOR + 3.4, -9));
         film.walk(2.2, .6);
         film.fadeIn();
-        film.hold(.9);
-        film.look(new Vec3(0, FLOOR + 2.4, -9));
+        film.voice("litematica");
+        film.cue(2.4);
+        film.look(new Vec3(0, FLOOR + 2.4, -9), 2);
         film.arrive();
-        film.hold(.6);
-
-        film.say("J", "Open the book");
-        film.hold(.9);
+        film.cue(4.4);
+        film.say("J", "Choose it as the building site");
+        film.pause(.2);
         press(InputConstants.KEY_J);
         context.waitForScreen(BuildScreen.class);
         film.hold(.9);
         point(player.get(client -> ((BookbinderScreen) client.gui.screen()).getTabArea(BuildScreen.PROJECTS)));
         film.click();
-        film.hold(.4);
-        film.say(null, "Choose it as the building site");
+        film.hold(.3);
+        film.voice("pick");
         var site = player.widget(it -> it.projects.right, "site");
         point(player.area(site));
         film.click();
@@ -382,18 +408,29 @@ public final class VideoGameTest extends GalleryGameTest {
         film.click();
         player.run(client -> check(active().getSite() instanceof Site.Plan, "No schematic chosen: " + active().getSite()));
         film.say(null, "All materials are now on your list");
-        film.hold(1.4);
+        film.voice("there");
+        film.pause(.3);
         point(player.get(client -> ((BookbinderScreen) client.gui.screen()).getTabArea(BuildScreen.NOTE)));
         film.click();
         film.hold(.9);
         point(player.entry(it -> it.note.left, "list", 1));
         film.click();
-        film.hold(.4);
-        film.say(null, "Built, carried or in a chest: it all counts");
-        film.hold(2.6);
+        film.say(null, "Built, carried and stored: it all counts");
+        film.voice("planks");
+        double[] when = {.9, 2.9, 4.6};
+        for (int i = 0; i < 3; i++) {
+            film.cue(when[i]);
+            point(legend(i));
+        }
+        film.pause(0);
+        film.voice("short");
+        film.cue(.6);
+        point(legend(3));
+        film.pause(.5);
         press(InputConstants.KEY_ESCAPE);
 
         film.say(null, "Every block in the right place counts");
+        film.voice("build");
         long before = built("minecraft:glass");
         film.look(new Vec3(3.2, FLOOR + 1.2, -7.5));
         film.walk(3, -4.6, .085);
@@ -401,6 +438,7 @@ public final class VideoGameTest extends GalleryGameTest {
         press(InputConstants.KEY_1);
         // Row by row along the wall, always a step ahead of the next block
         place(3.5, FLOOR + 1, -7.45, 3, 1);
+        film.voice("windows");
         film.walk(2, -4.6, .04);
         place(2.55, FLOOR + 1, -7.4, 2, 1);
         place(4, FLOOR + 2.4, -7.45, 3, 2);
@@ -411,16 +449,18 @@ public final class VideoGameTest extends GalleryGameTest {
         film.walk(.1, -4.6, .04);
         place(-.45, FLOOR + 1, -7.4, -1, 1);
         press(InputConstants.KEY_3);
+        film.voice("door");
         place(.4, FLOOR, -7.45, 0, 0);
         press(InputConstants.KEY_2);
+        film.voice("couple");
         film.walk(-.5, -4.6, .04);
         place(2, FLOOR + 2.45, -7.5, 1, 2);
         place(1, FLOOR + 2.5, -7.55, 0, 2);
         film.look(new Vec3(1, FLOOR + 1.8, -8), 1.6);
-        film.hold(.3);
-        film.walk(-.3, -2.9, .06);
+        film.voice("position");
+        film.walk(-.3, -2.9, .045);
         film.arrive();
-        film.hold(.5);
+        film.pause(.5);
         player.run(client -> check(Progress.of(active(), active().find("minecraft:glass").orElseThrow()).built() == before + 4, "The glass is not there"));
         // The blue part of the bar has grown
         long planks = built("minecraft:oak_planks");
@@ -428,22 +468,30 @@ public final class VideoGameTest extends GalleryGameTest {
         film.stay();
         press(InputConstants.KEY_J);
         context.waitForScreen(BuildScreen.class);
-        film.hold(.7);
+        film.voice("grown");
+        film.hold(.5);
         point(player.entry(it -> it.note.left, "list", 1));
         film.click();
-        film.hold(2);
+        point(legend(0));
+        film.pause(1);
         press(InputConstants.KEY_ESCAPE);
-        film.hold(.4);
+        film.hold(.3);
 
-        film.say("H", "See which chests have what you need");
-        film.hold(.9);
+        film.voice("rest");
         film.stay();
+        film.pause(.2);
+        film.say("H", "See which chests have what you need");
+        film.voice("chest");
+        film.cue(.6);
         press(InputConstants.KEY_H);
-        film.hold(.7);
+        film.hold(.5);
         var chest = new Vec3(-3.4, FLOOR + .6, -4.4);
         film.look(chest, 1.6);
         film.hold(1.2);
         film.walk(-2.5, -2.7);
+        film.pause(.2);
+        film.say(null, "Knows your chests through Stashbook");
+        film.voice("stashbook");
         film.arrive();
         film.settle();
         film.hold(.3);
@@ -464,7 +512,7 @@ public final class VideoGameTest extends GalleryGameTest {
         film.hold(.3);
         film.look(new Vec3(.5, FLOOR + 2.2, -8), 2);
         film.walk(-1.2, -2.2, .05);
-        film.hold(1.5);
+        film.pause(.6);
         film.cut(() -> {
             house();
             player.run(client -> fi.dy.masa.litematica.config.Configs.Visuals.ENABLE_PLACEMENT_BOXES_RENDERING.setBooleanValue(false));
@@ -472,11 +520,26 @@ public final class VideoGameTest extends GalleryGameTest {
             view(5.5, 3.5, 150, -6);
             quiet();
         });
-        film.say(null, "Buildbook: only you need it, on any server");
         film.look(new Vec3(.5, FLOOR + 3, -9), 2.5);
-        film.walk(3.2, 1.2, .05);
+        film.walk(3.2, 1.2, .025);
         film.fadeIn();
-        film.hold(4.2);
+        film.voice("end");
+        film.cue(4);
+        film.look(new Vec3(-1, FLOOR + 2.6, -9), 3);
+        film.walk(1, 2.4, .025);
+        film.pause(.15);
+        film.say(null, "Client-side: works on any server");
+        film.voice("server");
+        film.pause(.2);
+        film.voice("bye");
+        film.pause(2.2);
+    }
+
+    /** The colored square and the word for built, carried, stored or missing. */
+    private Area legend(int part) {
+        var area = player.get(client -> Player.tree(((BuildScreen) client.gui.screen()).note.right.widgets()).stream()
+            .filter(it -> it.getClass().getSimpleName().equals("Legend")).findFirst().orElseThrow().getArea());
+        return new Area(area.x() + part % 2 * (area.w() + 8) / 2 + 4, area.y() + part / 2 * 12, 30, 14);
     }
 
     private long built(String item) {

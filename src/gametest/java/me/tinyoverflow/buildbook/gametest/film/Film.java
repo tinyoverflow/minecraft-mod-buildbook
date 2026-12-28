@@ -13,11 +13,13 @@ import java.nio.channels.WritableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import me.tinyoverflow.bookbinder.api.Skins;
 import me.tinyoverflow.buildbook.gametest.film.mixin.MouseHandlerInvoker;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -26,6 +28,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
@@ -52,7 +55,11 @@ public final class Film {
     private static long start;
     private static long offset;
     private static Motion motion;
+    private static final int CAPTION = 104, MARGIN = 12;
     private static String caption;
+    private static final Map<String, Double> LENGTHS = lengths();
+    private long spoken;
+    private double length;
     private static String key;
     private static long captionSince;
     private static Process encoder;
@@ -379,6 +386,40 @@ public final class Film {
         });
     }
 
+    // The voice
+
+    /** The next part of the voice over, as soon as the one before is over. */
+    public void voice(String part) {
+        cue(Double.MAX_VALUE);
+        spoken = context.computeOnClient(client -> {
+            sounds.println((double) frame / RATE + "\tvoice:" + part + "\t1\t1\t0");
+            return frame;
+        });
+        length = LENGTHS.getOrDefault(part, 0.0);
+    }
+
+    /** Until the voice has come to this second of its part, or to the end of it. */
+    public void cue(double second) {
+        long end = spoken + Math.round(Math.min(second, length) * RATE);
+        until(client -> frame >= end, 1200);
+    }
+
+    /** Until the part is over, and some time to breathe. */
+    public void pause(double seconds) {
+        cue(Double.MAX_VALUE);
+        hold(seconds);
+    }
+
+    private static Map<String, Double> lengths() {
+        String file = System.getenv("VIDEO_VOICE");
+        if (file == null) return Map.of();
+        try (var lines = Files.lines(Path.of(file))) {
+            return lines.map(line -> line.split("\t")).collect(Collectors.toMap(it -> it[0], it -> Double.parseDouble(it[1])));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     private void move(double seconds, Consumer<Double> step) {
         context.runOnClient(client -> motion = new Motion(now(), (long) (seconds * 1e9), step));
         until(client -> motion == null, 400);
@@ -479,26 +520,26 @@ public final class Film {
         g.pose().popMatrix();
     }
 
+    /** At the bottom left, next to the book and away from the edges of the picture. */
     private static void drawCaption(GuiGraphicsExtractor g, Minecraft client) {
         var skin = Skins.active();
         var colors = skin.getPage();
         var font = client.font;
-        int cap = key == null ? 0 : font.width(key) + 8;
-        int width = font.width(caption) + 20 + (cap == 0 ? 0 : cap + 6);
-        double in = Math.clamp((now() - captionSince) / 3e8, 0, 1);
-        int x = (g.guiWidth() - width) / 2;
+        int cap = key == null ? 0 : font.width(key) + 14;
+        var lines = font.split(Component.literal(caption), CAPTION - cap);
+        int width = lines.stream().mapToInt(font::width).max().orElse(0) + cap + 20, height = lines.size() * 11 + 9;
+        double in = Math.clamp((now() - captionSince) / 4e8, 0, 1);
         double scale = client.getWindow().getGuiScale();
         g.pose().pushMatrix();
-        g.pose().translate(0, (float) (Math.round((1 - 32 * Math.pow(1 - in, 3)) * scale) / scale));
-        skin.note(g, x, 0, width, 18, 1);
-        int text = x + 10;
+        g.pose().translate((float) (Math.round((MARGIN - (width + MARGIN + 6) * Math.pow(1 - in, 3)) * scale) / scale), g.guiHeight() - MARGIN - height);
+        skin.note(g, 0, 0, width, height, 1);
         if (key != null) {
-            g.fill(text, 2, text + cap, 16, 0xff5a4a3a);
-            g.fill(text + 1, 3, text + cap - 1, 13, 0xfffbf4e2);
-            g.text(font, key, text + 4, 4, 0xff3f3023, false);
-            text += cap + 6;
+            int y = height / 2 - 7;
+            g.fill(10, y, cap + 4, y + 14, 0xff5a4a3a);
+            g.fill(11, y + 1, cap + 3, y + 11, 0xfffbf4e2);
+            g.text(font, key, 14, y + 2, 0xff3f3023, false);
         }
-        g.text(font, caption, text, 5, colors.heading(), colors.shadow());
+        for (int i = 0; i < lines.size(); i++) g.text(font, lines.get(i), 10 + cap, 5 + i * 11 + 1, colors.heading(), colors.shadow());
         g.pose().popMatrix();
     }
 }
