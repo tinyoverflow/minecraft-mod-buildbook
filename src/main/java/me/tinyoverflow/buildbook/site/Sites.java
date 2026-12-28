@@ -14,7 +14,7 @@ import me.tinyoverflow.buildbook.Announcer;
 import me.tinyoverflow.buildbook.Buildbook;
 import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.compat.Schematics;
-import me.tinyoverflow.buildbook.core.Box;
+import me.tinyoverflow.bookbinder.api.selection.BlockBox;
 import me.tinyoverflow.buildbook.core.Contents;
 import me.tinyoverflow.buildbook.core.Material;
 import me.tinyoverflow.buildbook.core.Project;
@@ -84,12 +84,20 @@ public final class Sites {
     private static boolean touches(Site site, long section) {
         return switch (site) {
             case null -> false;
-            case Site.Corners corners -> corners.getPlace().equals(place) && corners.getBox().touches(SectionPos.x(section), SectionPos.y(section), SectionPos.z(section));
+            case Site.Corners corners -> corners.getPlace().equals(place) && touches(corners.getBox(), section);
             case Site.Plan plan -> {
                 Known known = known(plan);
                 yield known != null && known.blueprint != null && known.blueprint.has(section);
             }
         };
+    }
+
+    /** Whether some of the box is in this section of 16 x 16 x 16 blocks. */
+    private static boolean touches(BlockBox box, long section) {
+        int x = SectionPos.x(section);
+        int y = SectionPos.y(section);
+        int z = SectionPos.z(section);
+        return x >= box.minX() >> 4 && x <= box.maxX() >> 4 && y >= box.minY() >> 4 && y <= box.maxY() >> 4 && z >= box.minZ() >> 4 && z <= box.maxZ() >> 4;
     }
 
     private static Set<Long> sectionsOf(Site site) {
@@ -104,7 +112,7 @@ public final class Sites {
         };
     }
 
-    private static Set<Long> sectionsOf(Box box) {
+    private static Set<Long> sectionsOf(BlockBox box) {
         var all = new HashSet<Long>();
         for (int x = box.minX() >> 4; x <= box.maxX() >> 4; x++)
             for (int y = box.minY() >> 4; y <= box.maxY() >> 4; y++)
@@ -112,7 +120,7 @@ public final class Sites {
         return all;
     }
 
-    public static long countSections(Box box) {
+    public static long countSections(BlockBox box) {
         return (long) ((box.maxX() >> 4) - (box.minX() >> 4) + 1) * ((box.maxY() >> 4) - (box.minY() >> 4) + 1) * ((box.maxZ() >> 4) - (box.minZ() >> 4) + 1);
     }
 
@@ -243,7 +251,7 @@ public final class Sites {
         return true;
     }
 
-    private static Contents[] contents(Box box, long section, Blueprint.Blocks blocks) {
+    private static Contents[] contents(BlockBox box, long section, Blueprint.Blocks blocks) {
         var now = new Contents[Section.SIZE];
         Arrays.fill(now, Contents.NOTHING);
         int left = SectionPos.x(section) << 4;
@@ -264,7 +272,7 @@ public final class Sites {
     }
 
     /** Everything between two corners in this world. What stands there now does not count. */
-    public static void choose(Project project, Box box) {
+    public static void choose(Project project, BlockBox box) {
         var site = new Site.Corners(place, box);
         project.setSite(site);
         for (long section : sectionsOf(box)) scan(section);
@@ -275,7 +283,7 @@ public final class Sites {
      * Moves the corners of a site. What was built inside of both stays built, and what stands in the new part does not count.
      * True if there is something in the new part that could count too.
      */
-    public static boolean resize(Project project, Box box) {
+    public static boolean resize(Project project, BlockBox box) {
         var old = (Site.Corners) project.getSite();
         int before = countBefore(project);
         var site = new Site.Corners(place, box);
@@ -294,13 +302,13 @@ public final class Sites {
     }
 
     /** Whether both contain the same blocks of a section. */
-    private static boolean isSame(Box a, Box b, long section) {
+    private static boolean isSame(BlockBox a, BlockBox b, long section) {
         for (int i = 0; i < Section.SIZE; i++) if (contains(a, section, i) != contains(b, section, i)) return false;
         return true;
     }
 
     /** @param block see {@link Blueprint#index} */
-    private static boolean contains(Box box, long section, int block) {
+    private static boolean contains(BlockBox box, long section, int block) {
         return box.contains((SectionPos.x(section) << 4) + (block & 15), (SectionPos.y(section) << 4) + (block >> 8), (SectionPos.z(section) << 4) + (block >> 4 & 15));
     }
 

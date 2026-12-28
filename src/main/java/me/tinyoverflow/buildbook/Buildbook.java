@@ -4,7 +4,6 @@ import me.tinyoverflow.buildbook.book.BuildScreen;
 import me.tinyoverflow.buildbook.book.Parts;
 import me.tinyoverflow.buildbook.compat.Schematics;
 import me.tinyoverflow.buildbook.compat.Stock;
-import me.tinyoverflow.buildbook.site.CornerPicker;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -12,7 +11,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
@@ -31,7 +29,6 @@ public final class Buildbook implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        LevelRenderEvents.COLLECT_SUBMITS.register(CornerPicker::submit);
         Parts.register();
         Keys.register();
         Sites.register();
@@ -53,7 +50,6 @@ public final class Buildbook implements ClientModInitializer {
     private static void leaveIfGone() {
         if (!gone) return;
         gone = false;
-        CornerPicker.stop();
         Fetching.stop();
         NoteHud.tick();
         Announcer.reset();
@@ -66,7 +62,6 @@ public final class Buildbook implements ClientModInitializer {
         NoteHud.tick();
         Keys.tick(client);
         if (Session.getNotebook() == null || client.player == null) return;
-        CornerPicker.tick(client);
         Sites.tick(client);
         Fetching.tick();
         Announcer.tick(client);

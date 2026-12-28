@@ -18,10 +18,10 @@ import me.tinyoverflow.buildbook.ItemIds;
 import me.tinyoverflow.buildbook.Progress;
 import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.book.BuildScreen;
-import me.tinyoverflow.buildbook.core.Box;
+import me.tinyoverflow.bookbinder.api.selection.BlockBox;
+import me.tinyoverflow.bookbinder.internal.selection.SelectionTool;
 import me.tinyoverflow.buildbook.core.Site;
 import me.tinyoverflow.buildbook.gametest.film.Film;
-import me.tinyoverflow.buildbook.site.CornerPicker;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -307,7 +307,7 @@ public final class VideoGameTest extends GalleryGameTest {
         // The mod explains the rest itself
         film.say(null, null);
         film.click();
-        context.waitFor(client -> CornerPicker.isFlying());
+        context.waitFor(client -> SelectionTool.isFlying());
         film.hold(.3);
         // First forwards, otherwise it would pass through the own head
         film.look(new Vec3(-2, FLOOR + 1.5, -8), 2);
@@ -351,7 +351,7 @@ public final class VideoGameTest extends GalleryGameTest {
         film.click();
         context.waitFor(client -> !question.isShowing());
         player.run(client -> check(built("minecraft:oak_log") == 16, "The posts do not count"));
-        player.run(client -> check(active().getSite() instanceof Site.Corners chosen && chosen.getBox().equals(Box.between(-4, FLOOR, -8, 4, FLOOR + 3, -14)), "Other corners: " + active().getSite()));
+        player.run(client -> check(active().getSite() instanceof Site.Corners chosen && chosen.getBox().equals(BlockBox.between(-4, FLOOR, -8, 4, FLOOR + 3, -14)), "Other corners: " + active().getSite()));
         film.pause(.8);
         press(InputConstants.KEY_ESCAPE);
         film.hold(.3);

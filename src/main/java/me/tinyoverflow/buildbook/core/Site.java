@@ -3,6 +3,7 @@ package me.tinyoverflow.buildbook.core;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import me.tinyoverflow.bookbinder.api.selection.BlockBox;
 
 /** Where a project is built. What was seen last stays, also while the player is somewhere else. */
 public abstract sealed class Site {
@@ -23,16 +24,16 @@ public abstract sealed class Site {
     /** Everything between two corners. */
     public static final class Corners extends Site {
         private final Place place;
-        private final Box box;
+        private final BlockBox box;
         private final Map<Long, Section> sections = new HashMap<>();
 
-        public Corners(Place place, Box box) {
+        public Corners(Place place, BlockBox box) {
             this.place = place;
             this.box = box;
         }
 
         public Place getPlace() { return place; }
-        public Box getBox() { return box; }
+        public BlockBox getBox() { return box; }
 
         /** The keys are up to the caller. */
         public Map<Long, Section> getSections() { return Map.copyOf(sections); }

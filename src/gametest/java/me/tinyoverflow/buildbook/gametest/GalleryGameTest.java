@@ -11,9 +11,9 @@ import me.tinyoverflow.bookbinder.api.settings.BookbinderSettings;
 import me.tinyoverflow.bookbinder.internal.ToastOverlay;
 import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.book.BuildScreen;
-import me.tinyoverflow.buildbook.core.Box;
+import me.tinyoverflow.bookbinder.api.selection.BlockBox;
 import me.tinyoverflow.buildbook.settings.Config;
-import me.tinyoverflow.buildbook.site.CornerPicker;
+import me.tinyoverflow.buildbook.site.SitePicker;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -39,7 +39,7 @@ public class GalleryGameTest implements FabricClientGameTest {
     static final int FLOOR = 65;
     /** What is in the barrel. */
     String barrel = "glass";
-    private static final Box SITE = Box.between(-5, FLOOR, -15, 5, FLOOR + 8, -7);
+    private static final BlockBox SITE = BlockBox.between(-5, FLOOR, -15, 5, FLOOR + 8, -7);
     Player player;
     ClientGameTestContext context;
     TestSingleplayerContext game;
@@ -297,7 +297,7 @@ public class GalleryGameTest implements FabricClientGameTest {
     /** Above the site, with the second corner still to choose. */
     private void camera() {
         view(.5, 1.5, 180, 0);
-        player.run(client -> CornerPicker.start(active()));
+        player.run(client -> SitePicker.start(active()));
         context.waitTicks(5);
         look(new Vec3(-9.5, FLOOR + 9.5, -1), new BlockPos(-5, FLOOR - 1, -7));
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);

@@ -81,7 +81,7 @@ Without Stashbook, **H** still marks the needed items in every container you ope
 
 ## For resource packs
 
-The handles of a building site are two [Blockbench](https://www.blockbench.net) projects with their textures and animations: [`corner.bbmodel` and `side.bbmodel`](https://github.com/tinyoverflow/minecraft-mod-buildbook/tree/main/src/main/resources/assets/buildbook/blockbench). Change them in Blockbench and save them in your pack at the same place, `assets/buildbook/blockbench/`.
+The handles of a building site are two [Blockbench](https://www.blockbench.net) projects with their textures and animations: [`corner.bbmodel` and `side.bbmodel`](https://github.com/tinyoverflow/minecraft-mod-bookbinder/tree/main/src/main/resources/assets/bookbinder/blockbench). Change them in Blockbench and save them in your pack at the same place, `assets/bookbinder/blockbench/`.
 
 - The animation `show` plays when you look at a handle, and `hide` when you look away. Both have to be there.
 - The mod uses cubes, groups and keyframes for position, rotation and scale. Keyframes need plain numbers, not formulas.

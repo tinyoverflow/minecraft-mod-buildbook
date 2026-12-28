@@ -3,7 +3,7 @@ package me.tinyoverflow.buildbook.store;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import me.tinyoverflow.buildbook.core.Box;
+import me.tinyoverflow.bookbinder.api.selection.BlockBox;
 import me.tinyoverflow.buildbook.core.Contents;
 import me.tinyoverflow.buildbook.core.Material;
 import me.tinyoverflow.buildbook.core.Notebook;
@@ -102,7 +102,7 @@ public final class NotebookNbt {
     private static CompoundTag write(Site.Corners site) {
         var tag = new CompoundTag();
         write(tag, site.getPlace());
-        Box box = site.getBox();
+        BlockBox box = site.getBox();
         tag.putIntArray("box", new int[] {box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()});
         var sections = new ListTag();
         site.getSections().forEach((key, section) -> {
@@ -123,7 +123,7 @@ public final class NotebookNbt {
         int[] box = tag.getIntArray("box").orElseThrow();
         if (box.length != 6) throw new IllegalArgumentException("A box has six numbers, not " + box.length);
         var site = new Site.Corners(readPlace(tag),
-            Box.between(box[0], box[1], box[2], box[3], box[4], box[5]));
+            BlockBox.between(box[0], box[1], box[2], box[3], box[4], box[5]));
         for (CompoundTag entry : tags(tag, "sections")) {
             var palette = new ArrayList<Contents>();
             entry.getListOrEmpty("palette").forEach(it -> palette.add(Contents.parse(it.asString().orElseThrow())));

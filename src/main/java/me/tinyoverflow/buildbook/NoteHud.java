@@ -8,12 +8,12 @@ import me.tinyoverflow.bookbinder.api.Pen;
 import me.tinyoverflow.bookbinder.api.SegmentedBar;
 import me.tinyoverflow.bookbinder.api.Skins;
 import me.tinyoverflow.bookbinder.api.TextLayout;
+import me.tinyoverflow.bookbinder.api.selection.Selection;
 import me.tinyoverflow.buildbook.book.Rows;
 import me.tinyoverflow.buildbook.core.Amounts;
 import me.tinyoverflow.buildbook.core.Material;
 import me.tinyoverflow.buildbook.core.Project;
 import me.tinyoverflow.buildbook.settings.Config;
-import me.tinyoverflow.buildbook.site.CornerPicker;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -65,10 +65,9 @@ public final class NoteHud {
     }
 
     static void draw(GuiGraphicsExtractor g, DeltaTracker delta) {
-        CornerPicker.drawHint(g);
         Minecraft client = Minecraft.getInstance();
         var notebook = Session.getNotebook();
-        if (notebook == null || !notebook.isPinned() || Config.NOTE.get() == Config.Note.OFF || CornerPicker.isActive()) return;
+        if (notebook == null || !notebook.isPinned() || Config.NOTE.get() == Config.Note.OFF || Selection.getActive() != null) return;
         Project project = notebook.getActive();
         if (project.getMaterials().isEmpty()) return;
         // The debug screen has its own texts there.

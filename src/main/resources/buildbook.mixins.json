@@ -4,17 +4,8 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "BiomeManagerAccessor",
-    "CameraAccessor",
     "ClientLevelMixin",
     "ContainerScreenMixin",
-    "HandsMixin",
-    "HudMixin",
-    "KeyboardInputMixin",
-    "LevelExtractorMixin",
-    "LivingEntityRendererMixin",
-    "LocalPlayerMixin",
-    "MinecraftMixin",
-    "MouseHandlerMixin",
     "RealmsConnectMixin"
   ],
   "injectors": { "defaultRequire": 1 }

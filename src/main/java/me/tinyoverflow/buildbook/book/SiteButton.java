@@ -7,6 +7,7 @@ import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.BookIcon;
 import me.tinyoverflow.bookbinder.api.ButtonStyle;
 import me.tinyoverflow.bookbinder.api.Pen;
+import me.tinyoverflow.bookbinder.api.selection.BlockBox;
 import me.tinyoverflow.bookbinder.api.widget.Align;
 import me.tinyoverflow.bookbinder.api.widget.BookOverlay;
 import me.tinyoverflow.bookbinder.api.widget.BookWidget;
@@ -22,10 +23,9 @@ import me.tinyoverflow.bookbinder.api.widget.TextStyle;
 import me.tinyoverflow.buildbook.Numbers;
 import me.tinyoverflow.buildbook.Progress;
 import me.tinyoverflow.buildbook.compat.Schematics;
-import me.tinyoverflow.buildbook.core.Box;
 import me.tinyoverflow.buildbook.core.Project;
 import me.tinyoverflow.buildbook.core.Site;
-import me.tinyoverflow.buildbook.site.CornerPicker;
+import me.tinyoverflow.buildbook.site.SitePicker;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.minecraft.network.chat.Component;
 
@@ -77,7 +77,7 @@ public final class SiteButton extends BookWidget {
 
     private boolean isAdjustable() { return choices.stream().anyMatch(it -> it.kind == Kind.ADJUST); }
 
-    private static Component size(Box box) {
+    private static Component size(BlockBox box) {
         return Component.translatable("buildbook.site.size", box.width(), box.height(), box.depth());
     }
 
@@ -93,8 +93,8 @@ public final class SiteButton extends BookWidget {
     private void choose(Choice choice) {
         switch (choice.kind) {
             case NONE -> Sites.clear(project.get());
-            case ADJUST -> CornerPicker.adjust(project.get());
-            case CORNERS -> CornerPicker.start(project.get());
+            case ADJUST -> SitePicker.adjust(project.get());
+            case CORNERS -> SitePicker.start(project.get());
             case PLAN -> {
                 if (!isChosen(choice)) Sites.choose(project.get(), choice.placement);
             }
@@ -124,7 +124,7 @@ public final class SiteButton extends BookWidget {
     @Override
     public boolean click(double x, double y, boolean doubleClick) {
         var now = new ArrayList<>(List.of(new Choice(Kind.NONE, null), new Choice(Kind.CORNERS, null)));
-        if (CornerPicker.canAdjust(project.get())) now.add(1, new Choice(Kind.ADJUST, null));
+        if (SitePicker.canAdjust(project.get())) now.add(1, new Choice(Kind.ADJUST, null));
         Schematics.getPlacements().forEach(it -> now.add(new Choice(Kind.PLAN, it)));
         choices = now;
         sheet.open();

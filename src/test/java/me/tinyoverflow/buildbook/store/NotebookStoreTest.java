@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import me.tinyoverflow.bookbinder.api.selection.BlockBox;
 import me.tinyoverflow.buildbook.core.*;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -23,7 +24,7 @@ class NotebookStoreTest {
         Arrays.fill(now, Contents.NOTHING);
         now[0] = Contents.of("minecraft:stone", 1);
         now[4095] = Contents.of("minecraft:stone_slab", 2);
-        var site = new Site.Corners(new Site.Place("minecraft:overworld", -5L), Box.between(5, 0, 5, -5, 9, 0));
+        var site = new Site.Corners(new Site.Place("minecraft:overworld", -5L), BlockBox.between(5, 0, 5, -5, 9, 0));
         var section = new Section(now);
         now[1] = Contents.of("minecraft:glass", 1);
         section.update(now, (old, here) -> false);
