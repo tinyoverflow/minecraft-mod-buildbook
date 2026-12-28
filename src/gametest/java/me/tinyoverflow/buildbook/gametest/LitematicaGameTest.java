@@ -120,7 +120,6 @@ public final class LitematicaGameTest implements FabricClientGameTest {
             me.tinyoverflow.buildbook.gametest.film.Ghosts.putOnTop();
             player.run(client -> {
                 fi.dy.masa.litematica.config.Configs.InfoOverlays.BLOCK_INFO_LINES_ENABLED.setBooleanValue(false);
-                fi.dy.masa.litematica.compat.iris.IrisRenderingFix.INSTANCE.wasWarned = true;
                 fi.dy.masa.litematica.config.Configs.Colors.SCHEMATIC_OVERLAY_COLOR_MISSING.setValueFromString("#1833B3E6");
                 fi.dy.masa.litematica.config.Configs.Visuals.RENDER_BLOCKS_AS_TRANSLUCENT.setBooleanValue(true);
                 fi.dy.masa.litematica.config.Configs.Visuals.GHOST_BLOCK_ALPHA.setDoubleValue(.55);
