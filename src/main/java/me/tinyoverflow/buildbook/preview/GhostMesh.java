@@ -5,6 +5,9 @@ import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormatElement;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,7 +39,7 @@ import net.minecraft.world.phys.AABB;
 record GhostMesh(List<Layer> layers) implements AutoCloseable {
     /** @param clear whether one can look through it, like water and stained glass */
     record Kind(Identifier texture, boolean clear) {}
-    record Layer(Kind kind, ByteBufferBuilder memory, MeshData data) {}
+    record Layer(Kind kind, ByteBufferBuilder memory, MeshData data, ByteBuffer vertices) {}
 
     private static final Kind SOLID = new Kind(TextureAtlas.LOCATION_BLOCKS, false);
     private static final Kind CLEAR = new Kind(TextureAtlas.LOCATION_BLOCKS, true);
@@ -86,7 +89,7 @@ record GhostMesh(List<Layer> layers) implements AutoCloseable {
             }
             open.forEach((kind, it) -> {
                 var data = it.builder.build();
-                if (data != null) layers.add(new Layer(kind, it.memory, data));
+                if (data != null) layers.add(new Layer(kind, it.memory, data, plain(data.vertexBuffer(), data.drawState().format(), data.drawState().vertexCount())));
                 else it.memory.close();
             });
             done = true;
@@ -95,6 +98,25 @@ record GhostMesh(List<Layer> layers) implements AutoCloseable {
             BlockModelLighter.clearCache();
             if (!done) open.values().forEach(it -> it.memory.close());
         }
+    }
+
+    /**
+     * Iris adds more to each corner if it draws the world at that moment, but these faces are drawn without it.
+     * Whatever does not belong there is taken out, in the same memory.
+     */
+    static ByteBuffer plain(ByteBuffer vertices, VertexFormat format, int count) {
+        VertexFormat wanted = DefaultVertexFormat.BLOCK;
+        if (format.equals(wanted)) return vertices;
+        int from = format.getVertexSize();
+        int to = wanted.getVertexSize();
+        var corner = ByteBuffer.allocate(to);
+        for (int i = 0; i < count; i++) {
+            for (VertexFormatElement it : wanted.getElements()) {
+                corner.put(it.offset(), vertices, i * from + format.getElement(it.name()).offset(), it.format().blockSize());
+            }
+            vertices.put(i * to, corner, 0, to);
+        }
+        return vertices.slice(0, count * to);
     }
 
     private static boolean hasFaces(BlockStateModel model) {
