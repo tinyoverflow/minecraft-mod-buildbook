@@ -39,7 +39,7 @@
         <Row Gap="4">
             <TextButton Name="pin" Text="{Binding pinLabel}" Click="{Binding pin}" Enabled="{Binding present}" Style="Primary" Width="*" Visible="{Binding !archived}"/>
             <TextButton Name="restore" Text="{Text buildbook.restore}" Click="{Binding restore}" Style="Primary" Width="*" Visible="{Binding archived}"/>
-            <IconButton Name="archive" Icon="Archive" Tooltip="{Text buildbook.archive}" Click="{Binding archive}" Width="16" Height="16" Visible="{Binding !archived}"/>
+            <IconButton Name="archive" Icon="Archive" Tooltip="{Text buildbook.archive}" Click="{Binding archive}" Visible="{Binding !archived}"/>
             <my:remove Name="delete" Tooltip="{Text buildbook.delete}" Question="{Text buildbook.delete.question}" Explanation="{Binding deleteText}"
                        Confirm="{Text buildbook.delete.confirm}" Click="{Binding delete}"/>
         </Row>
