@@ -206,9 +206,16 @@ public final class VideoGameTest extends GalleryGameTest {
     }
 
     private void byHand() {
+        // Some seconds to arrive, before somebody speaks
+        film.look(HOUSE, 5);
+        film.walk(2.4, 4.6, .012);
+        film.fadeIn(1.6);
+        film.title(true);
+        film.hold(3.4);
+        film.title(false);
+        film.hold(.9);
         film.voice("intro");
-        film.look(HOUSE);
-        film.walk(3.5, 1.9);
+        film.walk(3.5, 1.9, .04);
         film.cue(3.6);
         // Back to the chests
         film.look(new Vec3(-3.4, FLOOR + .8, -5), 1.8);
@@ -473,24 +480,26 @@ public final class VideoGameTest extends GalleryGameTest {
         // Row by row along the wall, always a step ahead of the next block
         place(3.5, FLOOR + 1, -7.45, 3, 1);
         film.voice("windows");
-        film.walk(2, -4.6, .04);
+        film.walk(2, -4.6, .08);
         place(2.55, FLOOR + 1, -7.4, 2, 1);
         place(4, FLOOR + 2.4, -7.45, 3, 2);
-        film.walk(1, -4.7, .04);
+        film.walk(1, -4.7, .08);
         place(3, FLOOR + 2.45, -7.5, 2, 2);
         press(InputConstants.KEY_2);
         place(1.5, FLOOR + 1, -7.45, 1, 1);
-        film.walk(.1, -4.6, .04);
+        film.walk(.1, -4.6, .08);
         place(-.45, FLOOR + 1, -7.4, -1, 1);
         press(InputConstants.KEY_3);
         film.voice("door");
         place(.4, FLOOR, -7.45, 0, 0);
         press(InputConstants.KEY_2);
+        film.pause(.2);
         film.voice("couple");
-        film.walk(-.5, -4.6, .04);
+        film.walk(-.5, -4.6, .08);
         place(2, FLOOR + 2.45, -7.5, 1, 2);
         place(1, FLOOR + 2.5, -7.55, 0, 2);
         film.look(new Vec3(1, FLOOR + 1.8, -8), 1.6);
+        film.pause(.45);
         film.voice("position");
         film.walk(-.3, -2.9, .045);
         film.arrive();
@@ -587,9 +596,9 @@ public final class VideoGameTest extends GalleryGameTest {
 
     /** Looks at a side of another block, so that the new one gets to its place in the front wall. */
     private void place(double x, double y, double z, int blockX, int blockY) {
-        film.aim(new Vec3(x, y, z));
+        film.aimFast(new Vec3(x, y, z));
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
-        film.hold(.15);
+        film.hold(.1);
         player.run(client -> check(!client.level.getBlockState(new BlockPos(blockX, FLOOR + blockY, -8)).isAir(), "Nothing placed at " + blockX + " " + blockY + ", but looking at " + client.hitResult.getLocation() + " from " + client.player.position()));
     }
 

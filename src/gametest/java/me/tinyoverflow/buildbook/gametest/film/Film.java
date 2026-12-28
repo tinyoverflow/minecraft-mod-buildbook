@@ -27,8 +27,10 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
@@ -66,6 +68,9 @@ public final class Film {
     private static WritableByteChannel output;
     private static long startedAt;
     private static PrintWriter sounds;
+    private static final Identifier TITLE = Identifier.fromNamespaceAndPath("buildbook-gametest", "textures/title.png");
+    private static boolean title;
+    private static long titleSince = Long.MIN_VALUE / 2;
     /** How dark the picture is, for the change to another scene. */
     private static double dark;
 
@@ -132,6 +137,8 @@ public final class Film {
             start = now();
             frame = 0;
             startedAt = System.nanoTime();
+            // The first scene fades in as well
+            dark = 1;
             running = true;
         });
     }
@@ -182,8 +189,18 @@ public final class Film {
     }
 
     /** After a cut, when the player already moves again. */
-    public void fadeIn() {
-        move(.9, at -> dark = 1 - ease(at));
+    public void fadeIn() { fadeIn(.9); }
+
+    public void fadeIn(double seconds) {
+        move(seconds, at -> dark = 1 - ease(at));
+    }
+
+    /** Shows or hides the name of the mod in the middle of the picture. */
+    public void title(boolean shown) {
+        context.runOnClient(client -> {
+            title = shown;
+            titleSince = now();
+        });
     }
 
     public void fadeOut(double seconds) {
@@ -297,6 +314,17 @@ public final class Film {
             turnYaw = new Glide(yaw - to[0], yawSpeed, frame, seconds);
             turnPitch = new Glide(pitch - to[1], pitchSpeed, frame, seconds);
         });
+    }
+
+    /** The same for somebody who knows what to do. */
+    public void aimFast(Vec3 at) {
+        double way = context.computeOnClient(client -> {
+            adopt(client);
+            double[] to = angles(at);
+            return Math.hypot(to[0] - yaw, to[1] - pitch);
+        });
+        look(at, Math.clamp(.25 + way * .01, .3, .8));
+        settle();
     }
 
     /** Until the view rests at its target. */
@@ -505,7 +533,20 @@ public final class Film {
         g.nextStratum();
         if (caption != null) drawCaption(g, client);
         if (client.gui.screen() != null) drawMouse(g, client);
+        drawTitle(g);
         if (dark > 0) g.fill(0, 0, g.guiWidth(), g.guiHeight(), (int) Math.round(dark * 255) << 24);
+    }
+
+    private static void drawTitle(GuiGraphicsExtractor g) {
+        double at = ease(Math.clamp((now() - titleSince) / 8e8, 0, 1)), shown = title ? at : 1 - at;
+        if (shown <= 0) return;
+        // The icon and the letters fill the picture from 150 to 690
+        float scale = (float) (g.guiWidth() * .46 / 1800);
+        g.pose().pushMatrix();
+        g.pose().translate(g.guiWidth() / 2f, (float) (g.guiHeight() * .42 + (title ? 8 * (1 - at) : 0)));
+        g.pose().scale(scale);
+        g.blit(RenderPipelines.GUI_TEXTURED, TITLE, -900, -420, 0, 0, 1800, 757, 1800, 757, (int) Math.round(shown * 255) << 24 | 0xffffff);
+        g.pose().popMatrix();
     }
 
     private static void drawMouse(GuiGraphicsExtractor g, Minecraft client) {
