@@ -32,7 +32,6 @@ class BlockItemsTest {
     @Test
     void blocksBecomeItems() {
         check("", Blocks.AIR.defaultBlockState());
-        check("", Blocks.WATER.defaultBlockState());
         check("minecraft:stone*1", Blocks.STONE.defaultBlockState());
         check("minecraft:torch*1", Blocks.WALL_TORCH.defaultBlockState());
         check("minecraft:redstone*1", Blocks.REDSTONE_WIRE.defaultBlockState());
@@ -47,6 +46,22 @@ class BlockItemsTest {
         check("minecraft:flower_pot*1,minecraft:poppy*1", Blocks.POTTED_POPPY.defaultBlockState());
         check("minecraft:flower_pot*1", Blocks.FLOWER_POT.defaultBlockState());
         check("", Blocks.PISTON_HEAD.defaultBlockState());
+    }
+
+    @Test
+    void liquidsAreBuckets() {
+        BlockState water = Blocks.WATER.defaultBlockState();
+        check("minecraft:water_bucket*1", water);
+        check("", water.setValue(LiquidBlock.LEVEL, 3));
+        check("minecraft:lava_bucket*1", Blocks.LAVA.defaultBlockState());
+        check("minecraft:water_bucket*1", Blocks.BUBBLE_COLUMN.defaultBlockState());
+        BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState();
+        BlockState wet = stairs.setValue(BlockStateProperties.WATERLOGGED, true);
+        check("minecraft:oak_stairs*1,minecraft:water_bucket*1", wet);
+        match("minecraft:oak_stairs*1", false, stairs, wet);
+        match("minecraft:water_bucket*1", false, water, wet);
+        match("", false, water.setValue(LiquidBlock.LEVEL, 3), water);
+        match("minecraft:water_bucket*1", false, Blocks.BUBBLE_COLUMN.defaultBlockState(), water);
     }
 
     @Test

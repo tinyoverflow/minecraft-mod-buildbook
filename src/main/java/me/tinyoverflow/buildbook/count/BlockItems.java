@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CandleCakeBlock;
 import net.minecraft.world.level.block.FlowerPotBlock;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.MultifaceBlock;
 import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,6 +34,8 @@ public final class BlockItems {
         BlockStateProperties.LAYERS, BlockStateProperties.FLOWER_AMOUNT, BlockStateProperties.SEGMENT_AMOUNT);
     /** What the player decides while placing. Everything else can change later, like an open door. */
     private static final Set<String> DIRECTIONS = Set.of("facing", "axis", "half", "type", "face", "hinge", "rotation", "orientation", "attachment", "vertical_direction", "hanging");
+    /** The same bucket can be filled again and again. */
+    public static final String WATER = "minecraft:water_bucket";
     private static final Map<BlockState, Contents> KNOWN = new ConcurrentHashMap<>();
 
     /** @param contents what of the plan is there
@@ -50,6 +53,20 @@ public final class BlockItems {
 
     private static Contents find(BlockState state) {
         if (isSecondPart(state)) return Contents.NOTHING;
+        if (isLiquid(state)) return state.getFluidState().isSource() ? Contents.of(id(state.getFluidState().getType().getBucket()), 1) : Contents.NOTHING;
+        Contents dry = findDry(state);
+        if (!state.getValueOrElse(BlockStateProperties.WATERLOGGED, false)) return dry;
+        var items = new HashMap<>(dry.items());
+        items.merge(WATER, 1, Integer::sum);
+        return new Contents(items);
+    }
+
+    /** Water flows on its own from where it was poured. */
+    private static boolean isLiquid(BlockState state) {
+        return state.getBlock() instanceof LiquidBlock || state.is(Blocks.BUBBLE_COLUMN);
+    }
+
+    private static Contents findDry(BlockState state) {
         Block block = state.getBlock();
         if (block instanceof FlowerPotBlock pot && pot.getPotted() != Blocks.AIR) return both(Items.FLOWER_POT, pot.getPotted().asItem());
         if (block instanceof CandleCakeBlock) return both(Items.CAKE, named(block, "_cake", "").asItem());
@@ -108,6 +125,8 @@ public final class BlockItems {
         if (placed.getBlock() == planned.getBlock() && isSecondPart(placed)) return new Match(wanted, true);
         Contents now = of(placed);
         Contents there = Aging.isSame(wanted, now) ? wanted : now.common(wanted);
+        // Bubbles come and go.
+        if (!there.isEmpty() && isLiquid(placed) && isLiquid(planned)) return new Match(there, false);
         return there.isEmpty() ? Match.NONE : new Match(there, !isSameWay(placed, planned, there.equals(wanted)));
     }
 
