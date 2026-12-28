@@ -2,9 +2,6 @@
 
 **What do I still need?** Write down the materials for your next build, and Buildbook counts them while you collect and build. A small note on your screen always shows what is missing.
 
-> [!NOTE]
-> Buildbook is not released yet.
-
 ![Building a house, with a note on the left that lists the missing materials](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/note.jpg)
 
 It runs entirely on your client. The server needs nothing installed, so it works in singleplayer, on vanilla servers and on large networks alike.
