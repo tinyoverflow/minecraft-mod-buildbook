@@ -27,11 +27,14 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
-/** Lets the player choose two corners in the world: left click for the block they look at, right click for where they are. */
+/** Lets the player choose two corners in the world: the block they look at, or one above or below it with the mouse wheel. */
 public final class CornerPicker {
     /** Blocks that the camera can be away from the player, and that it can see. */
     static final int RANGE = 128;
+    /** How far away the corner is if there is nothing in sight. */
+    private static final int AHEAD = 8;
     private static final int WIDTH = 150;
     /** Ticks in which the player sees the finished site before the book opens again. */
     private static final int LOOK = 20;
@@ -44,8 +47,14 @@ public final class CornerPicker {
     private static FreeCamera camera;
     private static CameraType before;
     private static BlockPos first;
-    /** What a left click would choose, null if nothing is in sight. */
+    /** What a click would choose, null while there is nothing to choose. */
     private static BlockPos target;
+    /** The block below or above it that the player looks at. */
+    private static BlockPos aim;
+    /** Blocks between the two, negative if the corner is below. */
+    private static int raised;
+    /** Some mice and touchpads scroll less than a whole step at once. */
+    private static double scrolled;
     private static float health;
     private static int hurtTime;
     private static boolean tooLarge;
@@ -69,7 +78,9 @@ public final class CornerPicker {
         stop();
         project = chosen;
         level = client.level;
-        first = target = null;
+        first = target = aim = null;
+        raised = 0;
+        scrolled = 0;
         tooLarge = false;
         finishing = 0;
         health = client.player.getHealth();
@@ -128,7 +139,8 @@ public final class CornerPicker {
             client.gui.setScreen(BuildScreen.at(chosen, true));
             return;
         }
-        target = finishing > 0 ? null : look(client);
+        aim = finishing > 0 ? null : look(client);
+        raise(0);
         draw();
     }
 
@@ -136,11 +148,27 @@ public final class CornerPicker {
         Entity from = client.getCameraEntity();
         var eye = from.getEyePosition();
         var hit = level.clip(new ClipContext(eye, eye.add(from.getLookAngle().scale(RANGE)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, client.player));
-        return hit.getType() == HitResult.Type.MISS ? null : hit.getBlockPos();
+        return hit.getType() == HitResult.Type.MISS ? BlockPos.containing(eye.add(from.getLookAngle().scale(AHEAD))) : hit.getBlockPos();
     }
 
-    private static BlockPos here(Minecraft client) {
-        return camera != null ? BlockPos.containing(camera.getEyePosition()) : client.player.blockPosition();
+    /** One block for each step of the mouse wheel. */
+    public static void scroll(double amount) {
+        if (aim == null) return;
+        scrolled += amount;
+        int steps = (int) scrolled;
+        scrolled -= steps;
+        raise(steps);
+    }
+
+    /** Never out of the world. */
+    private static void raise(int steps) {
+        if (aim == null) {
+            target = null;
+            return;
+        }
+        int y = Math.clamp(aim.getY() + raised + steps, level.getMinY(), level.getMaxY());
+        if (steps != 0) raised = y - aim.getY();
+        target = aim.atY(y);
     }
 
     private static Box between(BlockPos a, BlockPos b) {
@@ -150,7 +178,14 @@ public final class CornerPicker {
     private static void draw() {
         // As wide as the outline of a block, which is wider on large screens.
         float line = Minecraft.getInstance().gameRenderer.gameRenderState().windowRenderState.appropriateLineWidth;
-        if (target != null) Gizmos.cuboid(new AABB(target).inflate(.004), GizmoStyle.stroke(0xffffffff, line));
+        if (target != null) {
+            var outline = Gizmos.cuboid(new AABB(target).inflate(.004), GizmoStyle.stroke(0xffffffff, line));
+            if (!target.equals(aim)) {
+                // Also below the ground, and with a line to the block that belongs to it.
+                outline.setAlwaysOnTop();
+                Gizmos.line(Vec3.atCenterOf(aim), Vec3.atCenterOf(target), 0xffffffff, line).setAlwaysOnTop();
+            }
+        }
         Box box = null;
         if (first != null) box = between(first, target == null ? first : target);
         // The old one, until there is a new corner.
@@ -177,12 +212,10 @@ public final class CornerPicker {
     /** Instead of what Minecraft does with its keys. */
     public static void handleKeys(Minecraft client) {
         boolean attack = pressed(client.options.keyAttack);
-        boolean use = pressed(client.options.keyUse);
         // Otherwise it would all happen afterwards.
         for (KeyMapping key : client.options.keyMappings) while (key.consumeClick()) {}
         if (finishing > 0) return;
         if (attack && target != null) choose(client, target);
-        else if (use) choose(client, here(client));
     }
 
     private static boolean pressed(KeyMapping key) {
@@ -195,13 +228,14 @@ public final class CornerPicker {
         client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1f));
         if (first == null) {
             first = corner;
+            raised = 0;
             return;
         }
         Box box = between(first, corner);
         tooLarge = Sites.countSections(box) > Sites.MAX_SECTIONS;
         if (tooLarge) return;
         Sites.choose(project, box);
-        first = target = null;
+        first = target = aim = null;
         finishing = LOOK;
     }
 
@@ -211,15 +245,17 @@ public final class CornerPicker {
         var font = Minecraft.getInstance().font;
         var skin = Skins.active();
         var colors = skin.getPage();
-        int x = (g.guiWidth() - WIDTH) / 2;
         int y = 6;
-        skin.note(g, x, y, WIDTH, 38, 1);
         String name = TextLayout.fit(Component.translatable("buildbook.pick.title", Names.of(project)).getString(), WIDTH - 12, font::width);
         var lines = List.of(name, Component.translatable(tooLarge ? "buildbook.pick.large" : first == null ? "buildbook.pick.first" : "buildbook.pick.second").getString(),
+            (raised == 0 ? Component.translatable("buildbook.pick.height") : Component.translatable(raised > 0 ? "buildbook.pick.higher" : "buildbook.pick.lower", Math.abs(raised))).getString(),
             Component.translatable("buildbook.pick.cancel", InputConstants.getKey("key.keyboard.escape").getDisplayName()).getString());
+        int width = Math.max(WIDTH, lines.stream().mapToInt(font::width).max().orElse(0) + 12);
+        int x = (g.guiWidth() - width) / 2;
+        skin.note(g, x, y, width, 48, 1);
         for (int i = 0; i < lines.size(); i++) {
-            int color = i == 0 ? colors.heading() : i == 2 ? colors.muted() : tooLarge ? skin.getNo() : colors.text();
-            g.text(font, lines.get(i), x + (WIDTH - font.width(lines.get(i))) / 2, y + 5 + i * 10, color, colors.shadow());
+            int color = i == 0 ? colors.heading() : i > 1 ? colors.muted() : tooLarge ? skin.getNo() : colors.text();
+            g.text(font, lines.get(i), x + (width - font.width(lines.get(i))) / 2, y + 5 + i * 10, color, colors.shadow());
         }
     }
 }

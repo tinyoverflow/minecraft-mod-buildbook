@@ -27,8 +27,8 @@ Every project has its own list, name and icon. One of them is on your note, and 
 
 Tell Buildbook where you build, and it counts the blocks you have placed there. Click the button next to the name of a project and choose **Two corners**. Your view leaves your body and flies to the corners, but not through walls:
 
-- **Left click** chooses the block you look at.
-- **Right click** chooses the place where you are.
+- **Left click** chooses the marked block. That is the one you look at, or a place in the air if there is nothing in sight.
+- **The mouse wheel** moves the mark up into the air or down into the ground. So the frame can be as high as your house will be, before the first wall stands.
 
 ![Flying above an unfinished house, with a green frame around the building site](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/camera.jpg)
 

@@ -40,6 +40,7 @@ public final class SiteGameTest implements FabricClientGameTest {
             start(player);
             camera(player);
             corners(player);
+            height(player);
             counting(player, server::runCommand);
             onFoot(player);
             interrupted(player, server::runCommand);
@@ -123,6 +124,53 @@ public final class SiteGameTest implements FabricClientGameTest {
         player.close();
     }
 
+    /** From below the ground up into the air, and to a place where there is nothing at all. */
+    private static void height(Player player) {
+        var context = player.context();
+        var input = context.getInput();
+        var before = player.get(client -> active().getSite());
+        player.run(client -> CornerPicker.start(active()));
+        context.waitTicks(3);
+        input.holdKeyFor(InputConstants.KEY_SPACE, 12);
+        context.waitTicks(10);
+        look(player, new BlockPos(-3, FLOOR - 1, 5));
+        input.scroll(-2);
+        context.waitTicks(3);
+        context.takeScreenshot("camera-lower");
+        input.pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(3);
+        look(player, new BlockPos(3, FLOOR - 1, 10));
+        // Half a step twice is one.
+        input.scroll(.5);
+        input.scroll(.5);
+        input.scroll(4);
+        context.waitTicks(3);
+        context.takeScreenshot("camera-higher");
+        input.pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitForScreen(BuildScreen.class);
+        player.run(client -> {
+            var box = ((Site.Corners) active().getSite()).getBox();
+            check(box.equals(Box.between(-3, FLOOR - 3, 5, 3, FLOOR + 4, 10)), "Box " + box);
+        });
+        player.close();
+        player.run(client -> CornerPicker.start(active()));
+        context.waitTicks(3);
+        look(player, new BlockPos(0, FLOOR + 40, 10));
+        context.takeScreenshot("camera-air");
+        var eye = player.get(client -> client.getCameraEntity().getEyePosition().add(client.getCameraEntity().getLookAngle().scale(8)));
+        input.pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(3);
+        input.pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitForScreen(BuildScreen.class);
+        player.run(client -> {
+            var box = ((Site.Corners) active().getSite()).getBox();
+            var at = BlockPos.containing(eye);
+            check(box.equals(Box.between(at.getX(), at.getY(), at.getZ(), at.getX(), at.getY(), at.getZ())), "Box in the air " + box + " instead of " + at);
+            active().setSite(before);
+        });
+        player.close();
+    }
+
     private static long built(String item) {
         return Progress.of(active(), active().find(item).orElseThrow()).built();
     }
@@ -164,7 +212,10 @@ public final class SiteGameTest implements FabricClientGameTest {
             check(CornerPicker.isActive() && !CornerPicker.isFlying() && client.getCameraEntity() == client.player, "Not on foot");
         });
         player.context().waitTicks(3);
-        player.context().getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        int slot = player.get(client -> client.player.getInventory().getSelectedSlot());
+        player.context().getInput().scroll(-1);
+        player.context().waitTicks(2);
+        player.run(client -> check(client.player.getInventory().getSelectedSlot() == slot, "The mouse wheel chooses another slot"));
         player.press(InputConstants.KEY_ESCAPE);
         player.context().waitForScreen(BuildScreen.class);
         player.run(client -> {
