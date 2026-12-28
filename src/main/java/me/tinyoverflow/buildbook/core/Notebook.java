@@ -29,6 +29,9 @@ public final class Notebook {
         return project;
     }
 
+    /** Whether there is nothing in it yet. */
+    public boolean isBlank() { return projects.stream().allMatch(Project::isBlank); }
+
     /** An empty one takes the place of the last one. */
     public void remove(Project project) {
         if (!projects.remove(project)) return;

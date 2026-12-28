@@ -49,10 +49,10 @@ public final class BookGameTest implements FabricClientGameTest {
         player.press(InputConstants.KEY_J);
         player.context().waitForScreen(BuildScreen.class);
         player.away();
-        player.context().takeScreenshot("book-empty");
-        player.tab(BuildScreen.PROJECTS);
+        player.run(client -> check(((BuildScreen) client.gui.screen()).getTab().id().equals(BuildScreen.PROJECTS), "Without a project the book does not open at the projects"));
         player.context().takeScreenshot("book-empty-projects");
         player.tab(BuildScreen.NOTE);
+        player.context().takeScreenshot("book-empty");
     }
 
     private static void add(Player player) {
@@ -102,6 +102,7 @@ public final class BookGameTest implements FabricClientGameTest {
         world.getServer().runCommand("give @a minecraft:torch 32");
         context.waitTicks(10);
         player.open();
+        player.run(client -> check(((BuildScreen) client.gui.screen()).getTab().id().equals(BuildScreen.NOTE), "The book does not open at the note"));
         context.takeScreenshot("note");
         player.click(player.entry(it -> it.note.left, "list", 5));
         player.away();

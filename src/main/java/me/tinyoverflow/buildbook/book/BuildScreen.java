@@ -11,6 +11,7 @@ import me.tinyoverflow.bookbinder.api.widget.BookWidget;
 import me.tinyoverflow.bookbinder.api.widget.EntryView;
 import me.tinyoverflow.bookbinder.api.widget.NumberField;
 import me.tinyoverflow.buildbook.Buildbook;
+import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.core.Project;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -31,6 +32,8 @@ public final class BuildScreen extends BookbinderScreen {
 
     public BuildScreen() {
         super(Component.translatable("buildbook.title"));
+        // Without a project there is nothing to see on the note.
+        if (Session.getShown().isBlank()) openTab(tabs().get(1));
     }
 
     /** Opened where the player has just chosen a site. */
