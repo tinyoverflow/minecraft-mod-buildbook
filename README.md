@@ -9,6 +9,10 @@
 
 It runs entirely on your client. The server needs nothing installed, so it works in singleplayer, on vanilla servers and on large networks alike.
 
+Watch the tutorial to see everything in less than three minutes:
+
+[![Watch the Buildbook tutorial on YouTube](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/video.jpg)](https://youtu.be/NMjK5jLjOhw)
+
 ## How it works
 
 1. Press **J** to open the book.
