@@ -7,11 +7,14 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.List;
+import java.util.function.Function;
 import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.BookbinderScreen;
 import me.tinyoverflow.bookbinder.api.Design;
 import me.tinyoverflow.bookbinder.api.widget.BookWidget;
 import me.tinyoverflow.bookbinder.api.widget.ItemPicker;
+import me.tinyoverflow.bookbinder.api.widget.NumberField;
+import me.tinyoverflow.bookbinder.api.xml.XmlPage;
 import me.tinyoverflow.buildbook.ItemIds;
 import me.tinyoverflow.buildbook.Progress;
 import me.tinyoverflow.buildbook.Session;
@@ -26,6 +29,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
@@ -57,9 +61,6 @@ public final class VideoGameTest extends GalleryGameTest {
             glade();
             player.run(client -> {
                 me.tinyoverflow.bookbinder.internal.Config.get().setDesign(Design.LIGHT);
-                active().setName("Lake house");
-                active().setIcon("minecraft:oak_door");
-                Session.changed();
             });
             player.run(client -> fi.dy.masa.litematica.config.Configs.InfoOverlays.BLOCK_INFO_LINES_ENABLED.setBooleanValue(false));
             player.run(client -> {
@@ -93,6 +94,8 @@ public final class VideoGameTest extends GalleryGameTest {
                 film.fadeOut(1.2);
                 film.stop();
             } catch (Throwable error) {
+                // Minecraft can crash while it closes the world, and hide this one
+                error.printStackTrace();
                 Film.abort();
                 throw error;
             }
@@ -219,14 +222,36 @@ public final class VideoGameTest extends GalleryGameTest {
         film.arrive();
         film.voice("list");
         film.cue(1.4);
-        film.say("J", "Write down what you need");
+        film.say("J", "Create a project");
         film.cue(2.2);
         press(InputConstants.KEY_J);
         context.waitForScreen(BuildScreen.class);
-        film.hold(.3);
-        note("oak log", "20", "minecraft:oak_log", () -> film.voice("twenty"));
-        film.voice("stairs");
-        note("spruce stairs", "72", "minecraft:spruce_stairs", () -> film.voice("forty"));
+        film.cue(3);
+        point(tab(BuildScreen.PROJECTS));
+        film.click();
+        film.hold(.2);
+        point(player.area(player.widget(it -> it.projects.left, "create")));
+        film.click();
+        film.voice("name");
+        // It has the focus already, but the tooltip of the button would be in the way
+        point(player.area(player.widget(it -> it.projects.right, "name")));
+        film.cue(1.1);
+        film.type("Lake house");
+        film.pause(.4);
+        film.say(null, "Write down what you need");
+        film.voice("plus");
+        note(it -> it.projects.right, "oak log", "20", "minecraft:oak_log", () -> film.cue(3), () -> film.voice("twenty"));
+        film.voice("active");
+        film.cue(.3);
+        point(player.area(player.widget(it -> it.projects.right, "activate")));
+        film.click();
+        film.pause(.4);
+        player.run(client -> check(active().getName().equals("Lake house"), "Active: " + active().getName()));
+        point(tab(BuildScreen.NOTE));
+        film.click();
+        film.voice("here");
+        film.cue(1.9);
+        note(it -> it.note.left, "spruce stairs", "72", "minecraft:spruce_stairs", () -> film.cue(4.5), () -> film.voice("forty"));
         film.pause(.5);
         press(InputConstants.KEY_ESCAPE);
 
@@ -272,8 +297,11 @@ public final class VideoGameTest extends GalleryGameTest {
         film.hold(.15);
     }
 
-    private void note(String search, String goal, String item, Runnable added) {
-        var add = player.widget(it -> it.note.left, "add");
+    private Area tab(Identifier id) { return player.get(client -> ((BookbinderScreen) client.gui.screen()).getTabArea(id)); }
+
+    /** Both pages can add something: the list, and the one of a project. */
+    private void note(Function<BuildScreen, XmlPage> page, String search, String goal, String item, Runnable opened, Runnable added) {
+        var add = player.widget(page, "add");
         point(player.area(add));
         film.click();
         var sheet = player.get(client -> add.getOverlay());
@@ -283,6 +311,7 @@ public final class VideoGameTest extends GalleryGameTest {
         // Its search field has the focus already, but the tooltip of the button would be in the way
         var area = player.area(picker);
         point(new Area(area.x() + 60, area.y(), 40, 16));
+        opened.run();
         film.type(search);
         film.hold(.6);
         int index = player.get(client -> picker.getFound().stream().map(ItemIds::of).toList().indexOf(item));
@@ -296,13 +325,18 @@ public final class VideoGameTest extends GalleryGameTest {
         added.run();
         film.hold(.2);
         // The number is marked already, so typing replaces it
-        var amount = player.area(player.widget(it -> it.note.right, "goal"));
+        var amount = player.get(client -> {
+            var book = (BuildScreen) client.gui.screen();
+            if (page.apply(book) == book.note.left) return book.note.right.find("goal", BookWidget.class).orElseThrow().getArea();
+            var list = book.projects.right.find("materials", BookWidget.class).orElseThrow();
+            return Player.tree(list.getChildren()).stream().filter(it -> it instanceof NumberField).findFirst().orElseThrow().getArea();
+        });
         point(new Area(amount.x() + amount.w() / 2 - 6, amount.y() + 12, 30, 12));
         film.hold(.3);
         film.type(goal);
         film.hold(.6);
         press(InputConstants.KEY_RETURN);
-        player.run(client -> check(active().find(item).orElseThrow().getGoal() == Integer.parseInt(goal), "Wrong goal for " + item));
+        player.run(client -> check(Session.getNotebook().getProjects().getLast().find(item).orElseThrow().getGoal() == Integer.parseInt(goal), "Wrong goal for " + item));
         film.hold(.6);
     }
 
@@ -315,7 +349,7 @@ public final class VideoGameTest extends GalleryGameTest {
         press(InputConstants.KEY_J);
         context.waitForScreen(BuildScreen.class);
         film.hold(.9);
-        point(player.get(client -> ((BookbinderScreen) client.gui.screen()).getTabArea(BuildScreen.PROJECTS)));
+        point(tab(BuildScreen.PROJECTS));
         film.click();
         var site = player.widget(it -> it.projects.right, "site");
         point(player.area(site));
@@ -392,7 +426,7 @@ public final class VideoGameTest extends GalleryGameTest {
         press(InputConstants.KEY_J);
         context.waitForScreen(BuildScreen.class);
         film.hold(.9);
-        point(player.get(client -> ((BookbinderScreen) client.gui.screen()).getTabArea(BuildScreen.PROJECTS)));
+        point(tab(BuildScreen.PROJECTS));
         film.click();
         film.hold(.3);
         film.voice("pick");
@@ -410,7 +444,7 @@ public final class VideoGameTest extends GalleryGameTest {
         film.say(null, "All materials are now on your list");
         film.voice("there");
         film.pause(.3);
-        point(player.get(client -> ((BookbinderScreen) client.gui.screen()).getTabArea(BuildScreen.NOTE)));
+        point(tab(BuildScreen.NOTE));
         film.click();
         film.hold(.9);
         point(player.entry(it -> it.note.left, "list", 1));
