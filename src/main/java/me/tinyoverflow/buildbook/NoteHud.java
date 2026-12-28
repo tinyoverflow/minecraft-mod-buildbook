@@ -1,8 +1,11 @@
 package me.tinyoverflow.buildbook;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import me.tinyoverflow.bookbinder.api.BookIcon;
 import me.tinyoverflow.bookbinder.api.Pen;
 import me.tinyoverflow.bookbinder.api.SegmentedBar;
@@ -11,18 +14,23 @@ import me.tinyoverflow.bookbinder.api.TextLayout;
 import me.tinyoverflow.bookbinder.api.selection.Selection;
 import me.tinyoverflow.buildbook.book.Rows;
 import me.tinyoverflow.buildbook.core.Amounts;
+import me.tinyoverflow.buildbook.core.BuildList;
 import me.tinyoverflow.buildbook.core.Material;
 import me.tinyoverflow.buildbook.core.Project;
 import me.tinyoverflow.buildbook.settings.Config;
+import me.tinyoverflow.buildbook.site.Sites;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ShulkerBoxMenu;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 
-/** The list next to the game. It only shows what is missing. */
+/** The list next to the game. It shows what is missing, and at the building site what is not built yet. */
 public final class NoteHud {
     private static final int MARGIN = 6;
     private static final int TOP = 70;
@@ -31,11 +39,25 @@ public final class NoteHud {
     private static final int HEADER = 20;
     private static final int LEAST = 120;
     private static final int MOST = 170;
+    /** Blocks to the site. A bit more to leave it again, so that it does not change all the time. */
+    private static final int NEAR = 12;
+    private static final int FAR = 20;
 
-    /** One line of the note. */
-    public record Line(String item, ItemStack icon, String name, Amounts amounts) {}
+    /**
+     * One line of the note.
+     *
+     * @param amounts null if it is not needed
+     * @param count what is at the right
+     * @param held whether the player builds with it right now
+     */
+    public record Line(String item, ItemStack icon, String name, Amounts amounts, String count, boolean held) {
+        /** With what is missing. */
+        public Line(String item, ItemStack icon, String name, Amounts amounts) {
+            this(item, icon, name, amounts, Numbers.format(amounts.missing()), false);
+        }
+    }
 
-    /** What is on the note. */
+    /** What is on the note. If everything is done, that is all it says. */
     public record Content(String title, int percent, List<Line> lines, int more, boolean done) {}
 
     /** They move, so each material needs its own. */
@@ -44,6 +66,7 @@ public final class NoteHud {
     /** Only made once per tick. */
     private static Content current;
     private static Project shown;
+    private static boolean building;
 
     private NoteHud() {}
 
@@ -57,7 +80,36 @@ public final class NoteHud {
     /** Null if the note is not there. */
     public static Content getShown() { return current; }
 
-    public static Content of(Project project) {
+    /** Whether the note is a list for building instead of collecting. */
+    public static boolean isBuilding() { return building; }
+
+    private static Content of(Project project) {
+        var player = Minecraft.getInstance().player;
+        building = Config.BUILDING.get() && player != null && Progress.siteOf(project) != null && Sites.isNear(project, player.position(), building && shown == project ? FAR : NEAR);
+        return building ? toBuild(project, player) : toCollect(project);
+    }
+
+    private static Content toBuild(Project project, Player player) {
+        var amounts = new LinkedHashMap<String, Amounts>();
+        for (Material it : project.getMaterials()) amounts.put(it.getItem(), Progress.of(project, it));
+        var open = project.getMaterials().stream().filter(it -> !it.isTicked() && amounts.get(it.getItem()).built() < it.getGoal()).map(Material::getItem).toList();
+        var hotbar = IntStream.range(0, Inventory.getSelectionSize()).mapToObj(player.getInventory()::getItem).filter(it -> !it.isEmpty()).map(it -> ItemIds.of(it.getItem())).toList();
+        var stack = player.getInventory().getSelectedItem();
+        String held = stack.isEmpty() ? null : ItemIds.of(stack.getItem());
+        if (held != null && !amounts.containsKey(held) && !(stack.getItem() instanceof BlockItem)) held = null;
+        var list = BuildList.of(open, hotbar, held, ROWS);
+        var lines = new ArrayList<Line>();
+        for (String item : list.items()) {
+            Amounts known = amounts.get(item);
+            String count = known == null ? Component.translatable("buildbook.building.unplanned").getString() : Numbers.format(known.built() + known.ticked()) + " / " + Numbers.format(known.goal());
+            lines.add(new Line(item, ItemIds.icon(item), ItemIds.name(item).getString(), known, count, item.equals(held)));
+        }
+        var all = amounts.values().stream().reduce(Amounts.NONE, Amounts::plus);
+        int percent = all.goal() == 0 ? 0 : (int) ((all.built() + all.ticked()) * 100 / all.goal());
+        return new Content(Names.of(project).getString(), percent, lines, list.more(), lines.isEmpty());
+    }
+
+    private static Content toCollect(Project project) {
         record Open(Material material, Amounts amounts) {}
         var open = project.getMaterials().stream().map(it -> new Open(it, Progress.of(project, it))).filter(it -> !it.amounts.isDone()).toList();
         var lines = open.stream().limit(ROWS).map(it -> new Line(it.material.getItem(), ItemIds.icon(it.material.getItem()), ItemIds.name(it.material.getItem()).getString(), it.amounts)).toList();
@@ -83,12 +135,12 @@ public final class NoteHud {
     public static int width(Content content) {
         var font = Minecraft.getInstance().font;
         int widest = font.width(content.title) + font.width(content.percent + " %") + 24;
-        for (Line line : content.lines) widest = Math.max(widest, font.width(line.name) + font.width(Numbers.format(line.amounts.missing())) + 38);
+        for (Line line : content.lines) widest = Math.max(widest, font.width(line.name) + font.width(line.count) + 38);
         if (content.done) widest = Math.max(widest, font.width(done()) + 24);
         return Math.clamp(widest, LEAST, MOST);
     }
 
-    private static String done() { return Component.translatable("buildbook.toast.all").getString(); }
+    private static String done() { return Component.translatable(building ? "buildbook.building.done" : "buildbook.toast.all").getString(); }
 
     public static int height(Content content) {
         return HEADER + (content.done ? 14 : content.lines.size() * ROW + (content.more > 0 ? 10 : 0)) + 2;
@@ -118,15 +170,16 @@ public final class NoteHud {
         for (int i = 0; i < content.lines.size(); i++) {
             Line line = content.lines.get(i);
             int top = y + 17 + i * ROW;
+            if (line.held) g.fill(x + 3, top - 1, x + width - 3, top + 15, heading & 0xffffff | 0x30000000);
             var pose = g.pose();
             pose.pushMatrix();
             pose.translate(x + 5, top);
             pose.scale(14 / 16f, 14 / 16f);
             g.fakeItem(line.icon, 0, 0);
             pose.popMatrix();
-            String missing = Numbers.format(line.amounts.missing());
-            pen.textRight(missing, x + width - 6, top + 1, muted, shadow);
-            pen.text(TextLayout.fit(line.name, width - 34 - font.width(missing), font::width), x + 23, top + 1, text, shadow);
+            pen.textRight(line.count, x + width - 6, top + 1, muted, shadow);
+            pen.text(TextLayout.fit(line.name, width - 34 - font.width(line.count), font::width), x + 23, top + 1, text, shadow);
+            if (line.amounts == null) continue;
             var bar = bars.computeIfAbsent(line.item, it -> new SegmentedBar());
             bar.setSegments(Rows.segments(line.amounts));
             bar.draw(g, x + 23, top + 10, width - 29, 4);
