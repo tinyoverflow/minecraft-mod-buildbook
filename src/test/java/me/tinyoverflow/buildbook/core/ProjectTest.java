@@ -106,4 +106,38 @@ class ProjectTest {
         notebook.getActive().add("glass", 1);
         assertEquals(List.of(notebook.getActive()), notebook.getProjects());
     }
+
+    @Test
+    void nobodyWorksOnWhatIsInTheArchive() {
+        var tower = Project.create("Tower");
+        var wall = Project.create("Wall");
+        var notebook = new Notebook(List.of(tower, wall), null);
+        notebook.setPinned(false);
+        notebook.archive(tower);
+        assertSame(wall, notebook.getActive());
+        assertEquals(List.of(wall), notebook.getOpen());
+        assertEquals(List.of(tower, wall), notebook.getProjects());
+        notebook.setActive(tower);
+        assertSame(wall, notebook.getActive());
+        assertFalse(notebook.isPinned());
+        // Without any other there is an empty one, as if there were no projects.
+        notebook.archive(wall);
+        assertTrue(notebook.getActive().isBlank());
+        assertTrue(notebook.isPinned());
+        assertEquals(List.of(tower, wall), notebook.getProjects());
+        notebook.restore(wall);
+        assertSame(wall, notebook.getActive());
+        notebook.restore(tower);
+        assertSame(wall, notebook.getActive());
+    }
+
+    @Test
+    void aNewProjectNextToTheArchiveIsActive() {
+        var tower = Project.create("Tower");
+        var notebook = new Notebook(List.of(tower), null);
+        notebook.archive(tower);
+        Project now = notebook.create();
+        assertSame(now, notebook.getActive());
+        assertEquals(List.of(tower, now), notebook.getProjects());
+    }
 }

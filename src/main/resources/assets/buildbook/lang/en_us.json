@@ -55,6 +55,8 @@
   "buildbook.icon.search": "Search icon",
   "buildbook.pin": "Put on the list",
   "buildbook.unpin": "Take off the list",
+  "buildbook.archive": "Move to the archive",
+  "buildbook.restore": "Take out of the archive",
   "buildbook.delete": "Delete project",
   "buildbook.delete.question": "Delete project?",
   "buildbook.delete.text": "“%s” will be deleted with all %s items. This cannot be undone.",

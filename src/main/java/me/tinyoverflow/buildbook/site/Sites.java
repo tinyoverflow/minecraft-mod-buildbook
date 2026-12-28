@@ -40,7 +40,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** Counts what is built at the sites of all projects, section by section and only where something has changed. */
+/** Counts what is built at the sites of all projects that are not in the archive, section by section and only where something has changed. */
 public final class Sites {
     /** For the corners. That many sections take about a tenth of a second when the site is created. */
     public static final int MAX_SECTIONS = 2048;
@@ -83,7 +83,7 @@ public final class Sites {
 
     private static boolean isBuiltIn(long section) {
         if (Session.getNotebook() == null) return false;
-        for (Project project : Session.getNotebook().getProjects()) if (touches(project.getSite(), section)) return true;
+        for (Project project : Session.getNotebook().getOpen()) if (touches(project.getSite(), section)) return true;
         return false;
     }
 
@@ -149,7 +149,7 @@ public final class Sites {
         DIRTY.clear();
         PLANS.clear();
         ticks = 0;
-        if (now != null) Session.getNotebook().getProjects().forEach(it -> DIRTY.addAll(sectionsOf(it.getSite())));
+        if (now != null) Session.getNotebook().getOpen().forEach(it -> DIRTY.addAll(sectionsOf(it.getSite())));
     }
 
     public static void tick(Minecraft client) {
@@ -230,7 +230,7 @@ public final class Sites {
     /** Looks for what the player has done in Litematica, and reads the files of what was placed with this mod. */
     private static void findPlans() {
         var used = new HashMap<UUID, Site.Plan>();
-        for (Project project : Session.getNotebook().getProjects()) if (project.getSite() instanceof Site.Plan plan && plan.getPlace().equals(place)) used.put(plan.getId(), plan);
+        for (Project project : Session.getNotebook().getOpen()) if (project.getSite() instanceof Site.Plan plan && plan.getPlace().equals(place)) used.put(plan.getId(), plan);
         if (used.isEmpty()) {
             PLANS.clear();
             return;
@@ -248,7 +248,7 @@ public final class Sites {
             }
             var placement = placements.get(id);
             if (placement == null) return;
-            for (Project project : Session.getNotebook().getProjects()) {
+            for (Project project : Session.getNotebook().getOpen()) {
                 if (!(project.getSite() instanceof Site.Plan plan) || known(plan) != PLANS.get(id) || plan.getName().equals(placement.name())) continue;
                 plan.setName(placement.name());
                 Session.changed();
@@ -273,7 +273,7 @@ public final class Sites {
             boolean moved = known.blueprint != null;
             known.blueprint = read.join().blueprint;
             known.schematic = read.join().schematic;
-            for (Project project : Session.getNotebook().getProjects()) {
+            for (Project project : Session.getNotebook().getOpen()) {
                 if (!(project.getSite() instanceof Site.Plan plan) || known(plan) != known) continue;
                 if (moved) plan.clear();
                 else plan.retain(known.blueprint.getSections());
@@ -302,7 +302,7 @@ public final class Sites {
         if (chunk == null || chunk.isEmpty()) return;
         var blocks = blocks(chunk, section);
         boolean changed = false;
-        for (Project project : Session.getNotebook().getProjects()) {
+        for (Project project : Session.getNotebook().getOpen()) {
             if (!touches(project.getSite(), section)) continue;
             switch (project.getSite()) {
                 case Site.Corners corners -> changed |= scan(corners, section, blocks);
@@ -433,6 +433,13 @@ public final class Sites {
 
     public static void clear(Project project) {
         project.setSite(null);
+        finish();
+    }
+
+    /** Nobody looked at the site while the project was in the archive. */
+    public static void comeBack(Project project) {
+        findPlans();
+        DIRTY.addAll(sectionsOf(project.getSite()));
         finish();
     }
 

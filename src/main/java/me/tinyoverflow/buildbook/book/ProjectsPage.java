@@ -15,6 +15,7 @@ import me.tinyoverflow.buildbook.Numbers;
 import me.tinyoverflow.buildbook.Progress;
 import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.core.Project;
+import me.tinyoverflow.buildbook.site.Sites;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 
@@ -23,7 +24,7 @@ public final class ProjectsPage {
     public final XmlPage left = XmlPage.left(Buildbook.id("projects"), this);
     public final XmlPage right = XmlPage.right(Buildbook.id("project"), this);
     private final BuildScreen book;
-    private final Filtered<Project> projects = new Filtered<>(it -> new String[] {Names.of(it).getString()}, it -> true, Arrays.asList(
+    private final Filtered<Project> projects = new Filtered<>(it -> new String[] {Names.of(it).getString()}, it -> !it.isArchived(), Arrays.asList(
         null, Comparator.comparing(it -> Names.of(it).getString(), Filtered.names()), Comparator.comparingInt(it -> Progress.of(it).percent())));
     private final Filtered<MaterialEntry> materials = new Filtered<>(NotePage::texts, it -> true, Arrays.asList(
         null, Comparator.comparing(MaterialEntry::name, Filtered.names()), Comparator.comparingInt(MaterialEntry::getGoal)));
@@ -44,7 +45,11 @@ public final class ProjectsPage {
     public Component getNoneText() { return Component.translatable(isPresent() ? "bookbinder.search.other" : "buildbook.empty.text"); }
 
     public Project getSelected() {
-        if (selected == null || !Session.getShown().getProjects().contains(selected)) selected = Session.getShown().getActive();
+        if (selected == null || !Session.getShown().getProjects().contains(selected)) {
+            var all = Session.getShown().getProjects();
+            // While all of them are in the archive, the active one is not in the list.
+            selected = all.isEmpty() || all.contains(Session.getShown().getActive()) ? Session.getShown().getActive() : all.getFirst();
+        }
         return selected;
     }
 
@@ -94,6 +99,22 @@ public final class ProjectsPage {
         Session.getShown().setPinned(!off);
         Announcer.skip();
         Session.changed();
+    }
+
+    public boolean isArchived() { return getSelected().isArchived(); }
+
+    /** Nothing of it is counted or shown anymore, until it comes back. */
+    public void archive() {
+        Session.getShown().archive(getSelected());
+        projects.reset();
+        Announcer.skip();
+        Session.changed();
+    }
+
+    public void restore() {
+        Session.getShown().restore(getSelected());
+        projects.reset();
+        Sites.comeBack(getSelected());
     }
 
     public Component getDeleteText() {

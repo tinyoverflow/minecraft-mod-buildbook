@@ -60,6 +60,7 @@ public final class NotebookNbt {
         tag.putString("id", project.getId().toString());
         tag.putString("name", project.getName());
         if (project.getChosenIcon() != null) tag.putString("icon", project.getChosenIcon());
+        if (project.isArchived()) tag.putBoolean("archived", true);
         var materials = new ListTag();
         for (Material material : project.getMaterials()) {
             var entry = new CompoundTag();
@@ -79,7 +80,9 @@ public final class NotebookNbt {
     }
 
     private static Project readProject(CompoundTag tag) {
-        var project = new Project(UUID.fromString(tag.getString("id").orElseThrow()), tag.getString("name").orElseThrow());
+        var id = UUID.fromString(tag.getString("id").orElseThrow());
+        String name = tag.getString("name").orElseThrow();
+        var project = tag.getBooleanOr("archived", false) ? Project.archived(id, name) : new Project(id, name);
         project.setIcon(tag.getString("icon").orElse(null));
         tag.getCompound("corners").ifPresent(it -> project.setSite(readCorners(it)));
         tag.getCompound("plan").ifPresent(it -> project.setSite(readPlan(it)));

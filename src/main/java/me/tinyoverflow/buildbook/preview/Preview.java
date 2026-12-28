@@ -117,7 +117,7 @@ public final class Preview {
         var all = new HashMap<UUID, Site.Plan>();
         if (!Config.GHOST.get() && !isPlanning()) return all;
         var notebook = Session.getNotebook();
-        for (var project : notebook.getProjects()) {
+        for (var project : notebook.getOpen()) {
             if (Config.GHOSTS.get() == Config.Shown.ACTIVE && project != notebook.getActive() && !isPlanning()) continue;
             if (project.getSite() instanceof Site.Plan plan && plan.getDrawing() != null && plan.getPlace().equals(Sites.getPlace()) && isNear(plan.getDrawing().placement().box())) all.put(plan.getId(), plan);
         }

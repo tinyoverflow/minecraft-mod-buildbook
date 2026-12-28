@@ -52,6 +52,16 @@ class NotebookStoreTest {
     }
 
     @Test
+    void theArchiveStaysTheArchive() {
+        var before = example();
+        var wall = before.getActive();
+        before.archive(wall);
+        var after = NotebookNbt.read(NotebookNbt.write(before));
+        assertEquals(List.of(false, true), after.getProjects().stream().map(Project::isArchived).toList());
+        assertEquals("Leuchtturm", after.getActive().getName());
+    }
+
+    @Test
     void everythingComesBack() {
         Notebook before = example();
         assertTrue(new NotebookStore(folder).save("play.example.org", before));

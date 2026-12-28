@@ -12,11 +12,19 @@ public final class Project {
     private String name;
     private String icon;
     private Site site;
+    private boolean archived;
     private final List<Material> materials = new ArrayList<>();
 
     public Project(UUID id, String name) {
         this.id = id;
         this.name = name;
+    }
+
+    /** One that is in the archive already. */
+    public static Project archived(UUID id, String name) {
+        var project = new Project(id, name);
+        project.archived = true;
+        return project;
     }
 
     public static Project create(String name) {
@@ -36,6 +44,10 @@ public final class Project {
     /** Null if the player has not chosen one. */
     public String getChosenIcon() { return icon; }
     public void setIcon(String icon) { this.icon = icon; }
+
+    /** Nobody works on it anymore, so nothing of it is counted or shown in the world. */
+    public boolean isArchived() { return archived; }
+    void setArchived(boolean archived) { this.archived = archived; }
 
     /** Null without one. */
     public Site getSite() { return site; }

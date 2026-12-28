@@ -69,7 +69,7 @@ public final class Announcer {
     /** Of all projects, because one can build without the note too. */
     private static void lookAtSites() {
         var now = new HashMap<UUID, Boolean>();
-        for (Project project : Session.getNotebook().getProjects()) {
+        for (Project project : Session.getNotebook().getOpen()) {
             boolean done = Progress.isBuilt(project);
             now.put(project.getId(), done);
             if (!done || !Config.BUILT.get() || built == null || built.getOrDefault(project.getId(), true) || !TOLD.add(project.getId() + "built" + Progress.of(project).goal())) continue;

@@ -30,7 +30,7 @@ final class ProjectTitle extends BookWidget {
     }
 
     private List<Project> projects() {
-        var now = Session.getShown().getProjects();
+        var now = Session.getShown().getOpen();
         if (!now.equals(projects)) projects = now;
         return projects;
     }
