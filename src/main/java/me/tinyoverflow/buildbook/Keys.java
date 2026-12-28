@@ -18,8 +18,9 @@ import net.minecraft.world.inventory.Slot;
 public final class Keys {
     public static final KeyMapping OPEN = new KeyMapping("key.buildbook.open", InputConstants.KEY_J, KeyMapping.Category.INVENTORY);
     public static final KeyMapping FETCH = new KeyMapping("key.buildbook.fetch", InputConstants.KEY_H, KeyMapping.Category.INVENTORY);
-    /** Without a key at first, because it is only for schematics. */
+    /** Those two have no key at first, because they are only for schematics. */
     public static final KeyMapping GHOST = new KeyMapping("key.buildbook.ghost", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.INVENTORY);
+    public static final KeyMapping LAYERS = new KeyMapping("key.buildbook.layers", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.INVENTORY);
 
     private Keys() {}
 
@@ -27,6 +28,7 @@ public final class Keys {
         KeyMappingHelper.registerKeyMapping(OPEN);
         KeyMappingHelper.registerKeyMapping(FETCH);
         KeyMappingHelper.registerKeyMapping(GHOST);
+        KeyMappingHelper.registerKeyMapping(LAYERS);
     }
 
     private static boolean pressed(KeyMapping key) {
@@ -39,10 +41,12 @@ public final class Keys {
         boolean open = pressed(OPEN);
         boolean fetch = pressed(FETCH);
         boolean ghost = pressed(GHOST);
+        boolean layers = pressed(LAYERS);
         if (Session.getNotebook() == null || client.player == null || client.gui.screen() != null) return;
         if (open) Buildbook.openBook(client);
         else if (fetch) Fetching.toggle();
         else if (ghost) Config.GHOST.set(!Config.GHOST.get());
+        else if (layers) Config.GHOST_LAYERS.set(Config.GHOST_LAYERS.get() == Config.Layer.ALL ? Config.Layer.CURRENT : Config.Layer.ALL);
     }
 
     /** The key for the book writes down the item below the mouse. True if it was used. */

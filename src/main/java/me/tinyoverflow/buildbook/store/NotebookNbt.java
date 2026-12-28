@@ -160,6 +160,7 @@ public final class NotebookNbt {
             var entry = new CompoundTag();
             entry.putLong("key", key);
             entry.put("tally", write(tally));
+            if (site.getOpen(key) != null) entry.putInt("open", site.getOpen(key));
             sections.add(entry);
         });
         tag.put("sections", sections);
@@ -169,7 +170,7 @@ public final class NotebookNbt {
     private static Site.Plan readPlan(CompoundTag tag) {
         var drawing = tag.getString("file").map(it -> new Site.Drawing(it, new Placement(readBox(tag, "box"), readBox(tag, "limit"), tag.getIntOr("turns", 0)))).orElse(null);
         var site = new Site.Plan(readPlace(tag), UUID.fromString(tag.getString("id").orElseThrow()), tag.getString("name").orElseThrow(), drawing);
-        for (CompoundTag entry : tags(tag, "sections")) site.put(entry.getLong("key").orElseThrow(), readTally(entry.getCompoundOrEmpty("tally")));
+        for (CompoundTag entry : tags(tag, "sections")) site.put(entry.getLong("key").orElseThrow(), readTally(entry.getCompoundOrEmpty("tally")), entry.getInt("open").orElse(null));
         return site;
     }
 

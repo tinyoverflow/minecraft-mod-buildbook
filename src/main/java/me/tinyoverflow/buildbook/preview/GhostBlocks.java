@@ -3,6 +3,7 @@ package me.tinyoverflow.buildbook.preview;
 import java.util.BitSet;
 import java.util.Map;
 import me.tinyoverflow.bookbinder.api.selection.BlockBox;
+import me.tinyoverflow.buildbook.schematic.Layers;
 import me.tinyoverflow.buildbook.schematic.Schematic;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
@@ -22,9 +23,10 @@ import net.minecraft.world.level.material.FluidState;
  * What of a schematic can be seen, without what was cut off or is built already. Always bright, so it can also be seen at night.
  *
  * @param built the keys are those of {@link SectionPos#asLong}, and the bits those of {@link #index}
+ * @param top the highest layer that can be seen
  * @param tint where the color of grass and leaves comes from
  */
-record GhostBlocks(Schematic schematic, BlockBox box, Map<Long, BitSet> built, ClientLevel level, BlockPos tint) implements BlockAndTintGetter, BlockGetter {
+record GhostBlocks(Schematic schematic, BlockBox box, Map<Long, BitSet> built, Layers layers, int top, ClientLevel level, BlockPos tint) implements BlockAndTintGetter, BlockGetter {
     static int index(int x, int y, int z) { return (y & 15) << 8 | (z & 15) << 4 | x & 15; }
 
     @Override
@@ -32,7 +34,7 @@ record GhostBlocks(Schematic schematic, BlockBox box, Map<Long, BitSet> built, C
         int x = pos.getX();
         int y = pos.getY();
         int z = pos.getZ();
-        if (!box.contains(x, y, z)) return Blocks.AIR.defaultBlockState();
+        if (!box.contains(x, y, z) || top != Layers.ALL && layers.of(x, y, z) > top) return Blocks.AIR.defaultBlockState();
         var done = built.get(SectionPos.asLong(x >> 4, y >> 4, z >> 4));
         return done != null && done.get(index(x, y, z)) ? Blocks.AIR.defaultBlockState() : schematic.get(x, y, z);
     }

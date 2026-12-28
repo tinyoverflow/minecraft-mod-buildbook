@@ -24,6 +24,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import me.tinyoverflow.bookbinder.api.selection.BlockBox;
 import me.tinyoverflow.buildbook.Buildbook;
+import me.tinyoverflow.buildbook.schematic.Layers;
 import me.tinyoverflow.buildbook.schematic.Layout;
 import me.tinyoverflow.buildbook.schematic.Schematic;
 import net.minecraft.client.Minecraft;
@@ -61,7 +62,7 @@ final class Ghost implements AutoCloseable {
 
     private record Faces(GhostMesh.Kind kind, GpuBuffer buffer, int indices) {
         private static Faces of(GhostMesh.Layer layer) {
-            return new Faces(layer.kind(), RenderSystem.getDevice().createBuffer(() -> "Buildbook ghost", GpuBuffer.USAGE_VERTEX, layer.data().vertexBuffer()), layer.data().drawState().indexCount());
+            return new Faces(layer.kind(), RenderSystem.getDevice().createBuffer(() -> "Buildbook ghost", GpuBuffer.USAGE_VERTEX, layer.vertices()), layer.data().drawState().indexCount());
         }
     }
 
@@ -91,6 +92,9 @@ final class Ghost implements AutoCloseable {
     private Object models;
     private Layout layout;
     private BlockBox box;
+    private Layers layers = Layers.PLAIN;
+    /** The highest layer that can be seen, from the bottom of the schematic. */
+    private int top = Layers.ALL;
     /** Where it is drawn. It follows the layout. */
     private Vec3 middle;
     private double angle;
@@ -116,6 +120,19 @@ final class Ghost implements AutoCloseable {
             for (long it : schematic.getSections()) if (box == null || !inside(box, it).equals(inside(now, it))) dirty.add(it);
             box = now;
         }
+    }
+
+    void setTop(Layers layers, int top) {
+        if (top == this.top && (top == Layers.ALL || layers == this.layers)) return;
+        long low = Math.min(top, this.top);
+        long high = Math.max(top, this.top);
+        for (long it : schematic.getSections()) {
+            // The faces between what can be seen and what cannot change too.
+            int bottom = SectionPos.y(it) * 16;
+            if (bottom + 15 >= low && bottom <= high + 1 || layers.hasOthers(it) || this.layers.hasOthers(it)) dirty.add(it);
+        }
+        this.layers = layers;
+        this.top = top;
     }
 
     /** The part of a box that has something to do with a section. */
@@ -176,7 +193,7 @@ final class Ghost implements AutoCloseable {
             long section = best;
             dirty.remove(section);
             var known = figures;
-            var blocks = new GhostBlocks(schematic, box, built, level, BlockPos.containing(camera));
+            var blocks = new GhostBlocks(schematic, box, built, layers, top, level, BlockPos.containing(camera));
             running.put(section, CompletableFuture.supplyAsync(() -> GhostMesh.of(blocks, known, section), Util.backgroundExecutor()));
         }
     }

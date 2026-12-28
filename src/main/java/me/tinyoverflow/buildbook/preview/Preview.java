@@ -10,6 +10,7 @@ import me.tinyoverflow.bookbinder.api.selection.Selection;
 import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.core.Site;
 import me.tinyoverflow.buildbook.count.BlockItems;
+import me.tinyoverflow.buildbook.schematic.Layers;
 import me.tinyoverflow.buildbook.schematic.Layout;
 import me.tinyoverflow.buildbook.schematic.Schematic;
 import me.tinyoverflow.buildbook.settings.Config;
@@ -85,7 +86,7 @@ public final class Preview {
         }
         var plans = plans();
         if (selection != null) {
-            if (Selection.getActive() == selection) placing = show(placing, schematic, placement);
+            if (Selection.getActive() == selection) placing = show(placing, schematic, placement, Layers.PLAIN, Layers.ALL);
             else finishPlacing(plans);
         }
         GHOSTS.entrySet().removeIf(it -> {
@@ -99,18 +100,25 @@ public final class Preview {
             // It is still read, or it comes from what the player has just placed.
             if (known == null || selection != null && Selection.getActive() != selection) return;
             var before = GHOSTS.get(id);
-            var now = show(before, known, plan.getDrawing().placement());
+            int top = Config.GHOST_LAYERS.get() == Config.Layer.ALL || isPlanning() ? Layers.ALL : Sites.getLayer(plan);
+            var place = plan.getDrawing().placement();
+            var now = show(before, known, place, Sites.getLayers(plan), top == Layers.ALL ? top : top - place.limit().minY());
             if (now == before) return;
             GHOSTS.put(id, now);
             Sites.look(plan);
         });
     }
 
+    /** To put several buildings next to each other one has to see all of them completely, no matter what is chosen for the time after that. */
+    private static boolean isPlanning() { return Config.GHOSTS_PLACING.get() && Selection.getActive() != null; }
+
     /** All that can be seen from here. */
     private static Map<UUID, Site.Plan> plans() {
         var all = new HashMap<UUID, Site.Plan>();
-        if (!Config.GHOST.get()) return all;
-        for (var project : Session.getNotebook().getProjects()) {
+        if (!Config.GHOST.get() && !isPlanning()) return all;
+        var notebook = Session.getNotebook();
+        for (var project : notebook.getProjects()) {
+            if (Config.GHOSTS.get() == Config.Shown.ACTIVE && project != notebook.getActive() && !isPlanning()) continue;
             if (project.getSite() instanceof Site.Plan plan && plan.getDrawing() != null && plan.getPlace().equals(Sites.getPlace()) && isNear(plan.getDrawing().placement().box())) all.put(plan.getId(), plan);
         }
         return all;
@@ -126,7 +134,7 @@ public final class Preview {
     }
 
     /** Null if it does not fit to its place, because the file was changed. */
-    private static Ghost show(Ghost ghost, Schematic schematic, Placement placement) {
+    private static Ghost show(Ghost ghost, Schematic schematic, Placement placement, Layers layers, int top) {
         var layout = Layout.of(schematic, placement);
         if (layout == null) {
             if (ghost != null) ghost.close();
@@ -134,6 +142,7 @@ public final class Preview {
         }
         if (ghost == null) ghost = new Ghost(schematic, Minecraft.getInstance().level);
         ghost.setLayout(layout);
+        ghost.setTop(layers, top);
         return ghost;
     }
 

@@ -74,6 +74,8 @@ public abstract sealed class Site {
         private final Drawing drawing;
         /** The keys are up to the caller. */
         private final Map<Long, Tally> sections = new HashMap<>();
+        /** The lowest layer that is not finished yet. */
+        private final Map<Long, Integer> open = new HashMap<>();
 
         /** @param drawing null if it is from another mod */
         public Plan(Place place, UUID id, String name, Drawing drawing) {
@@ -92,19 +94,27 @@ public abstract sealed class Site {
         public Drawing getDrawing() { return drawing; }
         public Map<Long, Tally> getSections() { return Map.copyOf(sections); }
 
-        public void put(long key, Tally tally) {
+        /** Null if nobody was there yet. The largest number means that everything is built. */
+        public Integer getOpen(long key) { return open.get(key); }
+
+        /** @param open null if it is not known */
+        public void put(long key, Tally tally, Integer open) {
             sections.put(key, tally);
+            if (open == null) this.open.remove(key);
+            else this.open.put(key, open);
             changed();
         }
 
         /** Forgets everything else, because the schematic is not there anymore. */
         public void retain(java.util.Set<Long> keys) {
+            open.keySet().retainAll(keys);
             if (sections.keySet().retainAll(keys)) changed();
         }
 
         /** The schematic was moved, so nothing of it is known anymore. */
         public void clear() {
             sections.clear();
+            open.clear();
             changed();
         }
 

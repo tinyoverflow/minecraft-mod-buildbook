@@ -11,6 +11,12 @@ public final class Config {
 
     public enum Side { LEFT, RIGHT }
 
+    /** Which schematics can be seen: those of all projects, or only the one on the note. */
+    public enum Shown { ALL, ACTIVE }
+
+    /** All of a schematic, or only up to the lowest layer that is not finished yet. */
+    public enum Layer { ALL, CURRENT }
+
     private static final SettingsFile FILE = SettingsFile.of(Buildbook.ID);
     public static final SettingValue<Note> NOTE = FILE.choice("note", Note.PAPER);
     public static final SettingValue<Side> SIDE = FILE.choice("noteSide", Side.LEFT);
@@ -20,6 +26,10 @@ public final class Config {
     public static final SettingValue<Boolean> CAMERA = FILE.toggle("freeCamera", true);
     /** Whether what is missing of a schematic can be seen in the world. */
     public static final SettingValue<Boolean> GHOST = FILE.toggle("ghost", true);
+    public static final SettingValue<Shown> GHOSTS = FILE.choice("ghosts", Shown.ALL);
+    /** Whether the player sees all schematics completely while they choose a place, no matter what the other options say. */
+    public static final SettingValue<Boolean> GHOSTS_PLACING = FILE.toggle("ghostsPlacing", true);
+    public static final SettingValue<Layer> GHOST_LAYERS = FILE.choice("ghostLayers", Layer.ALL);
 
     private Config() {}
 }

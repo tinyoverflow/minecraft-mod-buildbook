@@ -1,5 +1,6 @@
 package me.tinyoverflow.buildbook.site;
 
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.shorts.ShortArrayList;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -11,6 +12,7 @@ import me.tinyoverflow.bookbinder.api.selection.Placement;
 import me.tinyoverflow.buildbook.core.Contents;
 import me.tinyoverflow.buildbook.core.Tally;
 import me.tinyoverflow.buildbook.count.BlockItems;
+import me.tinyoverflow.buildbook.schematic.Layers;
 import me.tinyoverflow.buildbook.schematic.Layout;
 import me.tinyoverflow.buildbook.schematic.Schematic;
 import net.minecraft.core.SectionPos;
@@ -22,11 +24,18 @@ public final class Blueprint {
         /** 12 bits: y, z and x inside of the section. */
         private final ShortArrayList places = new ShortArrayList();
         private final List<BlockState> states = new ArrayList<>();
+        /** In the world. */
+        private final IntArrayList layers = new IntArrayList();
+        private int lowest = Layers.ALL;
     }
 
     private final Map<Long, Part> parts = new HashMap<>();
     private final Map<String, Integer> needed = new HashMap<>();
     private BlockBox bounds;
+    private Layers layers = Layers.PLAIN;
+
+    /** @param open the lowest layer with something missing or wrong, {@link Layers#ALL} if there is none */
+    record Found(Tally tally, int open) {}
 
     /** Null if the schematic does not fit there, because its file was changed. */
     static Blueprint of(Schematic schematic, Placement placement) {
@@ -35,6 +44,7 @@ public final class Blueprint {
         var blueprint = new Blueprint();
         var box = layout.localBox();
         var rotation = layout.rotation();
+        blueprint.layers = Layers.of(schematic, box);
         for (long section : schematic.getSections()) {
             int left = SectionPos.x(section) * 16;
             int bottom = SectionPos.y(section) * 16;
@@ -43,18 +53,22 @@ public final class Blueprint {
                 for (int z = Math.max(front, box.minZ()); z <= Math.min(front + 15, box.maxZ()); z++)
                     for (int x = Math.max(left, box.minX()); x <= Math.min(left + 15, box.maxX()); x++) {
                         var state = schematic.get(x, y, z);
-                        if (!state.isAir()) blueprint.add(layout.worldX(x, z), layout.worldY(y), layout.worldZ(x, z), state.rotate(rotation));
+                        if (!state.isAir()) blueprint.add(layout.worldX(x, z), layout.worldY(y), layout.worldZ(x, z), layout.worldY(blueprint.layers.of(x, y, z)), state.rotate(rotation));
                     }
         }
         return blueprint;
     }
 
-    public void add(int x, int y, int z, BlockState state) {
+    public void add(int x, int y, int z, BlockState state) { add(x, y, z, y, state); }
+
+    private void add(int x, int y, int z, int layer, BlockState state) {
         Contents contents = BlockItems.of(state);
         if (contents.isEmpty()) return;
         Part part = parts.computeIfAbsent(SectionPos.asLong(x >> 4, y >> 4, z >> 4), it -> new Part());
         part.places.add((short) index(x, y, z));
         part.states.add(state);
+        part.layers.add(layer);
+        part.lowest = Math.min(part.lowest, layer);
         contents.items().forEach((item, count) -> needed.merge(item, count, Integer::sum));
     }
 
@@ -79,17 +93,25 @@ public final class Blueprint {
     public Set<Long> getSections() { return Set.copyOf(parts.keySet()); }
     public boolean has(long section) { return parts.containsKey(section); }
 
+    /** Of the schematic, without the place in the world. */
+    Layers getLayers() { return layers; }
+    /** Where one begins in this section. */
+    int getLowest(long section) { return parts.get(section).lowest; }
+
     /** Compares a section with what is there. */
-    Tally compare(long section, Blocks blocks) {
+    Found compare(long section, Blocks blocks) {
         Part part = parts.get(section);
         var tally = new Tally();
-        if (part == null) return tally;
+        int open = Layers.ALL;
+        if (part == null) return new Found(tally, open);
         for (int i = 0; i < part.places.size(); i++) {
             int place = part.places.getShort(i);
-            var match = BlockItems.compare(blocks.get(place & 15, place >> 8, place >> 4 & 15), part.states.get(i));
+            var state = part.states.get(i);
+            var match = BlockItems.compare(blocks.get(place & 15, place >> 8, place >> 4 & 15), state);
+            if (match.wrong() || !match.contents().equals(BlockItems.of(state))) open = Math.min(open, part.layers.getInt(i));
             match.contents().items().forEach((item, count) -> tally.add(item, count, match.wrong() ? count : 0));
         }
-        return tally;
+        return new Found(tally, open);
     }
 
     /** What stands in a section, from 0 to 15. */

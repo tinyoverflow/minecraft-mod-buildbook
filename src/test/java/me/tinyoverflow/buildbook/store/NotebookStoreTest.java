@@ -35,7 +35,7 @@ class NotebookStoreTest {
         var wall = Project.create("");
         var plan = new Site.Plan(new Site.Place("minecraft:overworld", 7), UUID.randomUUID(), "Mauer",
             new Site.Drawing("walls/north.litematic", new Placement(new BlockBox(1, 0, 0, 3, 4, 5), new BlockBox(0, 0, 0, 3, 4, 9), 3)));
-        plan.put(3L, new Tally().add("minecraft:lantern", 5, 2));
+        plan.put(3L, new Tally().add("minecraft:lantern", 5, 2), 71);
         wall.setSite(plan);
         wall.add("minecraft:lantern", 48).setPlanned(true);
         var notebook = new Notebook(List.of(tower, wall), null);
@@ -68,6 +68,7 @@ class NotebookStoreTest {
         var wall = loaded.notebook().getActive();
         assertTrue(wall.getMaterials().getFirst().isPlanned());
         assertEquals(((Site.Plan) before.getActive().getSite()).getDrawing(), ((Site.Plan) wall.getSite()).getDrawing());
+        assertEquals(71, ((Site.Plan) wall.getSite()).getOpen(3L));
         assertEquals(new Tally.Count(5, 2), wall.getSite().getTally().get("minecraft:lantern"));
     }
 

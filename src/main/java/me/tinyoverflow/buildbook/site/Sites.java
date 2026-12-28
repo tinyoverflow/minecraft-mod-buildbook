@@ -23,6 +23,7 @@ import me.tinyoverflow.buildbook.core.Site;
 import me.tinyoverflow.buildbook.count.Aging;
 import me.tinyoverflow.buildbook.count.BlockItems;
 import me.tinyoverflow.buildbook.preview.Preview;
+import me.tinyoverflow.buildbook.schematic.Layers;
 import me.tinyoverflow.buildbook.schematic.Schematic;
 import me.tinyoverflow.buildbook.schematic.SchematicFiles;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
@@ -171,6 +172,24 @@ public final class Sites {
         return known == null ? null : known.schematic;
     }
 
+    /** See {@link Blueprint#getLayers}. */
+    public static Layers getLayers(Site.Plan plan) {
+        Known known = known(plan);
+        return known == null || known.blueprint == null ? Layers.PLAIN : known.blueprint.getLayers();
+    }
+
+    /** The lowest height in the world where something is missing, {@link Layers#ALL} if nothing is. Where nobody was yet, nothing is built. */
+    public static int getLayer(Site.Plan plan) {
+        Known known = known(plan);
+        if (known == null || known.blueprint == null) return Layers.ALL;
+        int lowest = Layers.ALL;
+        for (long section : known.blueprint.getSections()) {
+            Integer open = plan.getOpen(section);
+            lowest = Math.min(lowest, open == null ? known.blueprint.getLowest(section) : open);
+        }
+        return lowest;
+    }
+
     /** Null if the site is in another world, or not known. */
     private static BlockBox boundsOf(Site site) {
         return switch (site) {
@@ -289,12 +308,12 @@ public final class Sites {
                 case Site.Corners corners -> changed |= scan(corners, section, blocks);
                 case Site.Plan plan -> {
                     Preview.compare(plan, section, blocks);
-                    var tally = PLANS.get(plan.getId()).blueprint.compare(section, blocks);
+                    var found = PLANS.get(plan.getId()).blueprint.compare(section, blocks);
                     var before = plan.getSections().get(section);
-                    if (tally.equals(before)) continue;
+                    if (found.tally().equals(before) && Integer.valueOf(found.open()).equals(plan.getOpen(section))) continue;
                     // What was there before the player came is not worth a message.
                     if (before == null) Announcer.skip();
-                    plan.put(section, tally);
+                    plan.put(section, found.tally(), found.open());
                     changed = true;
                 }
             }
