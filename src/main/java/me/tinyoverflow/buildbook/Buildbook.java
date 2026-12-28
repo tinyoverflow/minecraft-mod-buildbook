@@ -4,6 +4,7 @@ import me.tinyoverflow.buildbook.book.BuildScreen;
 import me.tinyoverflow.buildbook.book.Parts;
 import me.tinyoverflow.buildbook.compat.Schematics;
 import me.tinyoverflow.buildbook.compat.Stock;
+import me.tinyoverflow.buildbook.preview.Preview;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -32,6 +33,7 @@ public final class Buildbook implements ClientModInitializer {
         Parts.register();
         Keys.register();
         Sites.register();
+        Preview.register();
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
             // The other mods are ready now.
             Stock.find();
@@ -61,8 +63,12 @@ public final class Buildbook implements ClientModInitializer {
         Session.tick(client);
         NoteHud.tick();
         Keys.tick(client);
-        if (Session.getNotebook() == null || client.player == null) return;
+        if (Session.getNotebook() == null || client.player == null) {
+            Preview.tick();
+            return;
+        }
         Sites.tick(client);
+        Preview.tick();
         Fetching.tick();
         Announcer.tick(client);
     }

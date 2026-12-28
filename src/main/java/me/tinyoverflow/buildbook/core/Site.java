@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import me.tinyoverflow.bookbinder.api.selection.BlockBox;
+import me.tinyoverflow.bookbinder.api.selection.Placement;
 
 /** Where a project is built. What was seen last stays, also while the player is somewhere else. */
 public abstract sealed class Site {
@@ -58,18 +59,28 @@ public abstract sealed class Site {
         }
     }
 
-    /** A schematic that another mod has placed in the world. */
+    /**
+     * A file with a schematic that was placed with this mod.
+     *
+     * @param file its path inside of the folder with the schematics
+     */
+    public record Drawing(String file, Placement placement) {}
+
+    /** A schematic in the world. It can also be from another mod. */
     public static final class Plan extends Site {
         private final Place place;
         private final UUID id;
         private String name;
+        private final Drawing drawing;
         /** The keys are up to the caller. */
         private final Map<Long, Tally> sections = new HashMap<>();
 
-        public Plan(Place place, UUID id, String name) {
+        /** @param drawing null if it is from another mod */
+        public Plan(Place place, UUID id, String name, Drawing drawing) {
             this.place = place;
             this.id = id;
             this.name = name;
+            this.drawing = drawing;
         }
 
         public Place getPlace() { return place; }
@@ -77,6 +88,8 @@ public abstract sealed class Site {
         /** What it was called the last time it was there. */
         public String getName() { return name; }
         public void setName(String name) { this.name = name; }
+        /** Null if it is from another mod. */
+        public Drawing getDrawing() { return drawing; }
         public Map<Long, Tally> getSections() { return Map.copyOf(sections); }
 
         public void put(long key, Tally tally) {

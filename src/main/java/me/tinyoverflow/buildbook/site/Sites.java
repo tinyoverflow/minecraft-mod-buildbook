@@ -22,16 +22,22 @@ import me.tinyoverflow.buildbook.core.Section;
 import me.tinyoverflow.buildbook.core.Site;
 import me.tinyoverflow.buildbook.count.Aging;
 import me.tinyoverflow.buildbook.count.BlockItems;
+import me.tinyoverflow.buildbook.preview.Preview;
+import me.tinyoverflow.buildbook.schematic.Schematic;
+import me.tinyoverflow.buildbook.schematic.SchematicFiles;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.util.Util;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /** Counts what is built at the sites of all projects, section by section and only where something has changed. */
 public final class Sites {
@@ -45,9 +51,13 @@ public final class Sites {
     private static final class Known {
         private Object state;
         private Blueprint blueprint;
+        /** Null if it is from another mod. */
+        private Schematic schematic;
         /** Null if it is not read right now. */
-        private CompletableFuture<Blueprint> reading;
+        private CompletableFuture<Read> reading;
     }
+
+    private record Read(Blueprint blueprint, Schematic schematic) {}
 
     private static final Set<Long> DIRTY = new LinkedHashSet<>();
     private static final Map<UUID, Known> PLANS = new HashMap<>();
@@ -155,7 +165,50 @@ public final class Sites {
         }
     }
 
-    /** Looks for what the player has done in Litematica. */
+    /** Null if it is not in this world, or not read yet. */
+    public static Schematic getSchematic(Site.Plan plan) {
+        Known known = known(plan);
+        return known == null ? null : known.schematic;
+    }
+
+    /** Null if the site is in another world, or not known. */
+    private static BlockBox boundsOf(Site site) {
+        return switch (site) {
+            case null -> null;
+            case Site.Corners corners -> corners.getPlace().equals(place) ? corners.getBox() : null;
+            case Site.Plan plan when !plan.getPlace().equals(place) -> null;
+            case Site.Plan plan when plan.getDrawing() != null -> plan.getDrawing().placement().box();
+            case Site.Plan plan -> {
+                Known known = known(plan);
+                yield known == null || known.blueprint == null ? null : known.blueprint.getBounds();
+            }
+        };
+    }
+
+    /** Whether it is at most that many blocks to the site of a project. */
+    public static boolean isNear(Project project, Vec3 from, double reach) {
+        BlockBox box = boundsOf(project.getSite());
+        return box != null && new AABB(box.minX(), box.minY(), box.minZ(), box.maxX() + 1, box.maxY() + 1, box.maxZ() + 1).distanceToSqr(from) <= reach * reach;
+    }
+
+    /** Whether its schematic will be there soon. */
+    public static boolean isReading(Site.Plan plan) {
+        Known known = known(plan);
+        return known != null && known.reading != null;
+    }
+
+    /** Compares all of it again. */
+    public static void look(Site.Plan plan) { DIRTY.addAll(sectionsOf(plan)); }
+
+    private static CompletableFuture<Read> read(Site.Drawing drawing) {
+        return SchematicFiles.read(drawing.file()).thenApplyAsync(schematic -> {
+            var blueprint = Blueprint.of(schematic, drawing.placement());
+            if (blueprint == null) throw new IllegalStateException(drawing.file() + " has another size now");
+            return new Read(blueprint, schematic);
+        }, Util.backgroundExecutor());
+    }
+
+    /** Looks for what the player has done in Litematica, and reads the files of what was placed with this mod. */
     private static void findPlans() {
         var used = new HashMap<UUID, Site.Plan>();
         for (Project project : Session.getNotebook().getProjects()) if (project.getSite() instanceof Site.Plan plan && plan.getPlace().equals(place)) used.put(plan.getId(), plan);
@@ -165,8 +218,15 @@ public final class Sites {
         }
         var placements = Schematics.getPlacements().stream().collect(Collectors.toMap(Schematics.Placement::id, it -> it, (a, b) -> a));
         // In another world, or removed. What was seen last stays.
-        PLANS.keySet().removeIf(it -> !placements.containsKey(it) || !used.containsKey(it));
-        used.keySet().forEach(id -> {
+        PLANS.keySet().removeIf(it -> !used.containsKey(it) || used.get(it).getDrawing() == null && !placements.containsKey(it));
+        used.forEach((id, own) -> {
+            if (own.getDrawing() != null) {
+                Known known = PLANS.computeIfAbsent(id, it -> new Known());
+                if (own.getDrawing().equals(known.state)) return;
+                known.state = own.getDrawing();
+                known.reading = read(own.getDrawing());
+                return;
+            }
             var placement = placements.get(id);
             if (placement == null) return;
             for (Project project : Session.getNotebook().getProjects()) {
@@ -177,7 +237,8 @@ public final class Sites {
             Known known = PLANS.computeIfAbsent(id, it -> new Known());
             if (Objects.equals(known.state, placement.state())) return;
             known.state = placement.state();
-            known.reading = Schematics.read(id);
+            var reading = Schematics.read(id);
+            known.reading = reading == null ? null : reading.thenApply(it -> new Read(it, null));
         });
     }
 
@@ -191,7 +252,8 @@ public final class Sites {
                 return;
             }
             boolean moved = known.blueprint != null;
-            known.blueprint = read.join();
+            known.blueprint = read.join().blueprint;
+            known.schematic = read.join().schematic;
             for (Project project : Session.getNotebook().getProjects()) {
                 if (!(project.getSite() instanceof Site.Plan plan) || known(plan) != known) continue;
                 if (moved) plan.clear();
@@ -226,6 +288,7 @@ public final class Sites {
             switch (project.getSite()) {
                 case Site.Corners corners -> changed |= scan(corners, section, blocks);
                 case Site.Plan plan -> {
+                    Preview.compare(plan, section, blocks);
                     var tally = PLANS.get(plan.getId()).blueprint.compare(section, blocks);
                     var before = plan.getSections().get(section);
                     if (tally.equals(before)) continue;
@@ -336,8 +399,15 @@ public final class Sites {
 
     /** The schematic decides about materials and amounts as soon as it is read. */
     public static void choose(Project project, Schematics.Placement placement) {
-        project.setSite(new Site.Plan(place, placement.id(), placement.name()));
+        project.setSite(new Site.Plan(place, placement.id(), placement.name(), null));
         PLANS.remove(placement.id());
+        findPlans();
+        finish();
+    }
+
+    /** Like above, but from a file. */
+    public static void choose(Project project, Site.Drawing drawing) {
+        project.setSite(new Site.Plan(place, UUID.randomUUID(), SchematicFiles.nameOf(drawing.file()), drawing));
         findPlans();
         finish();
     }

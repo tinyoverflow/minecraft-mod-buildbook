@@ -43,7 +43,7 @@ class ProjectTest {
         var project = Project.create("Tower");
         project.add("torch", 5);
         project.add("quartz", 1);
-        project.setSite(new Site.Plan(new Site.Place("minecraft:overworld", 7), UUID.randomUUID(), "Tower"));
+        project.setSite(new Site.Plan(new Site.Place("minecraft:overworld", 7), UUID.randomUUID(), "Tower", null));
         project.plan(Map.of("quartz", 800, "glass", 96));
         assertEquals(List.of("torch", "quartz", "glass"), project.getMaterials().stream().map(Material::getItem).toList());
         assertEquals(800, project.find("quartz").orElseThrow().getGoal());

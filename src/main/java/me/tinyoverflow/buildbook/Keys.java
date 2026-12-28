@@ -5,6 +5,7 @@ import me.tinyoverflow.bookbinder.api.BookToast;
 import me.tinyoverflow.bookbinder.api.Toasts;
 import me.tinyoverflow.buildbook.core.Material;
 import me.tinyoverflow.buildbook.core.Project;
+import me.tinyoverflow.buildbook.settings.Config;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -17,12 +18,15 @@ import net.minecraft.world.inventory.Slot;
 public final class Keys {
     public static final KeyMapping OPEN = new KeyMapping("key.buildbook.open", InputConstants.KEY_J, KeyMapping.Category.INVENTORY);
     public static final KeyMapping FETCH = new KeyMapping("key.buildbook.fetch", InputConstants.KEY_H, KeyMapping.Category.INVENTORY);
+    /** Without a key at first, because it is only for schematics. */
+    public static final KeyMapping GHOST = new KeyMapping("key.buildbook.ghost", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.INVENTORY);
 
     private Keys() {}
 
     static void register() {
         KeyMappingHelper.registerKeyMapping(OPEN);
         KeyMappingHelper.registerKeyMapping(FETCH);
+        KeyMappingHelper.registerKeyMapping(GHOST);
     }
 
     private static boolean pressed(KeyMapping key) {
@@ -34,9 +38,11 @@ public final class Keys {
     static void tick(Minecraft client) {
         boolean open = pressed(OPEN);
         boolean fetch = pressed(FETCH);
+        boolean ghost = pressed(GHOST);
         if (Session.getNotebook() == null || client.player == null || client.gui.screen() != null) return;
         if (open) Buildbook.openBook(client);
         else if (fetch) Fetching.toggle();
+        else if (ghost) Config.GHOST.set(!Config.GHOST.get());
     }
 
     /** The key for the book writes down the item below the mouse. True if it was used. */

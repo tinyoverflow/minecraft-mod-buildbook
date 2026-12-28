@@ -6,9 +6,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import me.tinyoverflow.bookbinder.api.selection.BlockBox;
+import me.tinyoverflow.bookbinder.api.selection.Placement;
 import me.tinyoverflow.buildbook.core.Contents;
 import me.tinyoverflow.buildbook.core.Tally;
 import me.tinyoverflow.buildbook.count.BlockItems;
+import me.tinyoverflow.buildbook.schematic.Layout;
+import me.tinyoverflow.buildbook.schematic.Schematic;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -22,6 +26,28 @@ public final class Blueprint {
 
     private final Map<Long, Part> parts = new HashMap<>();
     private final Map<String, Integer> needed = new HashMap<>();
+    private BlockBox bounds;
+
+    /** Null if the schematic does not fit there, because its file was changed. */
+    static Blueprint of(Schematic schematic, Placement placement) {
+        var layout = Layout.of(schematic, placement);
+        if (layout == null) return null;
+        var blueprint = new Blueprint();
+        var box = layout.localBox();
+        var rotation = layout.rotation();
+        for (long section : schematic.getSections()) {
+            int left = SectionPos.x(section) * 16;
+            int bottom = SectionPos.y(section) * 16;
+            int front = SectionPos.z(section) * 16;
+            for (int y = Math.max(bottom, box.minY()); y <= Math.min(bottom + 15, box.maxY()); y++)
+                for (int z = Math.max(front, box.minZ()); z <= Math.min(front + 15, box.maxZ()); z++)
+                    for (int x = Math.max(left, box.minX()); x <= Math.min(left + 15, box.maxX()); x++) {
+                        var state = schematic.get(x, y, z);
+                        if (!state.isAir()) blueprint.add(layout.worldX(x, z), layout.worldY(y), layout.worldZ(x, z), state.rotate(rotation));
+                    }
+        }
+        return blueprint;
+    }
 
     public void add(int x, int y, int z, BlockState state) {
         Contents contents = BlockItems.of(state);
@@ -34,6 +60,18 @@ public final class Blueprint {
 
     static int index(int x, int y, int z) {
         return (y & 15) << 8 | (z & 15) << 4 | x & 15;
+    }
+
+    /** Around all sections with something in them. Null if there are none. */
+    BlockBox getBounds() {
+        if (bounds == null) for (long it : parts.keySet()) {
+            int x = SectionPos.x(it) * 16;
+            int y = SectionPos.y(it) * 16;
+            int z = SectionPos.z(it) * 16;
+            bounds = bounds == null ? new BlockBox(x, y, z, x + 15, y + 15, z + 15) : new BlockBox(Math.min(bounds.minX(), x), Math.min(bounds.minY(), y), Math.min(bounds.minZ(), z),
+                Math.max(bounds.maxX(), x + 15), Math.max(bounds.maxY(), y + 15), Math.max(bounds.maxZ(), z + 15));
+        }
+        return bounds;
     }
 
     /** All items together. */
@@ -55,7 +93,7 @@ public final class Blueprint {
     }
 
     /** What stands in a section, from 0 to 15. */
-    interface Blocks {
+    public interface Blocks {
         BlockState get(int x, int y, int z);
     }
 }

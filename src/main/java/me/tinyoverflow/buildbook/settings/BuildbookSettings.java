@@ -36,9 +36,11 @@ public final class BuildbookSettings implements BookbinderMod {
         var chapter = new SettingsChapter();
         chapter.addCategory("note", text("note.category")).setDescription(text("note.category.description"))
             .add(choice("note", Config.NOTE).setDescription(it -> text("note." + it.name().toLowerCase(Locale.ROOT) + ".description")).setPreview(Preview::new),
-                choice("side", Config.SIDE).setDescription(text("side.description")).setVisible(() -> Config.NOTE.get() != Config.Note.OFF));
+                choice("side", Config.SIDE).setDescription(text("side.description")).setVisible(() -> Config.NOTE.get() != Config.Note.OFF),
+                Setting.toggle(text("building"), Config.BUILDING).setDescription(text("building.description")).setVisible(() -> Config.NOTE.get() != Config.Note.OFF));
         chapter.addCategory("site", text("site")).setDescription(text("site.description"))
-            .add(Setting.toggle(text("camera"), Config.CAMERA).setDescription(text("camera.description")));
+            .add(Setting.toggle(text("camera"), Config.CAMERA).setDescription(text("camera.description")),
+                Setting.toggle(text("ghost"), Config.GHOST).setDescription(text("ghost.description")));
         return chapter;
     }
 

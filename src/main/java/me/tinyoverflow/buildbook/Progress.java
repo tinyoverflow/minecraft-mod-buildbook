@@ -9,15 +9,17 @@ import me.tinyoverflow.buildbook.core.Material;
 import me.tinyoverflow.buildbook.core.Project;
 import me.tinyoverflow.buildbook.core.Site;
 import me.tinyoverflow.buildbook.count.Aging;
+import me.tinyoverflow.buildbook.count.BlockItems;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 
 /** How far the projects are, from what is built, carried and stored right now. */
 public final class Progress {
     private Progress() {}
 
-    /** Null if there is none, or if it is a schematic and Litematica is not installed anymore. */
+    /** Null if there is none, or if it is a schematic of Litematica and that is not installed anymore. */
     public static Site siteOf(Project project) {
-        return project.getSite() instanceof Site.Plan && !Schematics.isAvailable() ? null : project.getSite();
+        return project.getSite() instanceof Site.Plan plan && plan.getDrawing() == null && !Schematics.isAvailable() ? null : project.getSite();
     }
 
     /** Whether a schematic decides about its goal. */
@@ -37,8 +39,16 @@ public final class Progress {
     public static Amounts of(Project project, Material material) {
         Site site = siteOf(project);
         Item item = ItemIds.find(material.getItem());
-        return Amounts.of(material, built(project, site, material),
-            Session.getCarried().getOrDefault(item, 0L), Stock.count(item));
+        int built = built(project, site, material);
+        long carried = Session.getCarried().getOrDefault(item, 0L);
+        long stored = Stock.count(item);
+        if (material.getItem().equals(BlockItems.WATER)) {
+            // One bucket is enough for a lake. While building it is empty every now and then.
+            if (built > 0) carried += Session.getCarried().getOrDefault(Items.BUCKET, 0L);
+            if (carried > 0) carried = material.getGoal();
+            if (stored > 0) stored = material.getGoal();
+        }
+        return Amounts.of(material, built, carried, stored);
     }
 
     private static int built(Project project, Site site, Material material) {
@@ -61,7 +71,8 @@ public final class Progress {
             Amounts amounts = of(project, material);
             Item item = ItemIds.find(material.getItem());
             long rest = material.isTicked() ? 0 : amounts.goal() - amounts.built() - amounts.carried();
-            if (rest > 0 && item != net.minecraft.world.item.Items.AIR) wanted.put(item, rest);
+            if (material.getItem().equals(BlockItems.WATER)) rest = Math.min(rest, 1);
+            if (rest > 0 && item != Items.AIR) wanted.put(item, rest);
         }
         return wanted;
     }

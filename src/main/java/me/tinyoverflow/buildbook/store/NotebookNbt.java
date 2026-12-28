@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import me.tinyoverflow.bookbinder.api.selection.BlockBox;
+import me.tinyoverflow.bookbinder.api.selection.Placement;
 import me.tinyoverflow.buildbook.core.Contents;
 import me.tinyoverflow.buildbook.core.Material;
 import me.tinyoverflow.buildbook.core.Notebook;
@@ -99,11 +100,21 @@ public final class NotebookNbt {
         return new Site.Place(tag.getString("dimension").orElseThrow(), tag.getLong("seed").orElseThrow());
     }
 
+    private static int[] write(BlockBox box) {
+        return new int[] {box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()};
+    }
+
+    private static BlockBox readBox(CompoundTag tag, String key) {
+        int[] box = tag.getIntArray(key).orElseThrow();
+        if (box.length != 6) throw new IllegalArgumentException("A box has six numbers, not " + box.length);
+        return BlockBox.between(box[0], box[1], box[2], box[3], box[4], box[5]);
+    }
+
     private static CompoundTag write(Site.Corners site) {
         var tag = new CompoundTag();
         write(tag, site.getPlace());
         BlockBox box = site.getBox();
-        tag.putIntArray("box", new int[] {box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()});
+        tag.putIntArray("box", write(box));
         var sections = new ListTag();
         site.getSections().forEach((key, section) -> {
             var entry = new CompoundTag();
@@ -120,10 +131,7 @@ public final class NotebookNbt {
     }
 
     private static Site.Corners readCorners(CompoundTag tag) {
-        int[] box = tag.getIntArray("box").orElseThrow();
-        if (box.length != 6) throw new IllegalArgumentException("A box has six numbers, not " + box.length);
-        var site = new Site.Corners(readPlace(tag),
-            BlockBox.between(box[0], box[1], box[2], box[3], box[4], box[5]));
+        var site = new Site.Corners(readPlace(tag), readBox(tag, "box"));
         for (CompoundTag entry : tags(tag, "sections")) {
             var palette = new ArrayList<Contents>();
             entry.getListOrEmpty("palette").forEach(it -> palette.add(Contents.parse(it.asString().orElseThrow())));
@@ -140,6 +148,13 @@ public final class NotebookNbt {
         write(tag, site.getPlace());
         tag.putString("id", site.getId().toString());
         tag.putString("name", site.getName());
+        if (site.getDrawing() != null) {
+            var placement = site.getDrawing().placement();
+            tag.putString("file", site.getDrawing().file());
+            tag.putIntArray("box", write(placement.box()));
+            tag.putIntArray("limit", write(placement.limit()));
+            tag.putInt("turns", placement.turns());
+        }
         var sections = new ListTag();
         site.getSections().forEach((key, tally) -> {
             var entry = new CompoundTag();
@@ -152,7 +167,8 @@ public final class NotebookNbt {
     }
 
     private static Site.Plan readPlan(CompoundTag tag) {
-        var site = new Site.Plan(readPlace(tag), UUID.fromString(tag.getString("id").orElseThrow()), tag.getString("name").orElseThrow());
+        var drawing = tag.getString("file").map(it -> new Site.Drawing(it, new Placement(readBox(tag, "box"), readBox(tag, "limit"), tag.getIntOr("turns", 0)))).orElse(null);
+        var site = new Site.Plan(readPlace(tag), UUID.fromString(tag.getString("id").orElseThrow()), tag.getString("name").orElseThrow(), drawing);
         for (CompoundTag entry : tags(tag, "sections")) site.put(entry.getLong("key").orElseThrow(), readTally(entry.getCompoundOrEmpty("tally")));
         return site;
     }

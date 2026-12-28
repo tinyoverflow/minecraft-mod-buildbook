@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import me.tinyoverflow.bookbinder.api.selection.BlockBox;
+import me.tinyoverflow.bookbinder.api.selection.Placement;
 import me.tinyoverflow.buildbook.core.*;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -32,7 +33,8 @@ class NotebookStoreTest {
         tower.setSite(site);
         tower.add("minecraft:glass", 96).setTicked(true);
         var wall = Project.create("");
-        var plan = new Site.Plan(new Site.Place("minecraft:overworld", 7), UUID.randomUUID(), "Mauer");
+        var plan = new Site.Plan(new Site.Place("minecraft:overworld", 7), UUID.randomUUID(), "Mauer",
+            new Site.Drawing("walls/north.litematic", new Placement(new BlockBox(1, 0, 0, 3, 4, 5), new BlockBox(0, 0, 0, 3, 4, 9), 3)));
         plan.put(3L, new Tally().add("minecraft:lantern", 5, 2));
         wall.setSite(plan);
         wall.add("minecraft:lantern", 48).setPlanned(true);
@@ -65,6 +67,7 @@ class NotebookStoreTest {
         assertEquals(2, section.getPalette().get(section.getBytes()[2 * 4095 + 1]).count("minecraft:stone_slab"));
         var wall = loaded.notebook().getActive();
         assertTrue(wall.getMaterials().getFirst().isPlanned());
+        assertEquals(((Site.Plan) before.getActive().getSite()).getDrawing(), ((Site.Plan) wall.getSite()).getDrawing());
         assertEquals(new Tally.Count(5, 2), wall.getSite().getTally().get("minecraft:lantern"));
     }
 

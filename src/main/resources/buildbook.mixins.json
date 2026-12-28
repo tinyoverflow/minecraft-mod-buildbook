@@ -6,7 +6,11 @@
     "BiomeManagerAccessor",
     "ClientLevelMixin",
     "ContainerScreenMixin",
-    "RealmsConnectMixin"
+    "LevelRendererMixin",
+    "RealmsConnectMixin",
+    "RenderSetupAccessor",
+    "RenderTypeAccessor",
+    "TextureBindingAccessor"
   ],
   "injectors": { "defaultRequire": 1 }
 }
