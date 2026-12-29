@@ -21,6 +21,9 @@ public final class Config {
     /** The signs in wrong blocks. */
     public enum Mark { VISIBLE, THROUGH, OFF }
 
+    /** Where the player chooses files: in the book, or in the window of their system. */
+    public enum Picker { GAME, SYSTEM }
+
     private static final SettingsFile FILE = SettingsFile.of(Buildbook.ID);
     public static final SettingValue<Note> NOTE = FILE.choice("note", Note.PAPER);
     public static final SettingValue<Side> SIDE = FILE.choice("noteSide", Side.LEFT);
@@ -28,6 +31,9 @@ public final class Config {
     public static final SettingValue<Boolean> BUILDING = FILE.toggle("noteBuilding", true);
     /** Whether the book shows schematics in 3D. */
     public static final SettingValue<Boolean> MODEL = FILE.toggle("schematicModel", true);
+    public static final SettingValue<Picker> PICKER = FILE.choice("filePicker", Picker.GAME);
+    /** Where the player was the last time they have chosen files, not a setting. */
+    public static final SettingValue<String> IMPORT_FOLDER = FILE.text("importFolder", "");
     /** Whether files can be dragged into the window. */
     public static final SettingValue<Boolean> DROP = FILE.toggle("dropFiles", true);
     /** Whether it starts at the side with the entrance. */

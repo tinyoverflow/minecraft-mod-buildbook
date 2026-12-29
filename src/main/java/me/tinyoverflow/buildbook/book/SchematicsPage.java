@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import me.tinyoverflow.bookbinder.api.Area;
@@ -27,12 +28,11 @@ import me.tinyoverflow.bookbinder.api.widget.TextInput;
 import me.tinyoverflow.bookbinder.api.widget.TreeView;
 import me.tinyoverflow.bookbinder.api.xml.XmlPage;
 import me.tinyoverflow.buildbook.Buildbook;
-import me.tinyoverflow.buildbook.ItemIds;
 import me.tinyoverflow.buildbook.Numbers;
 import me.tinyoverflow.buildbook.Session;
+import me.tinyoverflow.buildbook.book.OpenSchematic.Material;
 import me.tinyoverflow.buildbook.book.SchematicTree.Node;
 import me.tinyoverflow.buildbook.preview.SchematicModel;
-import me.tinyoverflow.buildbook.schematic.Schematic;
 import me.tinyoverflow.buildbook.schematic.SchematicFiles;
 import me.tinyoverflow.buildbook.schematic.SchematicFiles.Entry;
 import me.tinyoverflow.buildbook.schematic.SchematicInfo;
@@ -44,31 +44,17 @@ import me.tinyoverflow.buildbook.store.MovedFiles;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /** All files with a schematic and their folders, and what is in one of them. */
 public final class SchematicsPage {
     /** Milliseconds between two looks into the folder, because the player can also change it outside of the game. */
     private static final long INTERVAL = 2000;
-    /** Exactly from a corner. */
-    private static final double TURN = 45;
-    /** A little from the side, otherwise it would look flat. */
-    private static final double TURN_FRONT = 30;
     /** In one row of slots. */
     private static final int SLOTS = 8;
 
     /** One line about the file. */
     public record Fact(Component name, String value) {}
-
-    public record Material(String item, int count) {
-        public ItemStack getIcon() { return ItemIds.icon(item); }
-        public Component getName() { return ItemIds.name(item); }
-        public String getShort() { return Numbers.compact(count); }
-        public String getAmount() { return Numbers.format(count); }
-    }
-
-    private record Read(Schematic schematic, SchematicInfo info) {}
 
     // The player finds the page as they have left it.
     private static final Set<Node> OPEN = new HashSet<>();
@@ -91,9 +77,11 @@ public final class SchematicsPage {
 
     /** The file that was read last, or is read right now. */
     private Entry read;
-    private CompletableFuture<Read> reading;
-    private SchematicModel model;
-    private List<Material> materials = List.of();
+    /** Null without a file. */
+    private OpenSchematic opened;
+    /** For the note where the player chooses files. */
+    private OpenSchematic previewed;
+    private Path previewedFile;
 
     SchematicsPage(BuildScreen book) {
         this.book = book;
@@ -185,12 +173,17 @@ public final class SchematicsPage {
         return entry == null ? "" : entry.folder() ? entry.path() : SchematicFiles.folderOf(entry.path());
     }
 
-    public void choose() {
+    /**
+     * With the window of the system.
+     *
+     * @param failed called if the system has none
+     */
+    void choose(Runnable failed) {
         FileChooser.of(files -> {
             // The player could have closed the book meanwhile, but still wants the files.
             if (Minecraft.getInstance().gui.screen() instanceof BuildScreen open) open.schematics.add(files);
             else add(files);
-        }).withEndings(Component.translatable("buildbook.schematics"), SchematicReader.ENDINGS).withMany().onFailed(this::openFolder).show();
+        }).withEndings(Component.translatable("buildbook.schematics"), SchematicReader.ENDINGS).withMany().onFailed(failed).show();
     }
 
     /** Copies files and folders from outside of the game. */
@@ -307,37 +300,42 @@ public final class SchematicsPage {
         var entry = getSelected();
         if (entry == null || entry.folder()) entry = null;
         if (entry == null ? read == null : entry.equals(read)) return;
-        close();
+        if (opened != null) opened.close();
         read = entry;
-        materials = List.of();
-        reading = entry == null ? null : SchematicFiles.read(entry.path()).thenApplyAsync(it -> new Read(it, SchematicInfo.of(it)), Util.backgroundExecutor());
+        opened = entry == null ? null : new OpenSchematic(SchematicFiles.read(entry.path()));
     }
 
-    /** Null while it is read, and if it cannot be read. */
-    private Read getRead() {
+    /** Null without a file. */
+    private OpenSchematic getOpened() {
         read();
-        if (reading == null || !reading.isDone() || reading.isCompletedExceptionally()) return null;
-        var now = reading.join();
-        if (materials.isEmpty()) materials = now.info.materials().stream().map(it -> new Material(it.item(), it.count())).toList();
-        return now;
+        return opened;
     }
 
-    public boolean isLoaded() { return getRead() != null && !materials.isEmpty(); }
-    private boolean isBroken() {
-        read();
-        return reading != null && reading.isCompletedExceptionally();
+    private SchematicInfo getInfo() { return getOpened() == null ? null : opened.getInfo(); }
+
+    /** What the player has clicked in the note where they choose files. */
+    OpenSchematic preview(Path file) {
+        if (!Objects.equals(file, previewedFile)) {
+            if (previewed != null) previewed.close();
+            previewedFile = file;
+            previewed = file == null ? null : new OpenSchematic(SchematicFiles.readOutside(file));
+        }
+        return previewed;
     }
+
+    public boolean isLoaded() { return !getMaterials().isEmpty(); }
+    private boolean isBroken() { return getOpened() != null && opened.isBroken(); }
 
     public List<Fact> getFacts() {
         var entry = getSelected();
         if (entry == null) return List.of();
         if (entry.folder()) return List.of(fact("inside", Numbers.format(SchematicTree.countFiles(getFiles(), entry.path()))));
         var facts = new ArrayList<Fact>();
-        var now = getRead();
-        if (now != null) {
-            facts.add(fact("size", now.info.width() + " × " + now.info.height() + " × " + now.info.depth()));
-            facts.add(fact("blocks", Numbers.format(now.info.blocks())));
-            facts.add(fact("materials", Numbers.format(now.info.materials().size())));
+        var info = getInfo();
+        if (info != null) {
+            facts.add(fact("size", info.width() + " × " + info.height() + " × " + info.depth()));
+            facts.add(fact("blocks", Numbers.format(info.blocks())));
+            facts.add(fact("materials", Numbers.format(info.materials().size())));
         }
         facts.add(fact("file", entry.path().substring(entry.path().lastIndexOf('.') + 1) + ", " + Numbers.size(entry.size())));
         facts.add(fact("date", Numbers.date(entry.modified())));
@@ -346,36 +344,21 @@ public final class SchematicsPage {
 
     private static Fact fact(String name, String value) { return new Fact(Component.translatable("buildbook.schematics.fact." + name), value); }
 
-    public List<Material> getMaterials() { return materials; }
-    public List<Material> getMost() { return materials.subList(0, Math.min(SLOTS, materials.size())); }
+    public List<Material> getMaterials() { return getInfo() == null ? List.of() : opened.getMaterials(); }
+    public List<Material> getMost() { return getMaterials().subList(0, Math.min(SLOTS, getMaterials().size())); }
 
     /** Also for the text that says why there is nothing to see. */
     public boolean isViewShown() { return isFile() && (Config.MODEL.get() || isBroken()); }
 
     /** Null if there is nothing to show. */
-    public SchematicModel getModel() {
-        var now = Config.MODEL.get() ? getRead() : null;
-        if (model == null && now != null && SchematicModel.fits(now.schematic)) model = SchematicModel.of(now.schematic);
-        return model;
-    }
-
+    public SchematicModel getModel() { return getOpened() == null ? null : opened.getModel(); }
     /** From where the model is seen first, in degrees. */
-    public double getViewTurn() {
-        var now = Config.MODEL_FRONT.get() ? getRead() : null;
-        return now == null || now.info.front() == null ? TURN : now.info.front().toYRot() + TURN_FRONT;
-    }
+    public double getViewTurn() { return getOpened() == null ? 0 : opened.getTurn(); }
+    public Component getViewText() { return getOpened() == null ? Component.empty() : opened.getText(); }
 
-    public Component getViewText() {
-        if (isBroken()) return Component.translatable("buildbook.schematics.unreadable");
-        var now = getRead();
-        if (now == null) return Component.translatable("buildbook.schematics.reading");
-        return SchematicModel.fits(now.schematic) ? Component.empty() : Component.translatable("buildbook.schematics.large");
-    }
-
-    public boolean isPlaceable() { return Session.getNotebook() != null && getRead() != null; }
+    public boolean isPlaceable() { return Session.getNotebook() != null && getInfo() != null; }
     public void place() {
-        var now = getRead();
-        if (now != null) SitePicker.placeNew(read.path(), now.schematic);
+        if (getInfo() != null) SitePicker.placeNew(read.path(), opened.getSchematic());
     }
 
     /** Only folders without anything in them. */
@@ -410,7 +393,7 @@ public final class SchematicsPage {
 
     /** Frees the memory of the graphics card. The model is made again as soon as it is needed. */
     void close() {
-        if (model != null) model.close();
-        model = null;
+        if (opened != null) opened.close();
+        preview(null);
     }
 }

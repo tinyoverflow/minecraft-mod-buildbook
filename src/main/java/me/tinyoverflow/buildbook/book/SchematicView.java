@@ -8,6 +8,7 @@ import me.tinyoverflow.bookbinder.api.Animations;
 import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.BookIcon;
 import me.tinyoverflow.bookbinder.api.Pen;
+import me.tinyoverflow.bookbinder.api.TextLayout;
 import me.tinyoverflow.bookbinder.api.widget.BookWidget;
 import me.tinyoverflow.bookbinder.api.widget.IconButton;
 import me.tinyoverflow.bookbinder.api.widget.Length;
@@ -17,6 +18,7 @@ import net.minecraft.util.Util;
 
 /** A schematic in 3D. The mouse turns it, the wheel zooms, and a button in the corner takes both back. */
 public final class SchematicView extends BookWidget {
+    private static final int LINE = 10;
     private static final double TILT = 30;
     private static final double PER_PIXEL = 2;
     private static final double ZOOM_STEP = 1.2;
@@ -142,7 +144,9 @@ public final class SchematicView extends BookWidget {
         Area area = getArea();
         if (area.w() <= 0 || area.h() <= 0) return;
         if (now == null) {
-            pen.textCenter(text.get().getString(), area.x() + area.w() / 2, area.y() + area.h() / 2 - 4, pen.getColors().muted());
+            var lines = TextLayout.wrap(text.get().getString(), area.w(), pen::measure);
+            int y = area.y() + area.h() / 2 - lines.size() * LINE / 2;
+            for (int i = 0; i < lines.size(); i++) pen.textCenter(lines.get(i), area.x() + area.w() / 2, y + i * LINE, pen.getColors().muted());
             return;
         }
         now.draw(pen.getGraphics(), area.x(), area.y(), area.w(), area.h(), turn, tilt, FILLED * zoom * now.fit(area.w(), area.h(), tilt));

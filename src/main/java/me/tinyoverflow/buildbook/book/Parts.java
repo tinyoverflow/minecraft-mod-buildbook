@@ -23,6 +23,7 @@ public final class Parts {
         add("project_icon", Element.widget("The icon of a project. A click changes it.", a -> new IconChoice(() -> (Project) a.value("Project").get())).with(project));
         add("site_button", Element.widget("Chooses where a project is built.", a -> new SiteButton(() -> (Project) a.value("Project").get())).with(project));
         add("save_button", Element.widget("Makes a schematic of something in the world.", a -> new SaveButton()));
+        add("import_button", Element.widget("Adds schematics from outside of the game.", a -> new ImportButton((SchematicsPage) a.value("Page").get())).with(Attribute.value("Page", "The SchematicsPage.").required()));
         add("move_button", Element.widget("Puts a schematic into another folder.", a -> SchematicsPage.moveButton((SchematicsPage) a.value("Page").get())).with(Attribute.value("Page", "The SchematicsPage.").required()));
         add("schematic_view", Element.widget("A schematic in 3D. The player can turn it and zoom in.", a -> new SchematicView(() -> (SchematicModel) a.value("Model").get(), a.text("Text"), a.decimal("Turn")))
             .with(Attribute.value("Model", "The SchematicModel, or null.").required(), Attribute.text("Text", "Shown without a model.").required(), Attribute.decimal("Turn", "From where a new model is seen first, in degrees. 0 is the south, 90 the west.").required()));

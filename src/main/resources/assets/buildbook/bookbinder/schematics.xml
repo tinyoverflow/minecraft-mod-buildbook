@@ -7,15 +7,13 @@
                 <SortField Name="{Text buildbook.schematics.sort.date}" Descending="True"/>
             </SearchField>
             <my:save_button Name="save"/>
-            <IconButton Name="add" Icon="Plus" Tooltip="{Text buildbook.schematics.add}" Click="{Binding choose}"/>
+            <IconButton Name="create" Icon="New_folder" Tooltip="{Text buildbook.schematics.folder.new}" Click="{Binding createFolder}"/>
+            <my:import_button Name="add" Page="{Binding .}"/>
         </Row>
         <TreeView Name="list" Items="{Binding roots}" Selected="{Binding node}" Open="{Binding open}" Moved="{Binding drag}" Query="{Binding query}" Height="*"
                   EmptyTitle="{Binding noneTitle}" EmptyText="{Binding noneText}">
             <Node Title="{Binding name}" Children="{Binding children}" Branch="{Binding folder}" Icon="Cube" BranchIcon="Folder" Number="{Binding count}"/>
         </TreeView>
-        <Row Gap="3">
-            <TextButton Name="open" Text="{Text buildbook.schematics.open}" Icon="Open" Click="{Binding openFolder}" Width="*"/>
-            <IconButton Name="create" Icon="New_folder" Tooltip="{Text buildbook.schematics.folder.new}" Click="{Binding createFolder}"/>
-        </Row>
+        <TextButton Name="open" Text="{Text buildbook.schematics.open}" Icon="Open" Click="{Binding openFolder}" Width="*"/>
     </Column>
 </Page>

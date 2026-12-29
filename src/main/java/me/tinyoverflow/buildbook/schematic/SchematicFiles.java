@@ -318,6 +318,18 @@ public final class SchematicFiles {
         }, Util.backgroundExecutor());
     }
 
+    /** The same for a file that is not in the folder. It is not kept. */
+    public static CompletableFuture<Schematic> readOutside(Path file) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return SchematicReader.read(file);
+            } catch (IOException e) {
+                Buildbook.LOGGER.warn("The schematic {} cannot be read", file.getFileName(), e);
+                throw new UncheckedIOException(e);
+            }
+        }, Util.backgroundExecutor());
+    }
+
     /**
      * In the background.
      *

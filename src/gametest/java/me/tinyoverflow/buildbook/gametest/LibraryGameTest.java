@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,10 +15,14 @@ import java.util.Map;
 import java.util.stream.Stream;
 import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.Design;
+import me.tinyoverflow.bookbinder.api.widget.BookWidget;
+import me.tinyoverflow.bookbinder.api.widget.EntryView;
+import me.tinyoverflow.bookbinder.api.widget.TextButton;
 import me.tinyoverflow.bookbinder.api.widget.TreeView;
 import me.tinyoverflow.bookbinder.internal.selection.SelectionTool;
 import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.book.BuildScreen;
+import me.tinyoverflow.buildbook.book.ImportButton;
 import me.tinyoverflow.buildbook.book.SchematicTree;
 import me.tinyoverflow.buildbook.book.SchematicView;
 import me.tinyoverflow.buildbook.core.Site;
@@ -49,6 +54,8 @@ public final class LibraryGameTest implements FabricClientGameTest {
             others(player);
             place(player);
             arrange(player);
+            drag(player);
+            choose(player);
             delete(player);
             drop(player);
         } finally {
@@ -274,6 +281,89 @@ public final class LibraryGameTest implements FabricClientGameTest {
         player.press(InputConstants.KEY_RETURN);
         check(planned(player).equals("Stadt/Häuser/Haus am See.nbt"), "The project does not follow the folder: " + planned(player));
         check(player.get(client -> SchematicFiles.exists(planned())), "The file is not there");
+    }
+
+    private static void drag(Player player, String path, String target) {
+        var input = player.context().getInput();
+        var areas = Stream.of(path, target).map(it -> player.get(client -> {
+            var tree = tree(client.gui.screen());
+            return tree.getEntryArea(tree.getEntries().stream().filter(node -> node.getPath().equals(it)).findFirst().orElseThrow());
+        })).toList();
+        player.point(areas.getFirst());
+        input.holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        player.point(areas.getFirst().getCenterX() + 8, areas.getFirst().getCenterY());
+        player.point(areas.getLast());
+        player.context().waitTicks(2);
+        player.context().takeScreenshot("library-drag");
+        input.releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        player.context().waitTicks(5);
+    }
+
+    /** Into another folder and back, the project follows. */
+    private static void drag(Player player) {
+        open(player, "Stadt", true);
+        drag(player, "Stadt/Häuser", "Schiffe");
+        check(selected(player).equals("Schiffe/Häuser") && planned(player).equals("Schiffe/Häuser/Haus am See.nbt"), "Dragged: " + selected(player) + " " + planned(player));
+        drag(player, "Schiffe/Häuser", "Stadt");
+        check(planned(player).equals("Stadt/Häuser/Haus am See.nbt"), "Dragged back: " + planned(player));
+        open(player, "Schiffe", true);
+        drag(player, "Schiffe/Burg.nbt", "Kaputt.litematic");
+        check(selected(player).equals("Burg.nbt"), "Out of the folder: " + selected(player));
+        drag(player, "Burg.nbt", "Schiffe");
+        open(player, "Stadt", false);
+    }
+
+    private static void open(Player player, String folder, boolean open) {
+        if (rows(player).stream().anyMatch(it -> it.startsWith(folder + "/")) != open) click(player, folder);
+    }
+
+    private static List<BookWidget> all(BookWidget widget) {
+        return Stream.concat(Stream.of(widget), widget.getChildren().stream().flatMap(it -> all(it).stream())).toList();
+    }
+
+    /** With the note in the book. */
+    private static void choose(Player player) {
+        var context = player.context();
+        var downloads = SchematicFiles.getFolder().resolveSibling("Heruntergeladen");
+        try {
+            Files.createDirectories(downloads);
+            Files.copy(SchematicFiles.getFolder().resolve("Stadt/Häuser/Haus am See.nbt"), downloads.resolve("Landhaus.nbt"), StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(SchematicFiles.getFolder().resolve("Schiffe/Burg.nbt"), downloads.resolve("Wasserburg.nbt"), StandardCopyOption.REPLACE_EXISTING);
+            Files.writeString(downloads.resolve("Kaputt.schem"), "?");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        player.run(client -> Config.IMPORT_FOLDER.set(downloads.toString()));
+        click(player, "Kaputt.litematic");
+        player.click(it -> it.schematics.left, "add");
+        var picker = ((ImportButton) player.widget(it -> it.schematics.left, "add")).getPicker();
+        context.waitFor(client -> picker.getFolder() != null);
+        context.waitTicks(20);
+        player.away();
+        context.takeScreenshot("library-import-empty");
+        for (String name : List.of("Kaputt.schem", "Wasserburg.nbt", "Landhaus.nbt")) {
+            var area = player.get(client -> {
+                var list = (EntryView<?>) all(picker.getOverlay()).stream().filter(EntryView.class::isInstance).filter(it -> it.getArea().x() > 130).findFirst().orElseThrow();
+                return rowOf(list, name);
+            });
+            // At the left edge there is the box for choosing several.
+            player.click(name.startsWith("K") ? area : new Area(area.x(), area.y(), 14, area.h()));
+            context.waitTicks(name.startsWith("W") ? 60 : 30);
+            player.away();
+            context.takeScreenshot("library-import-" + name.substring(0, name.indexOf('.')).toLowerCase(java.util.Locale.ROOT));
+        }
+        player.run(client -> check(picker.getChosen().size() == 2, "Chosen: " + picker.getChosen()));
+        var buttons = player.get(client -> all(picker.getOverlay()).stream().filter(TextButton.class::isInstance).toList());
+        player.click(player.area(buttons.getLast()));
+        context.waitTicks(20);
+        check(rows(player).containsAll(List.of("Landhaus.nbt", "Wasserburg.nbt")), "Imported: " + rows(player));
+        player.away();
+        context.takeScreenshot("library-imported");
+        check(player.get(client -> Config.PICKER.get()) == Config.Picker.GAME, "The setting has changed");
+    }
+
+    private static <T> Area rowOf(EntryView<T> list, String name) {
+        return list.getEntryArea(list.getEntries().stream().filter(it -> it.toString().contains("name=" + name)).findFirst().orElseThrow());
     }
 
     private static String planned() { return ((Site.Plan) Session.getNotebook().getProjects().getLast().getSite()).getDrawing().file(); }
