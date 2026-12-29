@@ -240,6 +240,8 @@
   "buildbook.settings.ghosts.placing.description": "While you choose a place, you see all schematics completely. That makes it easier to put several buildings next to each other.",
   "buildbook.settings.trims": "Leave out empty space",
   "buildbook.settings.trims.description": "When you save a building as a schematic, empty space around it is cut off.",
+  "buildbook.settings.saveFittings": "Save the decoration too",
+  "buildbook.settings.saveFittings.description": "Texts on signs, frames, paintings and armor stands become part of the schematic.",
   "buildbook.settings.model": "3D preview in the book",
   "buildbook.settings.model.description": "Shows schematics in the book as a model that you can turn.",
   "buildbook.settings.built": "Report finished projects",

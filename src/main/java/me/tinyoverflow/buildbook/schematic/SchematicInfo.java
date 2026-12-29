@@ -37,6 +37,7 @@ public record SchematicInfo(int width, int height, int depth, long blocks, List<
         }
         var items = new HashMap<String, Integer>();
         states.forEach((state, count) -> BlockItems.of(state).items().forEach((item, each) -> items.merge(item, each * count[0], Integer::sum)));
+        for (Fitting it : schematic.getFittings()) it.items().items().forEach((item, count) -> items.merge(item, count, Integer::sum));
         var materials = items.entrySet().stream().map(it -> new Material(it.getKey(), it.getValue()))
             .sorted(Comparator.comparingInt(Material::count).reversed().thenComparing(Material::item)).toList();
         return new SchematicInfo(schematic.getWidth(), schematic.getHeight(), schematic.getDepth(), blocks, materials);

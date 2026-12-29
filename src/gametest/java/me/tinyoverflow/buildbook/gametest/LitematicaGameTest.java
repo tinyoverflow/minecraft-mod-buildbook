@@ -46,7 +46,7 @@ public final class LitematicaGameTest implements FabricClientGameTest {
             build(command, -3, 5, "east");
             context.waitTicks(10);
             player.run(client -> {
-                var capture = Capture.of(client.level, BlockBox.between(-3, FLOOR, 5, 1, FLOOR + 1, 6));
+                var capture = Capture.of(client.level, BlockBox.between(-3, FLOOR, 5, 1, FLOOR + 1, 6), true);
                 Placements.compare(client.level, SchematicFiles.save("Für Litematica", capture, true).join());
             });
             var placement = player.get(client -> Placements.place(client.level, ORIGIN, ORIGIN.offset(4, 1, 1), "Haus am See"));

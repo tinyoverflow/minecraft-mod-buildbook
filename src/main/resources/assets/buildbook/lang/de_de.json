@@ -240,6 +240,8 @@
   "buildbook.settings.ghosts.placing.description": "Solange du einen Platz auswählst, siehst du alle Baupläne vollständig. So passen mehrere Gebäude leichter zusammen.",
   "buildbook.settings.trims": "Leeren Rand weglassen",
   "buildbook.settings.trims.description": "Speicherst du ein Bauwerk als Bauplan, wird leerer Platz darum herum abgeschnitten.",
+  "buildbook.settings.saveFittings": "Einrichtung mitspeichern",
+  "buildbook.settings.saveFittings.description": "Schildertexte, Rahmen, Bilder und Rüstungsständer kommen mit in den Bauplan.",
   "buildbook.settings.model": "3D-Vorschau im Buch",
   "buildbook.settings.model.description": "Zeigt Baupläne im Buch als drehbares Modell.",
   "buildbook.settings.built": "Fertige Vorhaben melden",

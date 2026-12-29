@@ -2,17 +2,21 @@ package me.tinyoverflow.buildbook.schematic;
 
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** The blocks of a building. Its lower north-western corner is at 0, 0, 0. Everything that was not set is air. */
+/** The blocks of a building, and what hangs and stands in it. Its lower north-western corner is at 0, 0, 0. Everything that was not set is air. */
 public final class Schematic {
     private static final int LARGEST_PALETTE = 0xffff;
+    /** Each one is drawn on its own, and a file could have any number of them. */
+    private static final int MOST_FITTINGS = 20_000;
 
     private final int width;
     private final int height;
@@ -21,6 +25,7 @@ public final class Schematic {
     private final Object2IntOpenHashMap<BlockState> ids = new Object2IntOpenHashMap<>();
     /** Only those that are not empty. The keys are those of {@link SectionPos#asLong}, and each number is one of the palette. */
     private final Map<Long, short[]> sections = new HashMap<>();
+    private final List<Fitting> fittings = new ArrayList<>();
 
     public Schematic(int width, int height, int depth) {
         if (width < 1 || height < 1 || depth < 1) throw new IllegalArgumentException("Nothing can be " + width + " x " + height + " x " + depth);
@@ -37,6 +42,18 @@ public final class Schematic {
     public List<BlockState> getPalette() { return List.copyOf(palette); }
     /** The keys are those of {@link SectionPos#asLong}. */
     public Set<Long> getSections() { return sections.keySet(); }
+
+    /** Frames, paintings, armor stands and texts on signs. Each one is in one of the sections. */
+    public List<Fitting> getFittings() { return Collections.unmodifiableList(fittings); }
+
+    /** After all blocks. Ignored if it does not belong there. */
+    void add(Fitting fitting) {
+        var pos = fitting.pos();
+        if (pos.getX() < 0 || pos.getY() < 0 || pos.getZ() < 0 || pos.getX() >= width || pos.getY() >= height || pos.getZ() >= depth || fittings.size() == MOST_FITTINGS) return;
+        if (fitting.kind() == Fitting.Kind.SIGN && !(get(pos.getX(), pos.getY(), pos.getZ()).getBlock() instanceof SignBlock)) return;
+        sections.computeIfAbsent(SectionPos.asLong(pos), it -> new short[4096]);
+        fittings.add(fitting);
+    }
 
     private static int index(int x, int y, int z) { return (y & 15) << 8 | (z & 15) << 4 | x & 15; }
 

@@ -31,7 +31,7 @@ public final class BuildSaver {
 
     private static void capture(BlockBox box) {
         var client = Minecraft.getInstance();
-        var capture = Capture.of(client.level, box);
+        var capture = Capture.of(client.level, box, Config.SAVE_FITTINGS.get());
         if (capture == null) tell(Component.translatable("buildbook.save.far"), Component.translatable("buildbook.save.far.text"));
         else if (capture.isEmpty()) tell(Component.translatable("buildbook.save.nothing"), Component.translatable("buildbook.save.nothing.text"));
         else client.gui.setScreen(BuildScreen.saving(capture));

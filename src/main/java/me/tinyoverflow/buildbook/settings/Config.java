@@ -42,6 +42,8 @@ public final class Config {
     public static final SettingValue<Mark> MARKS = FILE.choice("marks", Mark.VISIBLE);
     /** Whether empty space around a building is left out when it is saved as a schematic. */
     public static final SettingValue<Boolean> SAVE_TRIMS = FILE.toggle("saveTrims", true);
+    /** Whether frames, paintings, armor stands and texts on signs are saved too. */
+    public static final SettingValue<Boolean> SAVE_FITTINGS = FILE.toggle("saveFittings", true);
     /** Whether the list of projects shows those in the archive too. It is changed there. */
     public static final SettingValue<Boolean> ARCHIVED = FILE.toggle("showArchived", false);
 

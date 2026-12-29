@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.regex.Pattern;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
@@ -67,6 +68,15 @@ public final class SchematicWriter {
         return tag;
     }
 
+    private static CompoundTag sign(Fitting sign, Schematic schematic) {
+        var pos = sign.pos();
+        var tag = sign.data().copy();
+        tag.merge(vector(pos.getX(), pos.getY(), pos.getZ()));
+        boolean hanging = BuiltInRegistries.BLOCK.getKey(schematic.get(pos.getX(), pos.getY(), pos.getZ()).getBlock()).getPath().endsWith("hanging_sign");
+        tag.putString("id", hanging ? "minecraft:hanging_sign" : "minecraft:sign");
+        return tag;
+    }
+
     static CompoundTag toTag(String name, Schematic schematic) {
         int width = schematic.getWidth();
         int height = schematic.getHeight();
@@ -100,7 +110,16 @@ public final class SchematicWriter {
         region.put("BlockStatePalette", palette);
         region.putLongArray("BlockStates", blocks);
         // The game does not tell what is inside of a chest.
-        for (String it : new String[] {"TileEntities", "Entities", "PendingBlockTicks", "PendingFluidTicks"}) region.put(it, new ListTag());
+        var signs = new ListTag();
+        var entities = new ListTag();
+        for (Fitting it : schematic.getFittings()) {
+            if (it.kind() == Fitting.Kind.SIGN) signs.add(sign(it, schematic));
+            else entities.add(it.toEntity());
+        }
+        region.put("TileEntities", signs);
+        region.put("Entities", entities);
+        region.put("PendingBlockTicks", new ListTag());
+        region.put("PendingFluidTicks", new ListTag());
         var regions = new CompoundTag();
         regions.put(name, region);
 
