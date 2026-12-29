@@ -110,8 +110,8 @@ public final class Preview {
             // It is still read, or it comes from what the player has just placed.
             if (known == null || selection != null && Selection.getActive() != selection) return;
             var before = GHOSTS.get(id);
-            int top = Config.GHOST_LAYERS.get() == Config.Layer.ALL || isPlanning() ? Layers.ALL : Sites.getLayer(plan);
             var place = plan.getDrawing().placement();
+            int top = isPlanning() ? Layers.ALL : top(plan);
             var now = show(before, known, place, Sites.getLayers(plan), top == Layers.ALL ? top : top - place.limit().minY());
             var fittings = Sites.getFittings(plan);
             if (now != null && fittings != null) {
@@ -123,6 +123,15 @@ public final class Preview {
             Sites.look(plan);
         });
         Marks.tick(GHOSTS.values());
+    }
+
+    /** The highest layer in the world that can be seen. */
+    private static int top(Site.Plan plan) {
+        int current = Config.GHOST_LAYERS.get() == Config.Layer.ALL ? Layers.ALL : Sites.getLayer(plan);
+        var box = plan.getDrawing().placement().box();
+        // Without the slider, nobody could show the rest again.
+        if (!Config.GHOST_HEIGHT.get() || plan.getHeight() >= box.height()) return current;
+        return Math.min(current, box.minY() + plan.getHeight() - 1);
     }
 
     /** To put several buildings next to each other one has to see all of them completely, no matter what is chosen for the time after that. */

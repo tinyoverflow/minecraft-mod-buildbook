@@ -87,6 +87,10 @@ public abstract sealed class Site {
         /** The lowest layer that is not finished yet. */
         private final Map<Long, Integer> open = new HashMap<>();
         private Fittings fittings = Fittings.NONE;
+        private int height = ALL;
+
+        /** Every layer can be seen. */
+        public static final int ALL = Integer.MAX_VALUE;
 
         /** @param drawing null if it is from another mod */
         public Plan(Place place, UUID id, String name, Drawing drawing) {
@@ -124,6 +128,10 @@ public abstract sealed class Site {
             this.fittings = fittings;
             changed();
         }
+
+        /** How many layers the player wants to see, from the bottom. {@link #ALL} also if the schematic becomes higher. */
+        public int getHeight() { return height; }
+        public void setHeight(int height) { this.height = Math.max(1, height); }
 
         /** Forgets everything else, because the schematic is not there anymore. */
         public void retain(java.util.Set<Long> keys) {

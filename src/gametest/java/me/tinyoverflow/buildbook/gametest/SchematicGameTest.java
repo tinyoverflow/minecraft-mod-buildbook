@@ -494,9 +494,38 @@ public final class SchematicGameTest implements FabricClientGameTest {
         return new BlockPos(layout.worldX(x, z), layout.worldY(y), layout.worldZ(x, z));
     }
 
+    /** The slider of the project hides everything above. */
+    private static void height(Player player) {
+        var context = player.context();
+        player.open();
+        player.tab(BuildScreen.PROJECTS);
+        var row = player.area(player.widget(it -> it.projects.right, "height"));
+        player.click(new me.tinyoverflow.bookbinder.api.Area(row.x() + 8, row.y() + 18, 2, 6));
+        player.run(client -> check(plan().getHeight() == 1, "Not the lowest layer: " + plan().getHeight()));
+        context.getInput().scroll(1);
+        context.waitTicks(5);
+        context.waitFor(client -> Preview.isReady());
+        player.run(client -> check(plan().getHeight() == 2, "The wheel leads to " + plan().getHeight()));
+        player.away();
+        context.takeScreenshot("schematic-height-book");
+        player.close();
+        context.waitTicks(5);
+        context.takeScreenshot("schematic-height");
+        player.open();
+        player.tab(BuildScreen.PROJECTS);
+        player.click(new me.tinyoverflow.bookbinder.api.Area(row.x() + row.w() - 10, row.y() + 18, 2, 6));
+        player.away();
+        context.takeScreenshot("schematic-height-all");
+        player.run(client -> check(plan().getHeight() == Site.Plan.ALL, "Not everything: " + plan().getHeight()));
+        player.close();
+        context.waitTicks(5);
+        context.waitFor(client -> Preview.isReady());
+    }
+
     /** One after the other from the bottom to the top, and a message at the end. */
     private static void layers(Player player, java.util.function.Consumer<String> run) {
         var context = player.context();
+        height(player);
         player.run(client -> Config.GHOST_LAYERS.set(Config.Layer.CURRENT));
         check(layer(player) == 0, "Layer " + layer(player));
         for (int y = 0; y < 4; y++) {

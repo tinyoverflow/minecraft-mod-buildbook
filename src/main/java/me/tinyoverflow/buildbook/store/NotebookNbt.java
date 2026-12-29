@@ -158,6 +158,7 @@ public final class NotebookNbt {
             tag.putIntArray("box", write(placement.box()));
             tag.putIntArray("limit", write(placement.limit()));
             tag.putInt("turns", placement.turns());
+            if (site.getHeight() != Site.Plan.ALL) tag.putInt("height", site.getHeight());
         }
         var sections = new ListTag();
         site.getSections().forEach((key, tally) -> {
@@ -177,6 +178,7 @@ public final class NotebookNbt {
     private static Site.Plan readPlan(CompoundTag tag) {
         var drawing = tag.getString("file").map(it -> new Site.Drawing(it, new Placement(readBox(tag, "box"), readBox(tag, "limit"), tag.getIntOr("turns", 0)))).orElse(null);
         var site = new Site.Plan(readPlace(tag), UUID.fromString(tag.getString("id").orElseThrow()), tag.getString("name").orElseThrow(), drawing);
+        site.setHeight(tag.getIntOr("height", Site.Plan.ALL));
         for (CompoundTag entry : tags(tag, "sections")) site.put(entry.getLong("key").orElseThrow(), readTally(entry.getCompoundOrEmpty("tally")), entry.getInt("open").orElse(null));
         site.setFittings(new Site.Fittings(BitSet.valueOf(tag.getByteArray("fittings").orElse(new byte[0])), readTally(tag.getCompoundOrEmpty("fitted"))));
         return site;

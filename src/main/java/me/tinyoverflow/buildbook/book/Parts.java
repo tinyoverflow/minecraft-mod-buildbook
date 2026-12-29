@@ -31,6 +31,7 @@ public final class Parts {
         add("material_row", Element.widget("A material in a list.", a -> new MaterialRow((MaterialEntry) a.value("Material").get(), a.text("Query")))
             .with(Attribute.value("Material", "The MaterialEntry.").required(), Attribute.text("Query", "What was searched for.")));
         add("legend", Element.widget("What the colors of the bars mean, with their amounts.", a -> new Legend(a.value("Of"))).with(Attribute.value("Of", "A Project or a MaterialEntry.").required()));
+        add("height_row", Element.widget("How much of the schematic of a project can be seen, from the bottom.", a -> HeightRow.of(() -> (Project) a.value("Project").get())).with(project));
         add("containers", Element.widget("Where an item is stored. Empty without Stashbook.", a -> new Containers(a.item("Item"))).with(Attribute.item("Item", "The item.").required()));
         add("remove", Element.widget("Removes something after a question.", a -> new RemoveButton(a.text("Tooltip"), a.text("Question"), a.text("Explanation"), a.text("Confirm"), a.command("Click"), a.flag("Enabled"), a.flag("Small").getAsBoolean()))
             .with(Attribute.text("Tooltip", "What it does.").required(), Attribute.text("Question", "The heading of the note.").required(), Attribute.text("Explanation", "What will happen."), Attribute.text("Confirm", "The button on the note.").required(),
