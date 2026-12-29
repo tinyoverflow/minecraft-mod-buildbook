@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.BookInfo;
@@ -13,6 +14,7 @@ import me.tinyoverflow.bookbinder.api.SegmentedBar;
 import me.tinyoverflow.bookbinder.api.UpdateSource;
 import me.tinyoverflow.bookbinder.api.settings.Setting;
 import me.tinyoverflow.bookbinder.api.settings.SettingValue;
+import me.tinyoverflow.bookbinder.api.settings.SettingsCategory;
 import me.tinyoverflow.bookbinder.api.settings.SettingsChapter;
 import me.tinyoverflow.bookbinder.api.widget.BookWidget;
 import me.tinyoverflow.bookbinder.api.widget.Length;
@@ -29,36 +31,57 @@ public final class BuildbookSettings implements BookbinderMod {
     }
 
     private static <E extends Enum<E>> Setting<E> choice(String key, SettingValue<E> value) {
-        return Setting.choice(text(key), List.of(value.getDefault().getDeclaringClass().getEnumConstants()), it -> text(key + "." + it.name().toLowerCase(Locale.ROOT)), value);
+        return Setting.choice(text(key), List.of(value.getDefault().getDeclaringClass().getEnumConstants()), it -> text(key + "." + lower(it)), value)
+            .setDescription(it -> text(key + "." + lower(it) + ".description"));
     }
 
+    private static Setting<Boolean> toggle(String key, SettingValue<Boolean> value) {
+        return Setting.toggle(text(key), value).setDescription(text(key + ".description"));
+    }
+
+    private static String lower(Enum<?> value) { return value.name().toLowerCase(Locale.ROOT); }
+
+    private static SettingsCategory category(SettingsChapter chapter, String group, String key) {
+        return chapter.addCategory(key, text(key)).setGroup(text("group." + group)).setDescription(text(key + ".description"));
+    }
+
+    /** In the same order as in Pulseline: what matters most, how things look, what happens in the world, and then files. */
     @Override
     public SettingsChapter createSettings() {
+        BooleanSupplier note = () -> Config.NOTE.get() != Config.Note.OFF;
         var chapter = new SettingsChapter();
-        chapter.addCategory("note", text("note.category")).setDescription(text("note.category.description"))
-            .add(choice("note", Config.NOTE).setDescription(it -> text("note." + it.name().toLowerCase(Locale.ROOT) + ".description")).setPreview(Preview::new),
-                choice("side", Config.SIDE).setDescription(text("side.description")).setVisible(() -> Config.NOTE.get() != Config.Note.OFF),
-                Setting.toggle(text("building"), Config.BUILDING).setDescription(text("building.description")).setVisible(() -> Config.NOTE.get() != Config.Note.OFF));
-        chapter.addCategory("site", text("site")).setDescription(text("site.description"))
-            .add(Setting.toggle(text("camera"), Config.CAMERA).setDescription(text("camera.description")),
-                Setting.toggle(text("ghost"), Config.GHOST).setDescription(text("ghost.description")),
-                choice("ghosts", Config.GHOSTS).setDescription(it -> text("ghosts." + it.name().toLowerCase(Locale.ROOT) + ".description")).setVisible(Config.GHOST::get),
-                choice("layers", Config.GHOST_LAYERS).setDescription(it -> text("layers." + it.name().toLowerCase(Locale.ROOT) + ".description")).setVisible(Config.GHOST::get),
-                Setting.toggle(text("wrong"), Config.GHOST_WRONG).setDescription(text("wrong.description")).setVisible(Config.GHOST::get),
-                choice("marks", Config.MARKS).setDescription(it -> text("marks." + it.name().toLowerCase(Locale.ROOT) + ".description")).setVisible(Config.GHOST::get),
-                Setting.toggle(text("ghosts.placing"), Config.GHOSTS_PLACING).setDescription(text("ghosts.placing.description")),
-                Setting.toggle(text("fittings"), Config.FITTINGS).setDescription(text("fittings.description")),
-                Setting.toggle(text("signs"), Config.SIGNS).setDescription(text("signs.description")).setVisible(Config.FITTINGS::get),
-                Setting.toggle(text("signFill"), Config.SIGN_FILL).setDescription(text("signFill.description")).setVisible(Config.FITTINGS::get),
-                Setting.toggle(text("paintings"), Config.PAINTINGS).setDescription(text("paintings.description")).setVisible(Config.FITTINGS::get),
-                choice("picker", Config.PICKER).setDescription(it -> text("picker." + it.name().toLowerCase(Locale.ROOT) + ".description")),
-                Setting.toggle(text("drop"), Config.DROP).setDescription(text("drop.description")),
-                choice("format", Config.SAVE_FORMAT).setDescription(it -> text("format." + it.name().toLowerCase(Locale.ROOT) + ".description")),
-                Setting.toggle(text("trims"), Config.SAVE_TRIMS).setDescription(text("trims.description")),
-                Setting.toggle(text("saveFittings"), Config.SAVE_FITTINGS).setDescription(text("saveFittings.description")),
-                Setting.toggle(text("model"), Config.MODEL).setDescription(text("model.description")),
-                Setting.toggle(text("front"), Config.MODEL_FRONT).setDescription(text("front.description")).setVisible(Config.MODEL::get),
-                Setting.toggle(text("built"), Config.BUILT).setDescription(text("built.description")));
+        chapter.addCategory("general", text("general")).setDescription(text("general.description")).add(
+            toggle("camera", Config.CAMERA),
+            toggle("built", Config.BUILT));
+
+        category(chapter, "look", "list").setPreview(() -> new Preview(Config.NOTE::get)).add(
+            choice("note", Config.NOTE).setPreview(Preview::new),
+            choice("side", Config.SIDE).setDescription(text("side.description")).setVisible(note),
+            toggle("building", Config.BUILDING).setVisible(note));
+        category(chapter, "look", "book").add(
+            toggle("model", Config.MODEL),
+            toggle("front", Config.MODEL_FRONT).setVisible(Config.MODEL::get));
+
+        category(chapter, "world", "schematics").add(
+            toggle("ghost", Config.GHOST),
+            choice("ghosts", Config.GHOSTS).setVisible(Config.GHOST::get),
+            choice("layers", Config.GHOST_LAYERS).setVisible(Config.GHOST::get),
+            toggle("placing", Config.GHOSTS_PLACING));
+        category(chapter, "world", "mistakes").setVisible(Config.GHOST::get).add(
+            toggle("wrong", Config.GHOST_WRONG),
+            choice("marks", Config.MARKS));
+        category(chapter, "world", "decoration").add(
+            toggle("fittings", Config.FITTINGS),
+            toggle("signs", Config.SIGNS).setVisible(Config.FITTINGS::get),
+            toggle("signFill", Config.SIGN_FILL).setVisible(Config.FITTINGS::get),
+            toggle("paintings", Config.PAINTINGS).setVisible(Config.FITTINGS::get));
+
+        category(chapter, "files", "import").add(
+            toggle("drop", Config.DROP));
+        category(chapter, "files", "save").add(
+            choice("format", Config.SAVE_FORMAT),
+            toggle("trims", Config.SAVE_TRIMS),
+            toggle("saveFittings", Config.SAVE_FITTINGS));
         return chapter;
     }
 

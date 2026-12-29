@@ -36,10 +36,12 @@ record Player(ClientGameTestContext context) {
 
     static Project active() { return Session.getNotebook().getActive(); }
 
-    void german() {
+    void german() { language("de_de"); }
+
+    void language(String code) {
         var reload = get(client -> {
-            client.options.languageCode = "de_de";
-            client.getLanguageManager().setSelected("de_de");
+            client.options.languageCode = code;
+            client.getLanguageManager().setSelected(code);
             return client.reloadResourcePacks();
         });
         context.waitFor(client -> reload.isDone() && client.gui.overlay() == null, 1200);

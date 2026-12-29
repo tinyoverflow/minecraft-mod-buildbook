@@ -1,9 +1,7 @@
 package me.tinyoverflow.buildbook.gametest;
 
-import static me.tinyoverflow.buildbook.gametest.Player.active;
-import static me.tinyoverflow.buildbook.gametest.Player.check;
-
 import com.mojang.blaze3d.platform.InputConstants;
+import java.util.List;
 import me.tinyoverflow.bookbinder.api.Design;
 import me.tinyoverflow.bookbinder.internal.BookHeight;
 import me.tinyoverflow.bookbinder.internal.Config;
@@ -13,6 +11,9 @@ import me.tinyoverflow.buildbook.book.BuildScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import static me.tinyoverflow.buildbook.gametest.Player.active;
+import static me.tinyoverflow.buildbook.gametest.Player.check;
+
 
 /** Writes things down, looks for them and changes them in the book. */
 public final class BookGameTest implements FabricClientGameTest {
@@ -200,6 +201,39 @@ public final class BookGameTest implements FabricClientGameTest {
         player.click(player.get(client -> ((BuildScreen) client.gui.screen()).getSettingsTabArea()));
         player.away();
         context.takeScreenshot("settings");
+        // Every category, in both languages, and nothing may be cut off.
+        player.window(1920, 1080, 3);
+        var height = player.get(client -> me.tinyoverflow.bookbinder.internal.Config.get().bookHeight());
+        player.run(client -> me.tinyoverflow.bookbinder.internal.Config.get().setBookHeight(me.tinyoverflow.bookbinder.internal.BookHeight.AUTOMATIC));
+        context.waitTicks(5);
+        for (String language : List.of("en_us", "de_de")) {
+            player.language(language);
+            for (int i = 0; i < 8; i++) {
+                // The groups have titles, but the first category has none.
+                int titles = i == 0 ? 0 : i < 3 ? 1 : i < 6 ? 2 : 3;
+                player.point(60, 59 + 19 * i + 21 * titles);
+                context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+                player.away();
+                context.takeScreenshot("settings-" + language + "-" + i);
+            }
+        }
+        // In this window the book lies between two pixels. The frame of the last entry has to be complete there too.
+        player.run(client -> me.tinyoverflow.bookbinder.internal.Config.get().setBookHeight(me.tinyoverflow.bookbinder.internal.BookHeight.COMPACT));
+        player.window(1280, 729, 3);
+        player.point(100, 120);
+        context.getInput().scroll(-50);
+        context.waitTicks(20);
+        player.point(60, 172);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(10);
+        context.takeScreenshot("settings-last");
+        context.getInput().scroll(50);
+        context.waitTicks(20);
+        player.window(1920, 1080, 3);
+        player.run(client -> me.tinyoverflow.bookbinder.internal.Config.get().setBookHeight(height));
+        context.waitTicks(5);
+        player.point(60, 59 + 19 + 21);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
         // The style, with the preview on the sheet next to the book. It has to fit in every window.
         for (int[] window : new int[][] {{1680, 944, 3}, {1280, 720, 3}, {1920, 1080, 4}, {1280, 720, 2}}) {
             player.window(window[0], window[1], window[2]);
