@@ -24,8 +24,8 @@ public final class SaveGameTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         var player = new Player(context);
         player.german();
-        delete("Mein Turm.litematic");
-        delete("Mein Turm (2).litematic");
+        delete("Mein Turm.schem");
+        delete("Mein Turm (2).schem");
         try (var world = context.worldBuilder().create()) {
             player.window(1680, 944, 4);
             player.platform(world);
@@ -106,7 +106,7 @@ public final class SaveGameTest implements FabricClientGameTest {
         player.press(InputConstants.KEY_RETURN);
         player.toast("schematic", "Bauplan gespeichert: Mein Turm");
         context.takeScreenshot("save-done");
-        compare(player, "Mein Turm.litematic", 4);
+        compare(player, "Mein Turm.schem", 4);
         player.close();
     }
 
@@ -134,7 +134,7 @@ public final class SaveGameTest implements FabricClientGameTest {
         player.press(InputConstants.KEY_RETURN);
         player.toast("schematic", "Bauplan gespeichert: Mein Turm (2)");
         player.run(client -> Config.SAVE_TRIMS.set(true));
-        compare(player, "Mein Turm (2).litematic", 8);
+        compare(player, "Mein Turm (2).schem", 8);
         player.close();
     }
 

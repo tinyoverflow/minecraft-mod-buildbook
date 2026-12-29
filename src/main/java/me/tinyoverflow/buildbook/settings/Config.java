@@ -3,6 +3,7 @@ package me.tinyoverflow.buildbook.settings;
 import me.tinyoverflow.bookbinder.api.settings.SettingValue;
 import me.tinyoverflow.bookbinder.api.settings.SettingsFile;
 import me.tinyoverflow.buildbook.Buildbook;
+import me.tinyoverflow.buildbook.schematic.SchematicFormat;
 
 /** What the player has chosen, stored in {@code config/buildbook.json}. */
 public final class Config {
@@ -42,6 +43,7 @@ public final class Config {
     /** Whether blocks that are placed the wrong way around, or are other ones, are red. */
     public static final SettingValue<Boolean> GHOST_WRONG = FILE.toggle("ghostWrong", true);
     public static final SettingValue<Mark> MARKS = FILE.choice("marks", Mark.VISIBLE);
+    public static final SettingValue<SchematicFormat> SAVE_FORMAT = FILE.choice("saveFormat", SchematicFormat.SCHEM);
     /** Whether empty space around a building is left out when it is saved as a schematic. */
     public static final SettingValue<Boolean> SAVE_TRIMS = FILE.toggle("saveTrims", true);
     /** Whether frames, paintings, armor stands and texts on signs are saved too. */

@@ -38,7 +38,7 @@ public final class BuildSaver {
     }
 
     public static void save(String name, Capture capture) {
-        SchematicFiles.save(name, capture, Config.SAVE_TRIMS.get()).whenCompleteAsync((file, error) -> {
+        SchematicFiles.save(name, capture, Config.SAVE_TRIMS.get(), Config.SAVE_FORMAT.get()).whenCompleteAsync((file, error) -> {
             if (error == null) {
                 if (Minecraft.getInstance().gui.screen() instanceof BuildScreen book) book.schematics.show(file);
                 tell(Component.translatable("buildbook.save.done"), Component.literal(SchematicFiles.nameOf(file)));

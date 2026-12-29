@@ -19,6 +19,7 @@ import me.tinyoverflow.buildbook.schematic.Capture;
 import me.tinyoverflow.buildbook.schematic.Fitting;
 import me.tinyoverflow.buildbook.schematic.Layout;
 import me.tinyoverflow.buildbook.schematic.SchematicFiles;
+import me.tinyoverflow.buildbook.schematic.SchematicFormat;
 import me.tinyoverflow.buildbook.settings.Config;
 import me.tinyoverflow.buildbook.site.Fittings;
 import me.tinyoverflow.buildbook.site.Sites;
@@ -60,7 +61,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Saves a wall with frames, paintings, signs and an armor stand, and builds it again. */
 public final class FittingsGameTest implements FabricClientGameTest {
-    private static final String FILE = "Galerie.litematic";
+    private static final String FILE = "Galerie.schem";
     /** 9 x 5 x 4, with the wall in the back. */
     private static final BlockPos CORNER = new BlockPos(-4, FLOOR, 5);
     private static final Vec3i SIZE = new Vec3i(9, 5, 4);
@@ -151,7 +152,7 @@ public final class FittingsGameTest implements FabricClientGameTest {
     private static void save(Player player) {
         player.run(client -> {
             var capture = Capture.of(client.level, new BlockBox(-4, FLOOR, 5, 4, FLOOR + 4, 8), true);
-            check(SchematicFiles.save("Galerie", capture, false).join().equals(FILE), "Another file: " + SchematicFiles.list());
+            check(SchematicFiles.save("Galerie", capture, false, SchematicFormat.SCHEM).join().equals(FILE), "Another file: " + SchematicFiles.list());
             check(SchematicFiles.read(FILE).join().getFittings().size() == 10, "Saved: " + SchematicFiles.read(FILE).join().getFittings());
         });
     }

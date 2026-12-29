@@ -92,8 +92,10 @@ class FittingTest {
         schematic.add(Fitting.ofEntity("armor_stand", new CompoundTag(), new Vec3(-.5, 0, 2.5)));
         assertEquals(4, schematic.getFittings().size());
         assertEquals(2, schematic.getSections().size());
-        var read = SchematicReader.read(folder.resolve(SchematicWriter.write(folder, "a", schematic)));
-        assertEquals(schematic.getFittings(), read.getFittings());
+        for (var format : SchematicFormat.values()) {
+            var read = SchematicReader.read(folder.resolve(SchematicWriter.write(folder, "a", schematic, format)));
+            assertEquals(schematic.getFittings(), read.getFittings());
+        }
     }
 
     @Test

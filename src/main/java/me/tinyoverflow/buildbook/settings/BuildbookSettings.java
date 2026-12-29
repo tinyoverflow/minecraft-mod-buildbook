@@ -51,6 +51,7 @@ public final class BuildbookSettings implements BookbinderMod {
                 Setting.toggle(text("signs"), Config.SIGNS).setDescription(text("signs.description")).setVisible(Config.FITTINGS::get),
                 Setting.toggle(text("signFill"), Config.SIGN_FILL).setDescription(text("signFill.description")).setVisible(Config.FITTINGS::get),
                 Setting.toggle(text("paintings"), Config.PAINTINGS).setDescription(text("paintings.description")).setVisible(Config.FITTINGS::get),
+                choice("format", Config.SAVE_FORMAT).setDescription(it -> text("format." + it.name().toLowerCase(Locale.ROOT) + ".description")),
                 Setting.toggle(text("trims"), Config.SAVE_TRIMS).setDescription(text("trims.description")),
                 Setting.toggle(text("saveFittings"), Config.SAVE_FITTINGS).setDescription(text("saveFittings.description")),
                 Setting.toggle(text("model"), Config.MODEL).setDescription(text("model.description")),

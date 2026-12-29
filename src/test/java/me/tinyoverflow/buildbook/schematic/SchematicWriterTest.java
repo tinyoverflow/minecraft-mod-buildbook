@@ -27,7 +27,11 @@ class SchematicWriterTest {
     }
 
     private void comesBack(Schematic schematic) throws IOException {
-        var read = SchematicReader.read(folder.resolve(SchematicWriter.write(folder, "a", schematic)));
+        for (var format : SchematicFormat.values()) comesBack(schematic, format);
+    }
+
+    private void comesBack(Schematic schematic, SchematicFormat format) throws IOException {
+        var read = SchematicReader.read(folder.resolve(SchematicWriter.write(folder, "a", schematic, format)));
         assertEquals(List.of(schematic.getWidth(), schematic.getHeight(), schematic.getDepth()), List.of(read.getWidth(), read.getHeight(), read.getDepth()));
         for (int x = 0; x < schematic.getWidth(); x++) for (int y = 0; y < schematic.getHeight(); y++) for (int z = 0; z < schematic.getDepth(); z++)
             assertEquals(schematic.get(x, y, z), read.get(x, y, z), x + " " + y + " " + z);
@@ -50,11 +54,12 @@ class SchematicWriterTest {
     @Test
     void neverReplacesAFile() throws IOException {
         var schematic = new Schematic(1, 1, 1);
-        assertEquals("Haus.litematic", SchematicWriter.write(folder, "Haus", schematic));
-        assertEquals("Haus (2).litematic", SchematicWriter.write(folder, "Haus", schematic));
-        assertEquals("Haus (3).litematic", SchematicWriter.write(folder, "Haus", schematic));
+        assertEquals("Haus.schem", SchematicWriter.write(folder, "Haus", schematic, SchematicFormat.SCHEM));
+        assertEquals("Haus (2).schem", SchematicWriter.write(folder, "Haus", schematic, SchematicFormat.SCHEM));
+        assertEquals("Haus (3).schem", SchematicWriter.write(folder, "Haus", schematic, SchematicFormat.SCHEM));
+        assertEquals("Haus.litematic", SchematicWriter.write(folder, "Haus", schematic, SchematicFormat.LITEMATIC));
         try (var files = Files.list(folder)) {
-            assertEquals(3, files.count());
+            assertEquals(4, files.count());
         }
     }
 

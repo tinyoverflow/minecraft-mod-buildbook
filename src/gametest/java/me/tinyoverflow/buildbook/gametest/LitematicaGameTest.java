@@ -9,6 +9,7 @@ import fi.dy.masa.litematica.schematic.LitematicaSchematic;
 import fi.dy.masa.litematica.schematic.placement.SchematicPlacement;
 import fi.dy.masa.litematica.selection.AreaSelection;
 import fi.dy.masa.litematica.selection.Box;
+import fi.dy.masa.litematica.util.FileType;
 import fi.dy.masa.litematica.util.PasteLayerBehavior;
 import fi.dy.masa.litematica.util.ReplaceBehavior;
 import fi.dy.masa.litematica.util.SchematicPlacingUtils;
@@ -19,6 +20,7 @@ import me.tinyoverflow.buildbook.compat.Schematics;
 import me.tinyoverflow.buildbook.core.Site;
 import me.tinyoverflow.buildbook.schematic.Capture;
 import me.tinyoverflow.buildbook.schematic.SchematicFiles;
+import me.tinyoverflow.buildbook.schematic.SchematicFormat;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -47,7 +49,7 @@ public final class LitematicaGameTest implements FabricClientGameTest {
             context.waitTicks(10);
             player.run(client -> {
                 var capture = Capture.of(client.level, BlockBox.between(-3, FLOOR, 5, 1, FLOOR + 1, 6), true);
-                Placements.compare(client.level, SchematicFiles.save("Für Litematica", capture, true).join());
+                for (var format : SchematicFormat.values()) Placements.compare(client.level, SchematicFiles.save("Für Litematica", capture, true, format).join(), format);
             });
             var placement = player.get(client -> Placements.place(client.level, ORIGIN, ORIGIN.offset(4, 1, 1), "Haus am See"));
             command.accept("fill -12 " + FLOOR + " -12 12 " + (FLOOR + 5) + " 12 minecraft:air");
@@ -144,15 +146,17 @@ public final class LitematicaGameTest implements FabricClientGameTest {
         }
 
         /** Litematica reads what this mod has written. */
-        static void compare(net.minecraft.world.level.Level level, String file) {
-            var schematic = LitematicaSchematic.createFromFile(SchematicFiles.getFolder(), file);
+        static void compare(net.minecraft.world.level.Level level, String file, SchematicFormat format) {
+            boolean own = format == SchematicFormat.LITEMATIC;
+            var schematic = LitematicaSchematic.createFromFile(SchematicFiles.getFolder(), file, own ? FileType.LITEMATICA_SCHEMATIC : FileType.SPONGE_SCHEMATIC);
             check(schematic != null, "Litematica cannot read " + file);
-            var blocks = schematic.getSubRegionContainer("Für Litematica");
+            var blocks = schematic.getSubRegionContainer(file.substring(0, file.lastIndexOf('.')) + (own ? "" : " (Converted Sponge)"));
             for (int x = 0; x < 5; x++) for (int y = 0; y < 2; y++) for (int z = 0; z < 2; z++) {
                 var there = level.getBlockState(new BlockPos(x - 3, y + FLOOR, z + 5));
                 check(blocks.get(x, y, z) == there, "Litematica finds " + blocks.get(x, y, z) + " instead of " + there);
             }
-            check(schematic.getMetadata().getTotalBlocks() == 13, "Blocks: " + schematic.getMetadata().getTotalBlocks());
+            // It does not count those of other formats.
+            check(!own || schematic.getMetadata().getTotalBlocks() == 13, "Blocks: " + schematic.getMetadata().getTotalBlocks());
         }
 
         static void turn(Object placement, Rotation rotation, Mirror mirror) {
