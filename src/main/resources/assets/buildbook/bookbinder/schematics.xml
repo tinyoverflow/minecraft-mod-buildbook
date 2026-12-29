@@ -9,7 +9,7 @@
             <my:save_button Name="save"/>
             <IconButton Name="add" Icon="Plus" Tooltip="{Text buildbook.schematics.add}" Click="{Binding choose}"/>
         </Row>
-        <TreeView Name="list" Items="{Binding roots}" Selected="{Binding node}" Open="{Binding open}" Query="{Binding query}" Height="*"
+        <TreeView Name="list" Items="{Binding roots}" Selected="{Binding node}" Open="{Binding open}" Moved="{Binding drag}" Query="{Binding query}" Height="*"
                   EmptyTitle="{Binding noneTitle}" EmptyText="{Binding noneText}">
             <Node Title="{Binding name}" Children="{Binding children}" Branch="{Binding folder}" Icon="Cube" BranchIcon="Folder" Number="{Binding count}"/>
         </TreeView>

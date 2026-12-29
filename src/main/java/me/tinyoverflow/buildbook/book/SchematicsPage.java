@@ -290,8 +290,15 @@ public final class SchematicsPage {
         return self[0] = new IconButton(BookIcon.FOLDER, () -> Component.translatable("buildbook.schematics.move"), sheet);
     }
 
-    private void move(String target) {
-        var entry = getSelected();
+    private void move(String target) { move(getSelected(), target); }
+
+    /** What the player has dragged into another folder. */
+    public void drag(TreeView.Move<Node> move) {
+        var entry = getFiles().stream().filter(it -> it.path().equals(move.value().getPath())).findFirst().orElse(null);
+        move(entry, move.target() == null ? "" : move.target().getPath());
+    }
+
+    private void move(Entry entry, String target) {
         if (entry != null && !target.equals(SchematicFiles.folderOf(entry.path()))) change(() -> follow(entry, SchematicFiles.move(entry.path(), target)));
     }
 
