@@ -1,0 +1,148 @@
+package me.tinyoverflow.buildbook.preview;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import me.tinyoverflow.bookbinder.api.Pen;
+import me.tinyoverflow.bookbinder.api.Skins;
+import me.tinyoverflow.bookbinder.api.Spring;
+import me.tinyoverflow.bookbinder.api.TextLayout;
+import me.tinyoverflow.buildbook.count.BlockItems;
+import me.tinyoverflow.buildbook.count.Mistake;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+
+/** A small note that floats above a wrong block and says what is wrong with it. */
+public final class MarkHud {
+    private static final int ROW = 18;
+    private static final int HEADER = 19;
+    private static final int MOST = 260;
+
+    /** In blocks, per pixel of the note. */
+    private static final double SIZE = 1 / 62.0;
+    /** It can always be read, also from far away. */
+    private static final double SMALLEST = .6;
+    private static final double LARGEST = 1.6;
+    /** Between the block and the note, in blocks. */
+    private static final double GAP = .12;
+    /** How large it is when it begins to appear. */
+    private static final double START = .3;
+    /** Lets it swing further than its size. */
+    private static final double PUSH = 34;
+    private static final double LEAVING = .7;
+
+    private static final Map<BlockPos, Note> NOTES = new HashMap<>();
+    private static long lastFrame;
+
+    private record Line(String label, ItemStack icon, String text) {}
+
+    private MarkHud() {}
+
+    private static String text(String key) { return Component.translatable("buildbook.mark." + key).getString(); }
+
+    private static Line line(String label, BlockState state, List<String> way) {
+        String name = way == null ? state.getBlock().getName().getString() : way.stream().map(MarkHud::explain).collect(Collectors.joining(", "));
+        return new Line(text(label), new ItemStack(BlockItems.icon(state)), name);
+    }
+
+    /** Blocks of other mods can have more ways than there are words for. */
+    private static String explain(String way) { return Component.translatableWithFallback("buildbook.mark.way." + way, way.replace('_', ' ')).getString(); }
+
+    private static List<Line> lines(Mistake mistake) {
+        var way = mistake.getWay();
+        return List.of(line("is", mistake.placed(), way == null ? null : way.placed()), line("wanted", mistake.wanted(), way == null ? null : way.wanted()));
+    }
+
+    /** A note that is there, or that is just coming or going. */
+    private static final class Note {
+        private Mistake mistake;
+        private Spring shown = new Spring(0);
+    }
+
+    public static void draw(GuiGraphicsExtractor g, DeltaTracker delta) {
+        long now = System.nanoTime();
+        double seconds = Math.min((now - lastFrame) / 1e9, .1);
+        lastFrame = now;
+        var client = Minecraft.getInstance();
+        if (client.level == null || client.gui.screen() != null) {
+            NOTES.clear();
+            return;
+        }
+        var mistake = Marks.getLooked();
+        var place = mistake == null ? null : Marks.getPlace();
+        if (place != null) {
+            var note = NOTES.computeIfAbsent(place, it -> new Note());
+            note.mistake = mistake;
+            if (note.shown.getTarget() != 1) {
+                note.shown = new Spring(note.shown.getValue(), PUSH);
+                note.shown.setTarget(1);
+            }
+        }
+        NOTES.forEach((pos, note) -> {
+            boolean leaving = !pos.equals(place);
+            if (leaving) note.shown.setTarget(0);
+            note.shown.step(leaving ? seconds * LEAVING : seconds);
+        });
+        NOTES.values().removeIf(it -> it.shown.getTarget() == 0 && it.shown.getValue() < .02);
+        if (NOTES.isEmpty()) return;
+        var view = View.of(client, g.guiWidth(), g.guiHeight());
+        // The one the player looks at is on top.
+        NOTES.forEach((pos, note) -> { if (!pos.equals(place)) draw(g, view, pos, note); });
+        if (place != null) draw(g, view, place, NOTES.get(place));
+    }
+
+    /** It comes out of the sign and floats above the block, as seen from the camera. */
+    private static void draw(GuiGraphicsExtractor g, View view, BlockPos pos, Note note) {
+        double shown = note.shown.getValue();
+        var up = new Vec3(view.camera().orientation.transform(new Vector3f(0, 1, 0)));
+        double top = (Math.abs(up.x) + Math.abs(up.y) + Math.abs(up.z)) / 2 + GAP;
+        var point = view.find(Vec3.atCenterOf(pos).add(up.scale(top * shown)));
+        if (point == null) return;
+        var sheet = Sheet.of(note.mistake);
+        double full = Math.clamp(point.pixels() * SIZE, SMALLEST, LARGEST);
+        // It must not leave the screen if the block is very close.
+        double x = Math.clamp(point.x(), Math.min(sheet.width * full / 2 + 4, g.guiWidth() / 2.0), Math.max(g.guiWidth() - sheet.width * full / 2 - 4, g.guiWidth() / 2.0));
+        double y = Math.max(point.y(), Math.min(sheet.height * full + 4, g.guiHeight()) * Math.min(1, shown));
+        var faded = new FadedGui(g.guiRenderState, (float) Math.clamp(shown, 0, 1));
+        var target = new GuiGraphicsExtractor(Minecraft.getInstance(), faded, -9999, -9999);
+        target.pose().set(g.pose()).translate((float) x, (float) y).scale((float) (full * (START + (1 - START) * shown))).translate(-sheet.width / 2f, -sheet.height);
+        sheet.draw(target, faded);
+    }
+
+    private record Sheet(String title, List<Line> lines, int labels, int start, int width, int height) {
+        static Sheet of(Mistake mistake) {
+            var font = Minecraft.getInstance().font;
+            String title = text(mistake.turned() ? "turned" : "other");
+            var lines = MarkHud.lines(mistake);
+            int labels = lines.stream().mapToInt(it -> font.width(it.label)).max().orElse(0) + 5;
+            int start = 7 + labels + 20;
+            int width = Math.min(MOST, Math.max(font.width(title) + 14, lines.stream().mapToInt(it -> start + font.width(it.text) + 7).max().orElse(0)));
+            return new Sheet(title, lines, labels, start, width, HEADER + lines.size() * ROW + 3);
+        }
+
+        void draw(GuiGraphicsExtractor g, FadedGui gui) {
+            var font = Minecraft.getInstance().font;
+            var skin = Skins.active();
+            var colors = skin.getPage();
+            var pen = new Pen(g, font, skin, -9999, -9999);
+            skin.note(g, 0, 0, width, height, 1);
+            pen.text(TextLayout.fit(title, width - 14, font::width), 7, 6, gui.fade(skin.getNo()), colors.shadow());
+            for (int i = 0; i < lines.size(); i++) {
+                var line = lines.get(i);
+                int top = HEADER + i * ROW;
+                int middle = top + 5;
+                pen.text(line.label, 7, middle, gui.fade(colors.muted()), colors.shadow());
+                g.fakeItem(line.icon, 7 + labels, top);
+                pen.text(TextLayout.fit(line.text, width - start - 7, font::width), start, middle, gui.fade(colors.text()), colors.shadow());
+            }
+        }
+    }
+}

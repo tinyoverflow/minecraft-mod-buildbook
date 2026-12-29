@@ -23,7 +23,7 @@ import net.minecraft.world.level.material.FluidState;
  * What of a schematic can be seen, without what was cut off or is built already. Always bright, so it can also be seen at night.
  *
  * @param built the keys are those of {@link SectionPos#asLong}, and the bits those of {@link #index}
- * @param wrong like {@code built}, for what is placed the wrong way around. Empty if that is not marked
+ * @param wrong like {@code built}, for what is placed the wrong way around, or is another block. Empty if that is not marked
  * @param top the highest layer that can be seen
  * @param tint where the color of grass and leaves comes from
  */

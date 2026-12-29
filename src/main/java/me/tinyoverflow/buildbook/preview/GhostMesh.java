@@ -44,7 +44,7 @@ record GhostMesh(List<Layer> layers) implements AutoCloseable {
 
     private static final Kind SOLID = new Kind(TextureAtlas.LOCATION_BLOCKS, false);
     private static final Kind CLEAR = new Kind(TextureAtlas.LOCATION_BLOCKS, true);
-    /** For what is placed the wrong way around. */
+    /** For what is placed the wrong way around, or is another block. */
     private static final int WRONG = 0xffff5048;
     private static final int BYTES = 1 << 14;
 

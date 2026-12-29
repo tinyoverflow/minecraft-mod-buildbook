@@ -17,6 +17,9 @@ public final class Config {
     /** All of a schematic, or only up to the lowest layer that is not finished yet. */
     public enum Layer { ALL, CURRENT }
 
+    /** The signs in wrong blocks. */
+    public enum Mark { VISIBLE, THROUGH, OFF }
+
     private static final SettingsFile FILE = SettingsFile.of(Buildbook.ID);
     public static final SettingValue<Note> NOTE = FILE.choice("note", Note.PAPER);
     public static final SettingValue<Side> SIDE = FILE.choice("noteSide", Side.LEFT);
@@ -32,8 +35,9 @@ public final class Config {
     /** Whether the player sees all schematics completely while they choose a place, no matter what the other options say. */
     public static final SettingValue<Boolean> GHOSTS_PLACING = FILE.toggle("ghostsPlacing", true);
     public static final SettingValue<Layer> GHOST_LAYERS = FILE.choice("ghostLayers", Layer.ALL);
-    /** Whether blocks that are placed the wrong way around are red. */
+    /** Whether blocks that are placed the wrong way around, or are other ones, are red. */
     public static final SettingValue<Boolean> GHOST_WRONG = FILE.toggle("ghostWrong", true);
+    public static final SettingValue<Mark> MARKS = FILE.choice("marks", Mark.VISIBLE);
     /** Whether the list of projects shows those in the archive too. It is changed there. */
     public static final SettingValue<Boolean> ARCHIVED = FILE.toggle("showArchived", false);
 

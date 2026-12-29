@@ -4,6 +4,7 @@ import me.tinyoverflow.buildbook.book.BuildScreen;
 import me.tinyoverflow.buildbook.book.Parts;
 import me.tinyoverflow.buildbook.compat.Schematics;
 import me.tinyoverflow.buildbook.compat.Stock;
+import me.tinyoverflow.buildbook.preview.MarkHud;
 import me.tinyoverflow.buildbook.preview.Preview;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.api.ClientModInitializer;
@@ -47,6 +48,7 @@ public final class Buildbook implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> gone = true);
         ClientTickEvents.END_CLIENT_TICK.register(Buildbook::tick);
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("note"), NoteHud::draw);
+        HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("mark"), MarkHud::draw);
     }
 
     private static void leaveIfGone() {

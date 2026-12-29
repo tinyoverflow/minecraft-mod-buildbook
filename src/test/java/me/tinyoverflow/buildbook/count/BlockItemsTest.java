@@ -134,7 +134,9 @@ class BlockItemsTest {
         BlockState log = Blocks.OAK_LOG.defaultBlockState();
         assertEquals(BlockItems.Fit.WRONG, BlockItems.fit(log.setValue(BlockStateProperties.AXIS, Direction.Axis.X), log));
         assertEquals(BlockItems.Fit.RIGHT, BlockItems.fit(log, log));
-        assertEquals(BlockItems.Fit.MISSING, BlockItems.fit(Blocks.STONE.defaultBlockState(), log));
+        assertEquals(BlockItems.Fit.OTHER, BlockItems.fit(Blocks.STONE.defaultBlockState(), log));
+        assertEquals(BlockItems.Fit.MISSING, BlockItems.fit(Blocks.SHORT_GRASS.defaultBlockState(), log));
+        assertEquals(BlockItems.Fit.MISSING, BlockItems.fit(Blocks.WATER.defaultBlockState(), log));
         assertEquals(BlockItems.Fit.MISSING, BlockItems.fit(Blocks.AIR.defaultBlockState(), log));
         // The upper half needs no item, but it is turned too.
         BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER);

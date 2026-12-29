@@ -79,6 +79,7 @@ public final class Preview {
     public static void tick() {
         var level = Minecraft.getInstance().level;
         if (level == null || Session.getNotebook() == null) {
+            Marks.clear();
             endPlacing();
             GHOSTS.values().forEach(Ghost::close);
             GHOSTS.clear();
@@ -107,6 +108,7 @@ public final class Preview {
             GHOSTS.put(id, now);
             Sites.look(plan);
         });
+        Marks.tick(GHOSTS.values());
     }
 
     /** To put several buildings next to each other one has to see all of them completely, no matter what is chosen for the time after that. */
@@ -191,7 +193,7 @@ public final class Preview {
             int index = GhostBlocks.index(localX, localY, localZ);
             var fit = BlockItems.fit(blocks.get(x, y, z), wanted.rotate(rotation));
             built.computeIfAbsent(part, it -> copy(ghost.getBuilt(it))).set(index, fit == BlockItems.Fit.RIGHT);
-            wrong.computeIfAbsent(part, it -> copy(ghost.getWrong(it))).set(index, fit == BlockItems.Fit.WRONG);
+            wrong.computeIfAbsent(part, it -> copy(ghost.getWrong(it))).set(index, fit == BlockItems.Fit.WRONG || fit == BlockItems.Fit.OTHER);
         }
         built.forEach((part, done) -> ghost.setBuilt(part, done, wrong.get(part)));
     }
@@ -202,6 +204,8 @@ public final class Preview {
         long now = System.nanoTime();
         double seconds = Math.min((now - lastFrame) / 1e9, .1);
         lastFrame = now;
+        // First, so that the schematic lies above those that are behind it.
+        Marks.draw(camera, seconds);
         GHOSTS.forEach((id, ghost) -> {
             if (!id.equals(moved)) ghost.draw(camera.pos, camera.cullFrustum, seconds, PLACED);
         });

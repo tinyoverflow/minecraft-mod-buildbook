@@ -1,11 +1,13 @@
 package me.tinyoverflow.buildbook.count;
 
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import me.tinyoverflow.buildbook.ItemIds;
 import me.tinyoverflow.buildbook.core.Contents;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -46,8 +48,11 @@ public final class BlockItems {
         private static final Match NONE = new Match(Contents.NOTHING, false);
     }
 
-    /** Whether a block is the planned one. Something on the way there is missing too, like half of a double slab. */
-    public enum Fit { MISSING, WRONG, RIGHT }
+    /**
+     * Whether a block is the planned one. Something on the way there is missing too, like half of a double slab.
+     * WRONG is placed the wrong way around, and OTHER is a block that has to go first.
+     */
+    public enum Fit { MISSING, OTHER, WRONG, RIGHT }
 
     private BlockItems() {}
 
@@ -141,16 +146,32 @@ public final class BlockItems {
         if (placed.isAir()) return Fit.MISSING;
         Contents wanted = of(planned);
         if (wanted.isEmpty()) {
-            if (placed.getBlock() != planned.getBlock()) return Fit.MISSING;
+            if (placed.getBlock() != planned.getBlock()) return isInTheWay(placed, planned) ? Fit.OTHER : Fit.MISSING;
             return isSameWay(placed, planned, true) ? Fit.RIGHT : Fit.WRONG;
         }
         Match match = compare(placed, planned);
         if (match.wrong()) return Fit.WRONG;
+        if (match.contents().isEmpty() && isInTheWay(placed, planned)) return Fit.OTHER;
         return match.contents().equals(wanted) ? Fit.RIGHT : Fit.MISSING;
     }
 
+    /** Not grass and water, for example, but lava where there should be water. */
+    private static boolean isInTheWay(BlockState placed, BlockState planned) {
+        if (!placed.canBeReplaced()) return true;
+        var wanted = planned.getFluidState();
+        return isLiquid(placed) && !wanted.isEmpty() && !wanted.getType().isSame(placed.getFluidState().getType());
+    }
+
+    /** What stands for a block in a picture, air if there is nothing. */
+    public static Item icon(BlockState state) {
+        if (isLiquid(state)) return state.getFluidState().getType().getBucket();
+        if (state.getBlock().asItem() != Items.AIR) return state.getBlock().asItem();
+        // The plant says more than its pot.
+        return of(state).items().keySet().stream().sorted(Comparator.comparing(it -> it.equals(id(Items.FLOWER_POT)))).map(ItemIds::find).findFirst().orElse(Items.AIR);
+    }
+
     /** The sides that vines and lichen are on. Empty for everything else. */
-    private static Set<Direction> sides(BlockState state) {
+    static Set<Direction> sides(BlockState state) {
         var sides = EnumSet.noneOf(Direction.class);
         if (state.getBlock() instanceof MultifaceBlock) sides.addAll(MultifaceBlock.availableFaces(state));
         if (state.getBlock() instanceof VineBlock) VineBlock.PROPERTY_BY_DIRECTION.forEach((side, property) -> {

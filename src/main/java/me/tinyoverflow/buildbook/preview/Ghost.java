@@ -22,6 +22,7 @@ import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import me.tinyoverflow.bookbinder.api.selection.BlockBox;
 import me.tinyoverflow.buildbook.Buildbook;
 import me.tinyoverflow.buildbook.schematic.Layers;
@@ -83,7 +84,7 @@ final class Ghost implements AutoCloseable {
     private final Schematic schematic;
     private final ClientLevel level;
     private final Map<Long, BitSet> built = new ConcurrentHashMap<>();
-    /** Placed, but the wrong way around. */
+    /** Placed, but the wrong way around, or another block. */
     private final Map<Long, BitSet> wrong = new ConcurrentHashMap<>();
     private boolean marking = Config.GHOST_WRONG.get();
     private final Map<Long, Mesh> meshes = new HashMap<>();
@@ -157,6 +158,31 @@ final class Ghost implements AutoCloseable {
         if (known == null ? !turned.isEmpty() : !known.equals(turned)) dirty.add(section);
         var before = built.put(section, done);
         if (before == null ? !done.isEmpty() : !before.equals(done)) touch(section);
+    }
+
+    /** What is wrong and can be seen, with the position in the world. Only parts that are at most that many blocks away. */
+    void forWrong(Vec3 from, double reach, Consumer<BlockPos.MutableBlockPos> action) {
+        if (layout == null) return;
+        var pos = new BlockPos.MutableBlockPos();
+        wrong.forEach((section, bits) -> {
+            int left = SectionPos.x(section) * 16;
+            int bottom = SectionPos.y(section) * 16;
+            int front = SectionPos.z(section) * 16;
+            double far = reach + SECTION;
+            if (bits.isEmpty() || from.distanceToSqr(layout.worldX(left + 8, front + 8), layout.worldY(bottom + 8), layout.worldZ(left + 8, front + 8)) > far * far) return;
+            for (int i = bits.nextSetBit(0); i >= 0; i = bits.nextSetBit(i + 1)) {
+                int x = left + (i & 15);
+                int y = bottom + (i >> 8);
+                int z = front + (i >> 4 & 15);
+                if (!box.contains(x, y, z) || top != Layers.ALL && layers.of(x, y, z) > top) continue;
+                action.accept(pos.set(layout.worldX(x, z), layout.worldY(y), layout.worldZ(x, z)));
+            }
+        });
+    }
+
+    /** What should be at this place in the world. */
+    BlockState getWanted(BlockPos pos) {
+        return schematic.get(layout.localX(pos.getX(), pos.getZ()), layout.localY(pos.getY()), layout.localZ(pos.getX(), pos.getZ())).rotate(layout.rotation());
     }
 
     private void touch(long section) {

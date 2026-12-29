@@ -18,6 +18,7 @@ import me.tinyoverflow.buildbook.book.BuildScreen;
 import me.tinyoverflow.buildbook.core.Site;
 import me.tinyoverflow.buildbook.Progress;
 import me.tinyoverflow.buildbook.Session;
+import me.tinyoverflow.buildbook.preview.Marks;
 import me.tinyoverflow.buildbook.preview.Preview;
 import me.tinyoverflow.buildbook.schematic.Layers;
 import me.tinyoverflow.buildbook.schematic.Layout;
@@ -360,7 +361,82 @@ public final class SchematicGameTest implements FabricClientGameTest {
         context.waitTicks(5);
         context.takeScreenshot("schematic-wrong-off");
         player.run(client -> Config.GHOST_WRONG.set(true));
+        signs(player, run);
         run.accept("tp @p 0.5 " + FLOOR + " 0.5 0 0");
+    }
+
+    /** Signs in the door and in a block that does not belong there. */
+    private static void signs(Player player, java.util.function.Consumer<String> run) {
+        var context = player.context();
+        var door = player.get(client -> at(3, 1, 0));
+        var stone = player.get(client -> at(5, 1, 0));
+        var front = player.get(client -> at(4, 2, -2));
+        run.accept("setblock " + stone.getX() + " " + stone.getY() + " " + stone.getZ() + " stone");
+        context.waitTicks(30);
+        look(player, Vec3.atCenterOf(door));
+        context.waitTicks(20);
+        context.takeScreenshot("schematic-sign-turned");
+        player.run(client -> {
+            check(Marks.count() == 2, "Signs: " + Marks.count());
+            check(Marks.getLooked() != null && Marks.getLooked().turned() && Marks.getLooked().getWay() != null, "Not the door: " + Marks.getLooked());
+        });
+        look(player, Vec3.atCenterOf(stone));
+        context.waitTicks(2);
+        context.takeScreenshot("schematic-sign-changing");
+        context.waitTicks(20);
+        context.takeScreenshot("schematic-sign-other");
+        player.run(client -> check(Marks.getLooked() != null && !Marks.getLooked().turned() && Marks.getLooked().placed().is(Blocks.STONE) && Marks.getLooked().wanted().is(Blocks.BRICKS), "Not the stone: " + Marks.getLooked()));
+        // The planned water is lava, and the chest looks to the wrong side.
+        var before = player.get(client -> client.player.position());
+        var inside = player.get(client -> at(3, 1, 2));
+        var water = player.get(client -> at(5, 1, 3));
+        var chest = player.get(client -> at(1, 1, 3));
+        run.accept("tp @p " + (inside.getX() + .5) + " " + inside.getY() + " " + (inside.getZ() + .5));
+        run.accept("setblock " + water.getX() + " " + water.getY() + " " + water.getZ() + " lava");
+        run.accept("setblock " + chest.getX() + " " + chest.getY() + " " + chest.getZ() + " chest[facing=south]");
+        context.waitTicks(8);
+        look(player, Vec3.atCenterOf(water));
+        context.waitTicks(15);
+        context.takeScreenshot("schematic-sign-liquid");
+        player.run(client -> check(Marks.getLooked() != null && Marks.getLooked().placed().is(Blocks.LAVA), "Not the lava: " + Marks.getLooked()));
+        run.accept("setblock " + water.getX() + " " + water.getY() + " " + water.getZ() + " air");
+        look(player, Vec3.atCenterOf(chest));
+        context.waitTicks(80);
+        context.takeScreenshot("schematic-sign-chest");
+        player.run(client -> check(Marks.getLooked() != null && Marks.getLooked().turned() && Marks.getLooked().getWay() != null, "Not the chest: " + Marks.getLooked()));
+        run.accept("setblock " + chest.getX() + " " + chest.getY() + " " + chest.getZ() + " air");
+        run.accept("tp @p " + before.x + " " + before.y + " " + before.z);
+        context.waitTicks(10);
+        look(player, Vec3.atCenterOf(stone));
+        // Something is in front of it.
+        run.accept("fill " + (front.getX() - 1) + " " + FLOOR + " " + (front.getZ() - 1) + " " + (front.getX() + 1) + " " + (FLOOR + 2) + " " + (front.getZ() + 1) + " oak_planks replace air");
+        run.accept("execute at @p run fill ~ ~ ~ ~ ~1 ~ air");
+        context.waitTicks(20);
+        // The planks have pushed the player.
+        look(player, Vec3.atCenterOf(stone));
+        context.takeScreenshot("schematic-sign-covered");
+        player.run(client -> {
+            check(Marks.getLooked() == null, "Seen through blocks: " + Marks.getLooked());
+            Config.MARKS.set(Config.Mark.THROUGH);
+        });
+        context.waitTicks(20);
+        context.takeScreenshot("schematic-sign-through");
+        player.run(client -> {
+            check(Marks.getLooked() != null, "Not seen through blocks");
+            Config.MARKS.set(Config.Mark.OFF);
+        });
+        context.waitTicks(20);
+        player.run(client -> {
+            check(Marks.count() == 0, "There are still signs");
+            Config.MARKS.set(Config.Mark.VISIBLE);
+        });
+        run.accept("fill " + (front.getX() - 1) + " " + FLOOR + " " + (front.getZ() - 1) + " " + (front.getX() + 1) + " " + (FLOOR + 2) + " " + (front.getZ() + 1) + " air replace oak_planks");
+    }
+
+    /** A place of the house in the world. */
+    private static BlockPos at(int x, int y, int z) {
+        var layout = Layout.of(Sites.getSchematic(plan()), plan().getDrawing().placement());
+        return new BlockPos(layout.worldX(x, z), layout.worldY(y), layout.worldZ(x, z));
     }
 
     /** One after the other from the bottom to the top, and a message at the end. */
