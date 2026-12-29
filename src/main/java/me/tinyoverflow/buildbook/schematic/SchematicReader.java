@@ -22,6 +22,7 @@ import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.level.block.state.BlockState;
@@ -118,6 +119,12 @@ public final class SchematicReader {
             fixed = fixed.copy();
             fixed.put("id", fixed.get("Name"));
             if (fixed.contains("Properties")) fixed.put("properties", fixed.get("Properties"));
+        }
+        // Some mods replace blocks of Minecraft with their own, for example visualworkbench:minecraft/crafting_table.
+        var id = Identifier.tryParse(fixed.getStringOr("id", ""));
+        if (id != null && id.getPath().startsWith("minecraft/") && !BuiltInRegistries.BLOCK.containsKey(id)) {
+            fixed = fixed.copy();
+            fixed.putString("id", "minecraft:" + id.getPath().substring("minecraft/".length()));
         }
         var state = NbtUtils.readBlockState(BuiltInRegistries.BLOCK, fixed);
         // Those would be in the way when it is built.

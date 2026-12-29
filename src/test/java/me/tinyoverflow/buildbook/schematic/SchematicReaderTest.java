@@ -40,6 +40,13 @@ class SchematicReaderTest {
         return SchematicReader.read(file);
     }
 
+    @Test
+    void blocksThatAModHasReplacedAreThoseOfMinecraft() {
+        assertEquals(Blocks.CRAFTING_TABLE.defaultBlockState(), SchematicReader.state(block("visualworkbench:minecraft/crafting_table"), OLD));
+        assertEquals(Blocks.CRAFTING_TABLE.defaultBlockState(), SchematicReader.state(block("visualworkbench:minecraft/crafting_table"), Integer.MAX_VALUE));
+        assertTrue(SchematicReader.state(block("somemod:minecraft/nothing"), OLD).isAir());
+    }
+
     /** Some websites unpack the files. */
     @Test
     void readsFilesThatAreNotCompressed() throws IOException {
