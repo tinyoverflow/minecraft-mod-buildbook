@@ -15,6 +15,7 @@ import me.tinyoverflow.buildbook.Numbers;
 import me.tinyoverflow.buildbook.Progress;
 import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.core.Project;
+import me.tinyoverflow.buildbook.settings.Config;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
@@ -38,15 +39,25 @@ public final class ProjectsPage {
     public void setQuery(String query) { projects.setQuery(query); }
     public SortOrder getOrder() { return projects.getOrder(); }
     public void setOrder(SortOrder order) { projects.setOrder(order); }
-    public List<Project> getProjects() { return projects.of(Session.getShown().getProjects()); }
+    public List<Project> getProjects() { return projects.of(visible()); }
 
-    public boolean isPresent() { return !Session.getShown().getProjects().isEmpty(); }
-    public Component getNoneTitle() { return Component.translatable(isPresent() ? "bookbinder.search.none" : "buildbook.projects.empty"); }
+    /** Without those in the archive, unless the player wants to see them. */
+    private static List<Project> visible() { return Config.ARCHIVED.get() ? Session.getShown().getProjects() : Session.getShown().getOpen(); }
+    /** Whether there is something in the archive. */
+    public boolean isArchiveUsed() { return Session.getShown().getProjects().stream().anyMatch(Project::isArchived); }
+    public boolean isArchiveShown() { return Config.ARCHIVED.get(); }
+    public void setArchiveShown(boolean shown) { Config.ARCHIVED.set(shown); }
+
+    public boolean isPresent() { return !visible().isEmpty(); }
+    public Component getNoneTitle() {
+        if (isPresent()) return Component.translatable("bookbinder.search.none");
+        return Component.translatable(isArchiveUsed() ? "buildbook.projects.archived" : "buildbook.projects.empty");
+    }
     public Component getNoneText() { return Component.translatable(isPresent() ? "bookbinder.search.other" : "buildbook.empty.text"); }
 
     public Project getSelected() {
-        if (selected == null || !Session.getShown().getProjects().contains(selected)) {
-            var all = Session.getShown().getProjects();
+        if (selected == null || !visible().contains(selected)) {
+            var all = visible();
             // While all of them are in the archive, the active one is not in the list.
             selected = all.isEmpty() || all.contains(Session.getShown().getActive()) ? Session.getShown().getActive() : all.getFirst();
         }

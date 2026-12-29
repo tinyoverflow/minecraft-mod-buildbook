@@ -412,6 +412,13 @@ public final class SchematicGameTest implements FabricClientGameTest {
         run.accept("setblock " + box.minX() + " " + (FLOOR + 3) + " " + box.minZ() + " air");
         context.waitTicks(30);
         player.run(client -> check(house.getSite().getTally().get(BRICKS).built() == 54, "It is still counted"));
+        // Only the other one is in the list, until those in the archive are shown.
+        player.run(client -> check(((BuildScreen) client.gui.screen()).projects.getProjects().size() == 1, "It is still in the list"));
+        player.click(it -> it.projects.left, "archived");
+        context.waitTicks(5);
+        player.click(player.entry(it -> it.projects.left, "list", 1));
+        player.away();
+        context.takeScreenshot("schematic-archive-shown");
         player.click(it -> it.projects.right, "restore");
         context.waitTicks(30);
         context.waitFor(client -> Preview.isReady());

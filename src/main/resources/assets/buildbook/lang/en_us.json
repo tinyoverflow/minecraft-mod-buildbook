@@ -7,6 +7,8 @@
   "buildbook.note": "Shopping list",
   "buildbook.projects": "Projects",
   "buildbook.projects.empty": "No projects yet",
+  "buildbook.projects.archived": "All projects are in the archive",
+  "buildbook.projects.show_archived": "Show archived",
   "buildbook.edit": "Edit",
   "buildbook.unnamed": "Unnamed",
   "buildbook.switch": "Switch project",

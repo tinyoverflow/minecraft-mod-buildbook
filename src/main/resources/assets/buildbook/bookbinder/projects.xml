@@ -15,5 +15,6 @@
                 <my:project_row Project="{Binding .}" Query="{Binding $root.query}" Height="*"/>
             </Entry>
         </EntryView>
+        <SwitchRow Name="archived" Title="{Text buildbook.projects.show_archived}" Value="{Binding archiveShown}" Visible="{Binding archiveUsed}"/>
     </Column>
 </Page>

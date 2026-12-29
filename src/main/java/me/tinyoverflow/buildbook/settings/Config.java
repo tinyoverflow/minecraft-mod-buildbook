@@ -34,6 +34,8 @@ public final class Config {
     public static final SettingValue<Layer> GHOST_LAYERS = FILE.choice("ghostLayers", Layer.ALL);
     /** Whether blocks that are placed the wrong way around are red. */
     public static final SettingValue<Boolean> GHOST_WRONG = FILE.toggle("ghostWrong", true);
+    /** Whether the list of projects shows those in the archive too. It is changed there. */
+    public static final SettingValue<Boolean> ARCHIVED = FILE.toggle("showArchived", false);
 
     private Config() {}
 }
