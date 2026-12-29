@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.selection.BlockBox;
@@ -386,8 +387,15 @@ public final class SchematicGameTest implements FabricClientGameTest {
         context.waitTicks(20);
         context.takeScreenshot("schematic-sign-other");
         player.run(client -> check(Marks.getLooked() != null && !Marks.getLooked().turned() && Marks.getLooked().placed().is(Blocks.STONE) && Marks.getLooked().wanted().is(Blocks.BRICKS), "Not the stone: " + Marks.getLooked()));
-        // The planned water is lava, and the chest looks to the wrong side.
+        // The world shakes while the player walks, and the sign has to stay where it is.
         var before = player.get(client -> client.player.position());
+        context.getInput().holdKey(options -> options.keyDown);
+        context.waitTicks(7);
+        look(player, Vec3.atCenterOf(stone));
+        context.waitTick();
+        context.takeScreenshot("schematic-sign-walking");
+        context.getInput().releaseKey(options -> options.keyDown);
+        // The planned water is lava, and the chest looks to the wrong side.
         var inside = player.get(client -> at(3, 1, 2));
         var water = player.get(client -> at(5, 1, 3));
         var chest = player.get(client -> at(1, 1, 3));
@@ -404,6 +412,41 @@ public final class SchematicGameTest implements FabricClientGameTest {
         context.waitTicks(80);
         context.takeScreenshot("schematic-sign-chest");
         player.run(client -> check(Marks.getLooked() != null && Marks.getLooked().turned() && Marks.getLooked().getWay() != null, "Not the chest: " + Marks.getLooked()));
+        // Stained glass and water are as clear as normal glass.
+        var from = player.get(client -> at(2, 1, 2));
+        var to = player.get(client -> at(2, 2, 3));
+        String between = from.getX() + " " + from.getY() + " " + from.getZ() + " " + to.getX() + " " + to.getY() + " " + to.getZ();
+        for (String clear : List.of("glass", "blue_stained_glass", "red_stained_glass_pane", "ice", "water", "stone")) {
+            run.accept("fill " + between + " " + clear);
+            context.waitTicks(4);
+            context.takeScreenshot("schematic-sign-behind-" + clear);
+            player.run(client -> check(clear.equals("stone") == (Marks.getLooked() == null), "Behind " + clear + ": " + Marks.getLooked()));
+        }
+        run.accept("fill " + between + " air");
+        // Two of them meet at a corner, and the chest is right behind it.
+        var corner = player.get(client -> at(2, 1, 2));
+        var one = player.get(client -> at(1, 1, 2));
+        var two = player.get(client -> at(2, 1, 3));
+        // There is no floor yet, only water that is still flowing away.
+        String floor = corner.getX() + " " + (corner.getY() - 1) + " " + corner.getZ();
+        run.accept("setblock " + floor + " oak_planks");
+        run.accept("tp @p " + (corner.getX() + .5) + " " + corner.getY() + " " + (corner.getZ() + .55));
+        context.waitTicks(20);
+        for (String clear : List.of("blue_stained_glass", "red_stained_glass_pane", "ice", "stone", "air")) {
+            for (var it : List.of(one, two)) run.accept("fill " + it.getX() + " " + it.getY() + " " + it.getZ() + " " + it.getX() + " " + (it.getY() + 1) + " " + it.getZ() + " " + clear);
+            context.waitTicks(4);
+            look(player, Vec3.atCenterOf(chest));
+            context.waitTicks(20);
+            context.takeScreenshot("schematic-sign-corner-" + clear);
+            player.run(client -> check(clear.equals("stone") == (Marks.getLooked() == null), "Around the corner of " + clear + ": " + Marks.getLooked()));
+        }
+        // Only a half of it is behind the edge of a wall.
+        run.accept("fill " + one.getX() + " " + one.getY() + " " + one.getZ() + " " + one.getX() + " " + (one.getY() + 1) + " " + one.getZ() + " stone");
+        context.waitTicks(15);
+        context.takeScreenshot("schematic-sign-half");
+        run.accept("fill " + one.getX() + " " + one.getY() + " " + one.getZ() + " " + one.getX() + " " + (one.getY() + 1) + " " + one.getZ() + " air");
+        run.accept("setblock " + floor + " air");
+        context.waitTicks(30);
         run.accept("setblock " + chest.getX() + " " + chest.getY() + " " + chest.getZ() + " air");
         run.accept("tp @p " + before.x + " " + before.y + " " + before.z);
         context.waitTicks(10);

@@ -21,6 +21,8 @@ record View(CameraRenderState camera, Matrix4f matrix, int width, int height) {
 
     /** The world shakes when walking or being hit. */
     private static Matrix4f shaking(Minecraft client, CameraRenderState camera) {
+        // Iris has already put it into the rotation.
+        if (!camera.viewRotationMatrix.equals(new Matrix4f().rotation(camera.orientation).transpose(), 1e-5f)) return new Matrix4f();
         var pose = new PoseStack();
         var renderer = (GameRendererInvoker) client.gameRenderer;
         renderer.callBobHurt(camera, pose);

@@ -1,6 +1,8 @@
 package me.tinyoverflow.buildbook.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import me.tinyoverflow.buildbook.preview.Marks;
 import me.tinyoverflow.buildbook.preview.Preview;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -16,4 +18,7 @@ abstract class LevelRendererMixin {
     private void buildbook$drawPreview(CallbackInfo info, @Local(name = "cameraState") CameraRenderState camera) {
         Preview.drawAfterShaders(camera);
     }
+
+    @Inject(method = "executeSolid", at = @At("TAIL"))
+    private void buildbook$drawMarks(CallbackInfo info, @Local(argsOnly = true) RenderPass pass) { Marks.drawSolid(pass); }
 }

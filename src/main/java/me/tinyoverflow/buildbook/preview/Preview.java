@@ -37,10 +37,15 @@ public final class Preview {
     /** The site that is moved, null if it is a new one. */
     private static UUID moved;
     private static long lastFrame;
+    /** Since the picture before. */
+    private static double seconds;
 
     private Preview() {}
 
     public static void register() {
+        LevelRenderEvents.BEFORE_RENDER_PASS.register(context -> {
+            if (!Shaders.areActive()) prepare(context.levelState().cameraRenderState);
+        });
         LevelRenderEvents.AFTER_RENDER_PASS.register(context -> {
             if (!Shaders.areActive()) draw(context.levelState().cameraRenderState);
         });
@@ -48,7 +53,9 @@ public final class Preview {
 
     /** Shaders would not know what to do with it, so it is drawn when they are done. */
     public static void drawAfterShaders(CameraRenderState camera) {
-        if (Shaders.areActive()) draw(camera);
+        if (!Shaders.areActive()) return;
+        prepare(camera);
+        draw(camera);
     }
 
     /**
@@ -200,12 +207,16 @@ public final class Preview {
 
     private static BitSet copy(BitSet known) { return known == null ? new BitSet() : (BitSet) known.clone(); }
 
-    private static void draw(CameraRenderState camera) {
+    private static void prepare(CameraRenderState camera) {
         long now = System.nanoTime();
-        double seconds = Math.min((now - lastFrame) / 1e9, .1);
+        seconds = Math.min((now - lastFrame) / 1e9, .1);
         lastFrame = now;
+        Marks.prepare(camera, seconds);
+    }
+
+    private static void draw(CameraRenderState camera) {
         // First, so that the schematic lies above those that are behind it.
-        Marks.draw(camera, seconds);
+        Marks.drawLast();
         GHOSTS.forEach((id, ghost) -> {
             if (!id.equals(moved)) ghost.draw(camera.pos, camera.cullFrustum, seconds, PLACED);
         });
