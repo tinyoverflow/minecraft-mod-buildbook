@@ -184,7 +184,7 @@
   "buildbook.schematics.failed.exists": "There is already a “%s”.",
   "buildbook.schematics.failed.full": "There are other files in that folder.",
   "buildbook.schematics.failed.text": "The file could not be changed.",
-  "buildbook.schematics.search": "Search schematics",
+  "buildbook.schematics.search": "Search file",
   "buildbook.schematics.empty": "No schematics",
   "buildbook.schematics.empty.text": "Drag files into the window, or import them with the button at the top right.",
   "buildbook.schematics.empty.choose": "Import files with the button at the top right.",
