@@ -12,6 +12,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -49,6 +50,19 @@ class SchematicWriterTest {
         int next = 0;
         for (int x = 0; x < 19; x++) for (int y = 0; y < 23; y++) for (int z = 0; z < 17; z++) large.set(x, y, z, kinds.get(next++ % kinds.size()).defaultBlockState());
         comesBack(large);
+    }
+
+    @Test
+    void nobodyNeedsWhatNobodyCanSee() throws IOException {
+        var schematic = new Schematic(4, 1, 1);
+        schematic.set(0, 0, 0, Blocks.LIGHT.defaultBlockState());
+        schematic.set(1, 0, 0, Blocks.BARRIER.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true));
+        schematic.set(2, 0, 0, Blocks.STONE.defaultBlockState());
+        Path file = folder.resolve(SchematicWriter.write(folder, "Mill", schematic, SchematicFormat.LITEMATIC));
+        var read = SchematicReader.read(file, false);
+        assertEquals(List.of(Blocks.AIR, Blocks.WATER, Blocks.STONE), List.of(read.get(0, 0, 0).getBlock(), read.get(1, 0, 0).getBlock(), read.get(2, 0, 0).getBlock()));
+        assertEquals(2, SchematicInfo.of(read).blocks());
+        assertEquals(Blocks.LIGHT, SchematicReader.read(file, true).get(0, 0, 0).getBlock());
     }
 
     @Test

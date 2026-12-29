@@ -56,6 +56,13 @@ public final class SchematicReader {
         }
     }
 
+    /** @param invisible whether blocks that nobody can see belong to it */
+    public static Schematic read(Path file, boolean invisible) throws IOException {
+        var schematic = read(file);
+        if (!invisible) schematic.hideInvisible();
+        return schematic;
+    }
+
     /** They should be compressed, but some websites unpack them. */
     private static CompoundTag load(Path file) throws IOException {
         try (var in = new BufferedInputStream(Files.newInputStream(file))) {

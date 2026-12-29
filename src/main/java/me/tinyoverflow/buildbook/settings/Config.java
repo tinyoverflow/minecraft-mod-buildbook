@@ -56,6 +56,8 @@ public final class Config {
     public static final SettingValue<Boolean> SAVE_FITTINGS = FILE.toggle("saveFittings", true);
     /** Whether they belong to schematics that are placed. */
     public static final SettingValue<Boolean> FITTINGS = FILE.toggle("fittings", true);
+    /** Whether light and barriers belong to schematics. Only the creative mode has them. */
+    public static final SettingValue<Boolean> INVISIBLE = FILE.toggle("invisibleBlocks", false);
     /** Whether texts on signs are compared with those of the schematic. */
     public static final SettingValue<Boolean> SIGNS = FILE.toggle("signTexts", true);
     /** Whether the text is there already when the player writes on a planned sign. */

@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import me.tinyoverflow.buildbook.Buildbook;
+import me.tinyoverflow.buildbook.settings.Config;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.util.Util;
 
@@ -28,7 +29,7 @@ public final class SchematicFiles {
     private static final int MOST = 5000;
 
     /** The last one, because it is needed again as soon as the player has placed it. */
-    private record Last(Path file, FileTime modified, SoftReference<Schematic> schematic) {}
+    private record Last(Path file, FileTime modified, boolean invisible, SoftReference<Schematic> schematic) {}
 
     /**
      * A file or a folder.
@@ -305,11 +306,12 @@ public final class SchematicFiles {
         return CompletableFuture.supplyAsync(() -> {
             try {
                 Path file = find(getFolder(), path);
+                boolean invisible = Config.INVISIBLE.get();
                 var modified = Files.getLastModifiedTime(file);
                 Last known = last;
-                if (known != null && known.file.equals(file) && known.modified.equals(modified) && known.schematic.get() instanceof Schematic it) return it;
-                var schematic = SchematicReader.read(file);
-                last = new Last(file, modified, new SoftReference<>(schematic));
+                if (known != null && known.file.equals(file) && known.modified.equals(modified) && known.invisible == invisible && known.schematic.get() instanceof Schematic it) return it;
+                var schematic = SchematicReader.read(file, invisible);
+                last = new Last(file, modified, invisible, new SoftReference<>(schematic));
                 return schematic;
             } catch (IOException e) {
                 Buildbook.LOGGER.warn("The schematic {} cannot be read", path, e);
@@ -322,7 +324,7 @@ public final class SchematicFiles {
     public static CompletableFuture<Schematic> readOutside(Path file) {
         return CompletableFuture.supplyAsync(() -> {
             try {
-                return SchematicReader.read(file);
+                return SchematicReader.read(file, Config.INVISIBLE.get());
             } catch (IOException e) {
                 Buildbook.LOGGER.warn("The schematic {} cannot be read", file.getFileName(), e);
                 throw new UncheckedIOException(e);

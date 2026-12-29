@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import me.tinyoverflow.buildbook.schematic.Schematic;
+import me.tinyoverflow.buildbook.settings.Config;
 import me.tinyoverflow.buildbook.site.Blueprint;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
@@ -75,7 +77,7 @@ final class Litematica implements Schematics.Source {
         BlockPos corner = PositionUtils.getTransformedBlockPos(region.position, placement.mirror, placement.rotation).offset(placement.origin);
         Vec3i size = container.getSize();
         for (int y = 0; y < size.getY(); y++) for (int z = 0; z < size.getZ(); z++) for (int x = 0; x < size.getX(); x++) {
-            BlockState state = container.get(x, y, z);
+            BlockState state = Config.INVISIBLE.get() ? container.get(x, y, z) : Schematic.visible(container.get(x, y, z));
             if (state.isAir()) continue;
             if (placement.mirror != Mirror.NONE) state = state.mirror(placement.mirror);
             if (mirror != Mirror.NONE) state = state.mirror(mirror);

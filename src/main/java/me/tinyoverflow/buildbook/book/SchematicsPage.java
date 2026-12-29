@@ -77,6 +77,8 @@ public final class SchematicsPage {
 
     /** The file that was read last, or is read right now. */
     private Entry read;
+    /** Whether it was read with everything that nobody can see. */
+    private boolean invisible;
     /** Null without a file. */
     private OpenSchematic opened;
     /** For the note where the player chooses files. */
@@ -311,9 +313,10 @@ public final class SchematicsPage {
     private void read() {
         var entry = getSelected();
         if (entry == null || entry.folder()) entry = null;
-        if (entry == null ? read == null : entry.equals(read)) return;
+        if (entry == null ? read == null : entry.equals(read) && invisible == Config.INVISIBLE.get()) return;
         if (opened != null) opened.close();
         read = entry;
+        invisible = Config.INVISIBLE.get();
         opened = entry == null ? null : new OpenSchematic(SchematicFiles.read(entry.path()));
     }
 

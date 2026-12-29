@@ -312,5 +312,7 @@
   "buildbook.settings.save": "Speichern",
   "buildbook.settings.save.description": "Was passiert, wenn du ein Bauwerk als Bauplan speicherst.",
   "buildbook.settings.placing": "Beim Platzieren alle",
-  "buildbook.settings.placing.description": "Solange du einen Platz auswählst, siehst du alle Baupläne vollständig. So passen mehrere Gebäude leichter zusammen."
+  "buildbook.settings.placing.description": "Solange du einen Platz auswählst, siehst du alle Baupläne vollständig. So passen mehrere Gebäude leichter zusammen.",
+  "buildbook.settings.invisible": "Unsichtbare Blöcke",
+  "buildbook.settings.invisible.description": "Manche Baupläne enthalten Lichtblöcke oder Barrieren, die es nur im Kreativmodus gibt. Ausgeschaltet gehören sie nicht zum Bauplan und stehen auf keiner Liste."
 }

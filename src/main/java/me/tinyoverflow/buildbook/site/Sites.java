@@ -60,6 +60,8 @@ public final class Sites {
         private Object state;
         /** Whether frames, paintings, armor stands and texts on signs belong to it. */
         private boolean complete;
+        /** Whether light and barriers belong to it. */
+        private boolean invisible;
         /** Whether it was somewhere else before it was read. */
         private boolean moved;
         private Blueprint blueprint;
@@ -289,10 +291,11 @@ public final class Sites {
             if (own.getDrawing() != null) {
                 Known known = PLANS.computeIfAbsent(id, it -> new Known());
                 boolean same = own.getDrawing().equals(known.state);
-                if (same && known.complete == Config.FITTINGS.get()) return;
+                if (same && known.complete == Config.FITTINGS.get() && known.invisible == Config.INVISIBLE.get()) return;
                 known.moved |= !same && known.state != null;
                 known.state = own.getDrawing();
                 known.complete = Config.FITTINGS.get();
+                known.invisible = Config.INVISIBLE.get();
                 known.reading = read(own.getDrawing(), known.complete);
                 return;
             }
@@ -304,9 +307,11 @@ public final class Sites {
                 Session.changed();
             }
             Known known = PLANS.computeIfAbsent(id, it -> new Known());
-            if (Objects.equals(known.state, placement.state())) return;
-            known.moved |= known.state != null;
+            boolean same = Objects.equals(known.state, placement.state());
+            if (same && known.invisible == Config.INVISIBLE.get()) return;
+            known.moved |= !same && known.state != null;
             known.state = placement.state();
+            known.invisible = Config.INVISIBLE.get();
             var reading = Schematics.read(id);
             known.reading = reading == null ? null : reading.thenApply(it -> new Read(it, null));
         });

@@ -312,5 +312,7 @@
   "buildbook.settings.save": "Saving",
   "buildbook.settings.save.description": "What happens when you save a building as a schematic.",
   "buildbook.settings.placing": "All while placing",
-  "buildbook.settings.placing.description": "While you choose a place, you see all schematics completely. That makes it easier to put several buildings next to each other."
+  "buildbook.settings.placing.description": "While you choose a place, you see all schematics completely. That makes it easier to put several buildings next to each other.",
+  "buildbook.settings.invisible": "Invisible blocks",
+  "buildbook.settings.invisible.description": "Some schematics contain light blocks or barriers, which only exist in creative mode. While this is off, they do not belong to the schematic and are on no list."
 }

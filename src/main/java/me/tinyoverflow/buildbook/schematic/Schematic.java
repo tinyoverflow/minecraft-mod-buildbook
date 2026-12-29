@@ -8,8 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.SectionPos;
-import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** The blocks of a building, and what hangs and stands in it. Its lower north-western corner is at 0, 0, 0. Everything that was not set is air. */
@@ -73,6 +73,14 @@ public final class Schematic {
         });
         if (section == null) sections.put(key, section = new short[4096]);
         section[index(x, y, z)] = (short) id;
+    }
+
+    /** Takes out what nobody can see, see {@link #visible}. */
+    void hideInvisible() { palette.replaceAll(Schematic::visible); }
+
+    /** Light and barriers are only for maps. Without cheats nobody gets them, and they would be missing forever. Water in them stays. */
+    public static BlockState visible(BlockState state) {
+        return state.is(Blocks.LIGHT) || state.is(Blocks.BARRIER) ? state.getFluidState().createLegacyBlock() : state;
     }
 
     /** Also outside of it, there is only air. */
