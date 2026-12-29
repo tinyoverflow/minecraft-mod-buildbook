@@ -93,6 +93,10 @@ public final class Film {
     private static Vec3 flight;
     private static Vec3 flightSpeed = Vec3.ZERO;
     private static Glide[] flights;
+    /** Whether the player flies like a camera, as a spectator. */
+    private static boolean drone;
+    /** The name of the file that hangs on the mouse, or null. */
+    private static String carried;
 
     private final ClientGameTestContext context;
     private final Random random = new Random(4);
@@ -166,7 +170,14 @@ public final class Film {
     /** Ends the recording after an error, so that the game can close. */
     public static void abort() {
         running = false;
-        if (encoder != null) encoder.destroyForcibly();
+        if (encoder == null) return;
+        // What there is can still be watched
+        try {
+            output.close();
+            if (!encoder.waitFor(20, java.util.concurrent.TimeUnit.SECONDS)) encoder.destroyForcibly();
+        } catch (IOException | InterruptedException e) {
+            encoder.destroyForcibly();
+        }
     }
 
     /** Nobody sees what happens in between. */
@@ -178,6 +189,9 @@ public final class Film {
             running = false;
             caption = null;
             flight = null;
+            flightSpeed = Vec3.ZERO;
+            drone = false;
+            carried = null;
             gaze = null;
             eye = null;
         });
@@ -349,8 +363,12 @@ public final class Film {
         });
     }
 
+    /** From now on the player flies like the free camera. They have to be a spectator. */
+    public void drone() { context.runOnClient(client -> drone = true); }
+
     public void land() {
         context.runOnClient(client -> {
+            drone = false;
             flight = null;
             flightSpeed = Vec3.ZERO;
         });
@@ -377,10 +395,14 @@ public final class Film {
         var client = Minecraft.getInstance();
         if (gaze == null || client.gui.screen() != null || client.player == null) return;
         adopt(client);
-        if (flight != null && eye != client.player) {
+        if (flight != null && (eye != client.player || drone)) {
             Vec3 next = flight.add(flights[0].at(), flights[1].at(), flights[2].at());
             flightSpeed = next.subtract(eye.position()).scale(RATE);
             eye.setPos(next);
+            if (drone) {
+                eye.setDeltaMovement(Vec3.ZERO);
+                eye.setOldPosAndRot();
+            }
         }
         double[] to = angles(gaze);
         if (turnYaw == null) {
@@ -472,6 +494,12 @@ public final class Film {
         ((MouseHandlerInvoker) client.mouseHandler).film$onMove(client.getWindow().handle(), x, y, x - client.mouseHandler.xpos(), y - client.mouseHandler.ypos());
     }
 
+    /** Shows a file that is dragged into the window, or null. */
+    public void carry(String file) { context.runOnClient(client -> carried = file); }
+
+    public void grab() { context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT); }
+    public void release() { context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT); }
+
     public void click() {
         ticks(4);
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
@@ -551,6 +579,11 @@ public final class Film {
 
     private static void drawMouse(GuiGraphicsExtractor g, Minecraft client) {
         double scale = client.getWindow().getGuiScale();
+        if (carried != null) {
+            int x = (int) (client.mouseHandler.xpos() / scale) + 7, y = (int) (client.mouseHandler.ypos() / scale) + 9;
+            Skins.active().note(g, x, y, client.font.width(carried) + 16, 19, 1);
+            g.text(client.font, carried, x + 8, y + 6, Skins.active().getPage().heading(), Skins.active().getPage().shadow());
+        }
         g.pose().pushMatrix();
         g.pose().translate((float) (client.mouseHandler.xpos() / scale), (float) (client.mouseHandler.ypos() / scale));
         g.pose().scale((float) (Math.max(1, Math.round(scale / 2)) / scale));

@@ -15,7 +15,8 @@
       "me.tinyoverflow.buildbook.gametest.StockGameTest",
       "me.tinyoverflow.buildbook.gametest.LitematicaGameTest",
       "me.tinyoverflow.buildbook.gametest.GalleryGameTest",
-      "me.tinyoverflow.buildbook.gametest.VideoGameTest"
+      "me.tinyoverflow.buildbook.gametest.VideoGameTest",
+      "me.tinyoverflow.buildbook.gametest.TrailerGameTest"
     ]
   },
   "mixins": ["buildbook-gametest.mixins.json", "buildbook-gametest.litematica.mixins.json"],

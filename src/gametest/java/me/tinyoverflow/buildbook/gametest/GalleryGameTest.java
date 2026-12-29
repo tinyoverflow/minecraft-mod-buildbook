@@ -4,21 +4,38 @@ import static me.tinyoverflow.buildbook.gametest.Player.active;
 import static me.tinyoverflow.buildbook.gametest.Player.check;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.Design;
+import me.tinyoverflow.bookbinder.api.selection.BlockBox;
+import me.tinyoverflow.bookbinder.api.selection.Placement;
 import me.tinyoverflow.bookbinder.api.settings.BookbinderSettings;
 import me.tinyoverflow.bookbinder.internal.ToastOverlay;
+import me.tinyoverflow.bookbinder.internal.selection.SelectionTool;
 import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.book.BuildScreen;
-import me.tinyoverflow.bookbinder.api.selection.BlockBox;
+import me.tinyoverflow.buildbook.book.SchematicView;
+import me.tinyoverflow.buildbook.core.Site;
+import me.tinyoverflow.buildbook.preview.Marks;
+import me.tinyoverflow.buildbook.preview.Preview;
+import me.tinyoverflow.buildbook.schematic.Capture;
+import me.tinyoverflow.buildbook.schematic.SchematicFiles;
+import me.tinyoverflow.buildbook.schematic.SchematicFormat;
 import me.tinyoverflow.buildbook.settings.Config;
+import me.tinyoverflow.buildbook.site.BuildSaver;
 import me.tinyoverflow.buildbook.site.SitePicker;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
@@ -27,6 +44,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -39,6 +58,8 @@ public class GalleryGameTest implements FabricClientGameTest {
     static final int FLOOR = 65;
     /** What is in the barrel. */
     String barrel = "glass";
+    /** What is in the chest: slot, item and amount. */
+    List<String> chest = List.of("2 spruce_stairs 40", "4 bread 12", "10 oak_planks 24", "13 coal 31", "15 lantern 2", "21 string 7");
     private static final BlockBox SITE = BlockBox.between(-5, FLOOR, -15, 5, FLOOR + 8, -7);
     Player player;
     ClientGameTestContext context;
@@ -76,7 +97,7 @@ public class GalleryGameTest implements FabricClientGameTest {
             book();
             fetch();
             camera();
-            if (FabricLoader.getInstance().isModLoaded("litematica")) plan();
+            schematics();
         }
     }
 
@@ -223,7 +244,7 @@ public class GalleryGameTest implements FabricClientGameTest {
     private static final BlockPos CHEST = new BlockPos(-4, FLOOR, -5);
 
     void storage() {
-        set(-4, 0, -5, "chest[facing=south]{Items:[{Slot:2b,id:\"minecraft:spruce_stairs\",count:40},{Slot:4b,id:\"minecraft:bread\",count:12},{Slot:10b,id:\"minecraft:oak_planks\",count:24},{Slot:13b,id:\"minecraft:coal\",count:31},{Slot:15b,id:\"minecraft:lantern\",count:2},{Slot:21b,id:\"minecraft:string\",count:7}]}");
+        set(-4, 0, -5, "chest[facing=south]{Items:[" + chest.stream().map(it -> it.split(" ")).map(it -> "{Slot:" + it[0] + "b,id:\"minecraft:" + it[1] + "\",count:" + it[2] + "}").collect(Collectors.joining(",")) + "]}");
         set(-6, 0, -6, "barrel[facing=up]{Items:[{Slot:0b,id:\"minecraft:" + barrel + "\",count:12},{Slot:1b,id:\"minecraft:sand\",count:50}]}");
         set(-5, 0, -5, "crafting_table");
         for (BlockPos pos : List.of(CHEST, new BlockPos(-6, FLOOR, -6))) {
@@ -240,7 +261,7 @@ public class GalleryGameTest implements FabricClientGameTest {
         }
     }
 
-    private void openContainer(BlockPos pos) {
+    void openContainer(BlockPos pos) {
         player.run(client -> client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false)));
         context.waitFor(client -> client.gui.screen() instanceof AbstractContainerScreen<?>);
         context.waitTicks(10);
@@ -258,7 +279,6 @@ public class GalleryGameTest implements FabricClientGameTest {
         player.away();
         context.takeScreenshot("list");
         player.tab(BuildScreen.PROJECTS);
-        context.takeScreenshot("projects");
         player.sheet(player.widget(it -> it.projects.right, "site"));
         player.away();
         context.takeScreenshot("site");
@@ -272,7 +292,9 @@ public class GalleryGameTest implements FabricClientGameTest {
         player.run(client -> me.tinyoverflow.bookbinder.internal.Config.get().setDesign(Design.LIGHT));
         context.setScreen(() -> BookbinderSettings.createScreen(null, "buildbook"));
         context.waitTicks(10);
-        // The first setting, so its preview is on the sheet.
+        // The shopping list and its first setting, so the preview is on the sheet.
+        player.click(new Area(70, 88, 30, 10));
+        context.waitTicks(10);
         player.point(243, 47);
         context.waitTicks(20);
         context.takeScreenshot("settings");
@@ -327,32 +349,186 @@ public class GalleryGameTest implements FabricClientGameTest {
         context.waitTicks(3);
     }
 
-    /** The same house as a schematic, with some stairs the wrong way round. */
-    private void plan() {
-        LitematicaGameTest.Placements.pretty(player);
-        fill(5, 0, -9, 5, 2, -8, "air");
+    /** Places the windmill, builds a part of it and saves the house. */
+    private void schematics() {
+        var folder = emptyFolder();
+        clear();
+        for (int[] at : new int[][] {{-4, -5}, {-6, -6}, {-5, -5}}) set(at[0], 0, at[1], "air");
+        run("effect give @a minecraft:haste infinite 3 true");
+        var middle = MIDDLE.above(60);
+        put(Windmill.blocks(), middle, Rotation.NONE);
+        context.waitTicks(40);
+        capture("Windmill", new BlockBox(-7, FLOOR + 60, -17, 7, FLOOR + 77, -7));
+        fill(-7, 60, -17, 7, 77, -7, "air");
+        well(middle);
+        context.waitTicks(20);
+        capture("Well", new BlockBox(-1, FLOOR + 60, -13, 1, FLOOR + 63, -11));
+        fill(-1, 60, -13, 1, 63, -11, "air");
         house();
-        player.run(client -> LitematicaGameTest.Placements.place(client.level, new BlockPos(-5, FLOOR, -15), new BlockPos(5, FLOOR + 7, -7), "Lake house"));
-        fill(-5, 0, -15, 5, 8, -7, "air");
-        foundation();
-        // A window belongs there, and Litematica would paint the scaffolding pink.
-        fill(2, 1, -8, 2, 1, -8, "air");
-        fill(5, 0, -9, 5, 2, -8, "air");
-        fill(-5, 3, -7, -1, 3, -7, "spruce_stairs[facing=north]");
-        fill(-5, 4, -8, -3, 4, -8, "spruce_stairs[facing=south]");
+        set(-1, 1, -7, "wall_torch[facing=south]");
+        context.waitTicks(20);
+        capture("Lake house", new BlockBox(-5, FLOOR, -15, 5, FLOOR + 7, -7));
+        try {
+            Files.createDirectories(folder.resolve("Village"));
+            for (String it : List.of("Windmill", "Well")) Files.move(folder.resolve(it + ".schem"), folder.resolve("Village").resolve(it + ".schem"));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+
+        // The frame around the house. The corners are chosen on the ground, so the house has to wait.
+        clear();
         player.run(client -> {
-            for (var material : active().getMaterials()) active().remove(material);
-            Sites.choose(active(), me.tinyoverflow.buildbook.compat.Schematics.getPlacements().getFirst());
+            Sites.clear(active());
+            Config.NOTE.set(Config.Note.OFF);
         });
+        view(.5, 3.5, 180, 0);
+        mark();
+        house();
+        set(-1, 1, -7, "wall_torch[facing=south]");
+        stare(new Vec3(8.5, FLOOR + 10, 3), new Vec3(.5, FLOOR + 4.5, -10.5));
         context.waitTicks(60);
-        quiet();
-        view(3.5, 1.5, 164, -6);
-        context.waitTicks(60);
-        context.takeScreenshot("plan");
-        player.open();
-        player.click(player.entry(it -> it.note.left, "list", player.get(client -> active().getMaterials().indexOf(active().find("minecraft:spruce_stairs").orElseThrow()))));
-        player.away();
-        context.takeScreenshot("wrong");
+        context.takeScreenshot("save");
+        player.run(client -> SelectionTool.cancel());
+        context.waitTicks(5);
         player.close();
+        clear();
+
+        // The book
+        player.open();
+        player.tab(BuildScreen.SCHEMATICS);
+        String mill = "Village/Windmill.schem";
+        player.run(client -> ((BuildScreen) client.gui.screen()).schematics.show(mill));
+        context.waitFor(client -> ((SchematicView) player.widget(it -> it.schematics.right, "view")).isReady(), 200);
+        player.away();
+        context.waitTicks(20);
+        context.takeScreenshot("schematics");
+        player.close();
+
+        // The place
+        view(.5, 1.5, 180, 0);
+        var schematic = SchematicFiles.read(mill).join();
+        player.run(client -> SitePicker.placeNew(mill, schematic));
+        context.waitFor(client -> SelectionTool.isActive() && Preview.isReady());
+        var drawing = new Site.Drawing(mill, Placement.of(new BlockBox(-7, FLOOR, -17, 7, FLOOR + 17, -7)));
+        stare(new Vec3(9, FLOOR + 14, 8), player.get(client -> {
+            var box = SelectionTool.getBox();
+            return new Vec3((box.minX() + box.maxX() + 1) / 2.0, (box.minY() + box.maxY() + 1) / 2.0, (box.minZ() + box.maxZ() + 1) / 2.0);
+        }));
+        context.waitTicks(60);
+        context.takeScreenshot("place");
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        context.waitForScreen(BuildScreen.class);
+        player.close();
+        var project = player.get(client -> Session.getNotebook().getProjects().getLast());
+        player.run(client -> {
+            Session.getNotebook().setActive(project);
+            Sites.choose(project, drawing);
+            Config.NOTE.set(Config.Note.PAPER);
+        });
+        context.waitFor(client -> Preview.isReady());
+
+        // Half of it is built, and one of the steps is the wrong way round
+        var part = Windmill.blocks();
+        part.keySet().removeIf(it -> it.getY() > 7 || it.getY() > 5 && it.getX() > 0 || it.getZ() == Windmill.FRONT && it.getY() > 0 && !part.get(it).is(Blocks.LANTERN));
+        put(part, MIDDLE, Rotation.NONE);
+        set(1, 0, -7, "stone_brick_stairs[facing=south]");
+        for (String it : List.of("0 calcite 24", "1 spruce_log 32", "2 mangrove_stairs 40", "3 white_wool 30", "4 iron_axe 1")) {
+            String[] item = it.split(" ");
+            run("item replace entity @p hotbar." + item[0] + " with minecraft:" + item[1] + " " + item[2]);
+        }
+        view(6.5, 4.5, 155, -14);
+        quiet();
+        context.takeScreenshot("build");
+        player.open();
+        player.tab(BuildScreen.PROJECTS);
+        player.away();
+        context.takeScreenshot("projects");
+        player.close();
+        player.run(client -> ((Site.Plan) project.getSite()).setHeight(6));
+        context.waitTicks(40);
+        context.takeScreenshot("layers");
+        player.run(client -> ((Site.Plan) project.getSite()).setHeight(Site.Plan.ALL));
+        view(1.4, -3.6, 180, 0);
+        player.run(client -> client.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new Vec3(1.5, FLOOR + .5, -6.5)));
+        context.waitTicks(40);
+        player.run(client -> check(Marks.getLooked() != null, "No sign"));
+        context.takeScreenshot("sign");
+    }
+
+    // What the pictures and the trailer have in common
+
+    /** The middle of the mill on the ground. */
+    static final BlockPos MIDDLE = new BlockPos(0, FLOOR, -12);
+
+    /** The folder with the schematics of the test, without anything in it. */
+    static Path emptyFolder() {
+        var folder = SchematicFiles.getFolder();
+        check(folder.toAbsolutePath().toString().contains("clientGameTest"), "Not the folder of the tests: " + folder);
+        if (Files.isDirectory(folder)) try (var old = Files.walk(folder)) {
+            for (Path it : old.sorted(Comparator.reverseOrder()).toList()) if (!it.equals(folder)) Files.delete(it);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return folder;
+    }
+
+    void well(BlockPos middle) {
+        fill(-1, 60, -13, 1, 60, -11, "cobblestone");
+        set(0, 60, -12, "water");
+        for (int x : new int[] {-1, 1}) for (int z : new int[] {-13, -11}) fill(x, 61, z, x, 62, z, "oak_fence");
+        fill(-1, 63, -13, 1, 63, -11, "oak_slab");
+    }
+
+    String capture(String name, BlockBox box) {
+        var saved = player.get(client -> SchematicFiles.save(name, Capture.of(client.level, box, true), false, SchematicFormat.SCHEM));
+        return saved.join();
+    }
+
+    void put(Map<BlockPos, BlockState> all, BlockPos middle, Rotation rotation) {
+        game.getServer().runOnServer(server -> {
+            var level = server.overworld();
+            // The first time everything is there, and the second time the fences know their neighbours.
+            for (int i = 0; i < 2; i++) all.forEach((pos, state) -> level.setBlock(middle.offset(pos.rotate(rotation)), state.rotate(rotation), flags(state)));
+        });
+    }
+
+    /** Doors would fall apart, and stairs are as they should be. */
+    static int flags(BlockState state) { return state.is(Blocks.SPRUCE_FENCE) ? 3 : 18; }
+
+    void clear() {
+        fill(-8, 0, -18, 8, 18, -7, "air");
+        run("kill @e[type=item]");
+    }
+
+    /** Marks where the house stands or will stand, but a bit too high. */
+    void mark() {
+        player.run(client -> BuildSaver.start(false));
+        context.waitFor(client -> SelectionTool.isActive());
+        stare(new Vec3(-5, FLOOR + 6, 0), new Vec3(-4.5, FLOOR, -6.5));
+        context.getInput().scroll(1);
+        context.waitTicks(2);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(3);
+        stare(new Vec3(5, FLOOR + 6, -9), new Vec3(5.5, FLOOR, -14.5));
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(3);
+        context.getInput().scroll(11);
+        context.waitTicks(3);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(3);
+        player.run(client -> check(SelectionTool.getBox().equals(new BlockBox(-5, FLOOR, -15, 5, FLOOR + 10, -7)), "Marked: " + SelectionTool.getBox()));
+    }
+
+    void stare(Vec3 from, Vec3 at) {
+        player.run(client -> {
+            var camera = client.getCameraEntity();
+            check(camera != client.player, "The camera does not fly");
+            camera.setPos(from);
+            camera.setOldPosAndRot();
+            var way = at.subtract(camera.getEyePosition());
+            camera.setYRot((float) Math.toDegrees(Math.atan2(-way.x, way.z)));
+            camera.setXRot((float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())));
+        });
+        context.waitTicks(4);
     }
 }
