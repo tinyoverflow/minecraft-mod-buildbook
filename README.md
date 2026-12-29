@@ -1,31 +1,74 @@
 <img src="https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/title.png" alt="Buildbook" width="100%">
 
-**What do I still need?** Write down the materials for your next build, and Buildbook counts them while you collect and build. A small note on your screen always shows what is missing.
+**What do I still need, and where does it go?** Buildbook shows schematics in your world, writes the shopping list for them and counts while you build. If a block is wrong, it tells you right away.
 
-[![Buildbook: watch the tutorial on YouTube](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/video.jpg)](https://youtu.be/NMjK5jLjOhw)
+[![Buildbook: watch the trailer on YouTube](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/video.jpg)](https://youtu.be/NMjK5jLjOhw)
 
 It runs entirely on your client. The server needs nothing installed, so it works in singleplayer, on vanilla servers and on large networks alike.
 
 ## How it works
 
-1. Press **J** to open the book.
-2. Click **+**, choose an item and set how many you need. Or point at an item in any inventory and press **J** to write it down.
-3. Collect. The note counts down, and a message tells you when you have enough of something and when everything is together.
-4. Start building. If you set a [building site](#building-sites), what you have already placed counts too.
+1. Press **J** to open the book, and drag a schematic into the window.
+2. Click **Place in the world** and move it to the right place.
+3. Collect. The list is already written, and a small note on your screen shows what is missing.
+4. Build. Every block in the right place counts, until everything is done.
+
+![A half-built windmill, with the rest of the schematic shining through and the note on the left](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/build.jpg)
+
+You don't need a schematic. Buildbook is also a [shopping list](#shopping-list) for everything you build without one.
+
+## Schematics
+
+Buildbook reads `.litematic`, `.schem` and `.nbt` files. Drag them into the window, or click the import button and choose them. You can sort them into folders, search them, and turn each one around before you place a single block.
+
+![The schematics in their folders, with a model of the windmill, its size and its materials](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/schematics.png)
+
+### Find the right place
+
+Your view leaves your body and flies around the building, but not through walls:
+
+- Pull at the **arrows** in the middle to move it.
+- Click the **ring** to turn it.
+- Pull at the **golden handles** to build only a part of it.
+
+The mouse wheel does the same step by step. Right-click when everything fits. You can still move it later with the button next to the name of the project.
+
+![A translucent windmill with a green frame, golden handles, arrows and a ring](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/place.jpg)
+
+### Build it
+
+What is missing shines through, and what you have placed becomes solid. Only blocks in the right place that are turned the right way count.
+
+| Wrong blocks | Layer by layer |
+| --- | --- |
+| ![A stair with an orange sign, and a note above it that says which way it should face](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/sign.jpg) | ![The same windmill, but only its lowest layers can be seen](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/layers.jpg) |
+| Wrong blocks turn red and get a small sign. Look at it, and it says what is there and what should be. | Too much at once? The slider **Visible layers** in the project hides everything above. |
+
+Buildbook can also go up by itself and show the next layer when one is finished. Signs, item frames, paintings and armor stands belong to the schematic as well.
+
+### Save your own builds
+
+Click the disk above your schematics and [mark out](#building-sites) what you have built. Give it a name, and it is in your book, ready to be built again somewhere else. The files also work in Litematica, WorldEdit and other programs.
+
+![A house in a green frame with golden handles, ready to be saved](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/save.jpg)
+
+## Shopping list
+
+Without a schematic, you write the list yourself. Click **+**, choose an item and set how many you need. Or point at an item in any inventory and press **J** to write it down.
 
 ![The shopping list, with the planks that are built, carried, stored and still missing](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/list.png)
 
-The bars show where your materials are: **blue** is built, **green** is in your inventory, **gold** is in your storage, and the rest is missing.
+The bars show where your materials are: **blue** is built, **green** is in your inventory, **gold** is in your storage, and the rest is missing. A message tells you when you have enough of something and when everything is together.
 
 ## Several projects
 
-Every project has its own list, name and icon. One of them is on your note, and you can switch with the small arrow next to its name.
+Every project has its own list, name and icon. One of them is on your note, and you can switch with the small arrow next to its name. What is done can go to the archive.
 
-![The list of projects, and the materials of one of them](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/projects.png)
+![The list of projects, and the windmill with its progress and its materials](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/projects.png)
 
 ## Building sites
 
-Tell Buildbook where you build, and it counts the blocks you have placed there. Click the button next to the name of a project and choose **Mark it out yourself**. Your view leaves your body and flies to where you want to build, but not through walls:
+Without a schematic, Buildbook can still count what you have built. Tell it where you build. Click the button next to the name of a project and choose **Mark it out yourself**. Again, your view flies to where you want to build:
 
 1. **The ground:** click one corner, then the opposite one.
 2. **The height:** look up or down until the frame is as high as your house will be, and click.
@@ -41,12 +84,7 @@ Without a building site, you tick off yourself what is done.
 
 ## Together with Litematica
 
-With [Litematica](https://modrinth.com/mod/litematica), a schematic you have placed can be the building site. Buildbook takes the materials from it and checks if every block is in the right place.
-
-| In the world | In the book |
-| --- | --- |
-| ![A half-finished house with the rest of the schematic shining through](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/plan.jpg) | ![The stairs in the list have a red exclamation mark, because some are placed wrong](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/wrong.png) |
-| The note lists what the schematic still needs. | **Red exclamation mark:** some of these are turned the wrong way. |
+You don't need [Litematica](https://modrinth.com/mod/litematica), but both get along. A schematic that you have placed with Litematica can be the building site of a project, too. Buildbook then takes the materials from it and counts what is in the right place.
 
 ## Together with Stashbook
 
@@ -60,11 +98,14 @@ Without Stashbook, **H** still marks the needed items in every container you ope
 
 ## Features
 
+- **Schematics:** `.litematic`, `.schem` and `.nbt`, with folders, search and a model you can turn.
+- **Placing:** arrows, a ring and handles in the world instead of commands.
+- **Checking:** wrong and turned blocks are red, with a sign that says what should be there.
+- **Saving:** mark out a building and save it as a schematic.
 - **Shopping list:** search and sort it by name, progress or what is still missing. What is finished moves to the bottom.
 - **Projects:** as many as you like, separate for each server and world.
 - **Note on your screen:** on paper or plain, left or right, or not at all.
 - **Counts what is packed:** items in shulker boxes and bundles you carry are found too.
-- **Building sites:** a frame in the world that you can pull into shape, or a schematic from Litematica.
 - **Three looks:** light book, dark book, or the textures of your resource pack.
 - **Languages:** English and German.
 
@@ -74,6 +115,7 @@ Without Stashbook, **H** still marks the needed items in every container you ope
 
 ## Good to know
 
+- Buildbook shows you where every block goes, but it never places one for you.
 - Your client only sees the part of the world around you. While you are far away, a building site keeps the numbers from your last visit.
 - A building site counts blocks, no matter who has placed them. Tools, ingots and other things that are not blocks are only counted in your inventory and storage.
 - Copper still counts when it gets old or when you wax it.
@@ -89,7 +131,7 @@ The handles of a building site are two [Blockbench](https://www.blockbench.net) 
 
 ## Settings
 
-All settings are in the book, behind the last tab: how the note looks, on which side it is, and if the view flies when you choose corners. There you also choose between the light book, the dark book and the look of your resource pack. All keys can be changed in Minecraft's own controls menu.
+All settings are in the book, behind the last tab. You choose how the note looks, what of a schematic can be seen, how wrong blocks are marked, and if the view flies while you place something. There you also choose between the light book, the dark book and the look of your resource pack. All keys can be changed in Minecraft's own controls menu.
 
 ## Requirements
 
@@ -100,7 +142,7 @@ Buildbook is built with [Bookbinder](https://github.com/tinyoverflow/minecraft-m
 
 ## Your data
 
-Everything stays on your computer. Buildbook sends nothing to anyone. Your projects are saved in the `buildbook` folder of your game directory.
+Everything stays on your computer. Buildbook sends nothing to anyone. Your projects are saved in the `buildbook` folder of your game directory, and your schematics in the folder `schematics`, the same one that Litematica uses.
 
 ## License
 
