@@ -12,10 +12,13 @@ import fi.dy.masa.litematica.selection.Box;
 import fi.dy.masa.litematica.util.PasteLayerBehavior;
 import fi.dy.masa.litematica.util.ReplaceBehavior;
 import fi.dy.masa.litematica.util.SchematicPlacingUtils;
+import me.tinyoverflow.bookbinder.api.selection.BlockBox;
 import me.tinyoverflow.buildbook.Progress;
 import me.tinyoverflow.buildbook.book.BuildScreen;
 import me.tinyoverflow.buildbook.compat.Schematics;
 import me.tinyoverflow.buildbook.core.Site;
+import me.tinyoverflow.buildbook.schematic.Capture;
+import me.tinyoverflow.buildbook.schematic.SchematicFiles;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -42,6 +45,10 @@ public final class LitematicaGameTest implements FabricClientGameTest {
             java.util.function.Consumer<String> command = world.getServer()::runCommand;
             build(command, -3, 5, "east");
             context.waitTicks(10);
+            player.run(client -> {
+                var capture = Capture.of(client.level, BlockBox.between(-3, FLOOR, 5, 1, FLOOR + 1, 6));
+                Placements.compare(client.level, SchematicFiles.save("Für Litematica", capture, true).join());
+            });
             var placement = player.get(client -> Placements.place(client.level, ORIGIN, ORIGIN.offset(4, 1, 1), "Haus am See"));
             command.accept("fill -12 " + FLOOR + " -12 12 " + (FLOOR + 5) + " 12 minecraft:air");
             context.waitTicks(10);
@@ -134,6 +141,18 @@ public final class LitematicaGameTest implements FabricClientGameTest {
             var placement = SchematicPlacement.createFor(schematic, from, name, true, true);
             DataManager.getSchematicPlacementManager().addSchematicPlacement(placement, false);
             return placement;
+        }
+
+        /** Litematica reads what this mod has written. */
+        static void compare(net.minecraft.world.level.Level level, String file) {
+            var schematic = LitematicaSchematic.createFromFile(SchematicFiles.getFolder(), file);
+            check(schematic != null, "Litematica cannot read " + file);
+            var blocks = schematic.getSubRegionContainer("Für Litematica");
+            for (int x = 0; x < 5; x++) for (int y = 0; y < 2; y++) for (int z = 0; z < 2; z++) {
+                var there = level.getBlockState(new BlockPos(x - 3, y + FLOOR, z + 5));
+                check(blocks.get(x, y, z) == there, "Litematica finds " + blocks.get(x, y, z) + " instead of " + there);
+            }
+            check(schematic.getMetadata().getTotalBlocks() == 13, "Blocks: " + schematic.getMetadata().getTotalBlocks());
         }
 
         static void turn(Object placement, Rotation rotation, Mirror mirror) {

@@ -12,6 +12,7 @@ import me.tinyoverflow.bookbinder.api.widget.EntryView;
 import me.tinyoverflow.bookbinder.api.widget.NumberField;
 import me.tinyoverflow.buildbook.Buildbook;
 import me.tinyoverflow.buildbook.core.Project;
+import me.tinyoverflow.buildbook.schematic.Capture;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -33,6 +34,23 @@ public final class BuildScreen extends BookbinderScreen {
         super(Component.translatable("buildbook.title"));
         // Without a project there is nothing to see on the note.
         if (!projects.isPresent()) openTab(tabs().get(1));
+    }
+
+    /** Opened with all projects. */
+    public static BuildScreen atProjects() {
+        var book = new BuildScreen();
+        book.openTab(book.tabs().get(1));
+        return book;
+    }
+
+    /** Asks for the name of the building that the player has just marked out. */
+    public static BuildScreen saving(Capture capture) {
+        var book = atProjects();
+        book.waiting = () -> {
+            book.projects.left.find("save", SaveButton.class).ifPresent(it -> it.ask(capture));
+            return true;
+        };
+        return book;
     }
 
     /** Opened where the player has just chosen a site. */

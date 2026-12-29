@@ -71,6 +71,22 @@ public final class SchematicFiles {
         }, Util.backgroundExecutor());
     }
 
+    /**
+     * In the background.
+     *
+     * @param trims whether empty space at the edges is left out
+     * @return the name of the file
+     */
+    public static CompletableFuture<String> save(String name, Capture capture, boolean trims) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return SchematicWriter.write(getFolder(), name, capture.toSchematic(trims));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }, Util.backgroundExecutor());
+    }
+
     /** Never outside of the folder. */
     static Path find(Path folder, String path) throws IOException {
         Path file = folder.resolve(path).normalize();

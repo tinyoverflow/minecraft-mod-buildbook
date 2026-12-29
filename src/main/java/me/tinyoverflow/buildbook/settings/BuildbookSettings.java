@@ -47,6 +47,7 @@ public final class BuildbookSettings implements BookbinderMod {
                 Setting.toggle(text("wrong"), Config.GHOST_WRONG).setDescription(text("wrong.description")).setVisible(Config.GHOST::get),
                 choice("marks", Config.MARKS).setDescription(it -> text("marks." + it.name().toLowerCase(Locale.ROOT) + ".description")).setVisible(Config.GHOST::get),
                 Setting.toggle(text("ghosts.placing"), Config.GHOSTS_PLACING).setDescription(text("ghosts.placing.description")),
+                Setting.toggle(text("trims"), Config.SAVE_TRIMS).setDescription(text("trims.description")),
                 Setting.toggle(text("built"), Config.BUILT).setDescription(text("built.description")));
         return chapter;
     }

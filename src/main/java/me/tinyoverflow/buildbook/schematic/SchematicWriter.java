@@ -1,0 +1,128 @@
+package me.tinyoverflow.buildbook.schematic;
+
+import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.regex.Pattern;
+import net.minecraft.SharedConstants;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** Writes files that Litematica can read too. */
+public final class SchematicWriter {
+    private static final String ENDING = ".litematic";
+    /** Of the format. */
+    private static final int VERSION = 7;
+    private static final int SUB_VERSION = 1;
+    /** Not every system can have those in the name of a file. */
+    private static final Pattern FORBIDDEN = Pattern.compile("[\\\\/:*?\"<>|\\p{Cntrl}]");
+    private static final Pattern RESERVED = Pattern.compile("(con|prn|aux|nul|com\\d|lpt\\d)(\\..*)?");
+
+    private SchematicWriter() {}
+
+    /** What the player typed as the name of a file, without its ending. */
+    static String fileName(String name) {
+        String clean = FORBIDDEN.matcher(name).replaceAll("_").strip().replaceAll("^\\.+|[. ]+$", "");
+        return clean.isEmpty() || RESERVED.matcher(clean.toLowerCase(Locale.ROOT)).matches() ? "_" + clean : clean;
+    }
+
+    /**
+     * Never replaces a file, the new one gets a number instead.
+     *
+     * @return the name of the file
+     */
+    static String write(Path folder, String name, Schematic schematic) throws IOException {
+        Files.createDirectories(folder);
+        // Nobody should find half of a file, for example when the disk is full.
+        Path part = Files.createTempFile(folder, "buildbook", ".tmp");
+        try {
+            NbtIo.writeCompressed(toTag(name, schematic), part);
+            String wanted = fileName(name);
+            for (int i = 1; ; i++) {
+                Path file = folder.resolve((i == 1 ? wanted : wanted + " (" + i + ")") + ENDING);
+                if (Files.exists(file)) continue;
+                try {
+                    Files.move(part, file);
+                    return file.getFileName().toString();
+                } catch (FileAlreadyExistsException e) {
+                    // Somebody else was faster.
+                }
+            }
+        } finally {
+            Files.deleteIfExists(part);
+        }
+    }
+
+    private static CompoundTag vector(int x, int y, int z) {
+        var tag = new CompoundTag();
+        tag.putInt("x", x);
+        tag.putInt("y", y);
+        tag.putInt("z", z);
+        return tag;
+    }
+
+    static CompoundTag toTag(String name, Schematic schematic) {
+        int width = schematic.getWidth();
+        int height = schematic.getHeight();
+        int depth = schematic.getDepth();
+        var ids = new HashMap<BlockState, Integer>();
+        var palette = new ListTag();
+        for (var it : schematic.getPalette()) {
+            ids.put(it, palette.size());
+            palette.add(NbtUtils.writeBlockState(it));
+        }
+        // The numbers follow each other without a gap, also from one long to the next.
+        int bits = Math.max(2, Integer.SIZE - Integer.numberOfLeadingZeros(palette.size() - 1));
+        long volume = (long) width * height * depth;
+        long[] blocks = new long[Math.toIntExact((volume * bits + 63) / 64)];
+        int count = 0;
+        long bit = 0;
+        for (int y = 0; y < height; y++) for (int z = 0; z < depth; z++) for (int x = 0; x < width; x++, bit += bits) {
+            var state = schematic.get(x, y, z);
+            if (state.isAir()) continue;
+            count++;
+            long id = ids.get(state);
+            int at = (int) (bit >> 6);
+            int shift = (int) (bit & 63);
+            blocks[at] |= id << shift;
+            if (shift + bits > 64) blocks[at + 1] |= id >>> 64 - shift;
+        }
+
+        var region = new CompoundTag();
+        region.put("Position", vector(0, 0, 0));
+        region.put("Size", vector(width, height, depth));
+        region.put("BlockStatePalette", palette);
+        region.putLongArray("BlockStates", blocks);
+        // The game does not tell what is inside of a chest.
+        for (String it : new String[] {"TileEntities", "Entities", "PendingBlockTicks", "PendingFluidTicks"}) region.put(it, new ListTag());
+        var regions = new CompoundTag();
+        regions.put(name, region);
+
+        var about = new CompoundTag();
+        about.putString("Name", name);
+        // Those files are shared, and not everybody wants to have their name in them.
+        about.putString("Author", "");
+        about.putString("Description", "");
+        about.putInt("RegionCount", 1);
+        about.putInt("TotalVolume", (int) volume);
+        about.putInt("TotalBlocks", count);
+        long now = System.currentTimeMillis();
+        about.putLong("TimeCreated", now);
+        about.putLong("TimeModified", now);
+        about.put("EnclosingSize", vector(width, height, depth));
+
+        var tag = new CompoundTag();
+        tag.putInt("MinecraftDataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
+        tag.putInt("Version", VERSION);
+        tag.putInt("SubVersion", SUB_VERSION);
+        tag.put("Metadata", about);
+        tag.put("Regions", regions);
+        return tag;
+    }
+}

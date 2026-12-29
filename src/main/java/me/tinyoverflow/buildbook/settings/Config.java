@@ -38,6 +38,8 @@ public final class Config {
     /** Whether blocks that are placed the wrong way around, or are other ones, are red. */
     public static final SettingValue<Boolean> GHOST_WRONG = FILE.toggle("ghostWrong", true);
     public static final SettingValue<Mark> MARKS = FILE.choice("marks", Mark.VISIBLE);
+    /** Whether empty space around a building is left out when it is saved as a schematic. */
+    public static final SettingValue<Boolean> SAVE_TRIMS = FILE.toggle("saveTrims", true);
     /** Whether the list of projects shows those in the archive too. It is changed there. */
     public static final SettingValue<Boolean> ARCHIVED = FILE.toggle("showArchived", false);
 

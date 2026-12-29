@@ -3,9 +3,11 @@ package me.tinyoverflow.buildbook;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.tinyoverflow.bookbinder.api.BookToast;
 import me.tinyoverflow.bookbinder.api.Toasts;
+import me.tinyoverflow.bookbinder.api.selection.Selection;
 import me.tinyoverflow.buildbook.core.Material;
 import me.tinyoverflow.buildbook.core.Project;
 import me.tinyoverflow.buildbook.settings.Config;
+import me.tinyoverflow.buildbook.site.BuildSaver;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -18,9 +20,10 @@ import net.minecraft.world.inventory.Slot;
 public final class Keys {
     public static final KeyMapping OPEN = new KeyMapping("key.buildbook.open", InputConstants.KEY_J, KeyMapping.Category.INVENTORY);
     public static final KeyMapping FETCH = new KeyMapping("key.buildbook.fetch", InputConstants.KEY_H, KeyMapping.Category.INVENTORY);
-    /** Those two have no key at first, because they are only for schematics. */
+    /** Those have no key at first, because they are only for schematics. */
     public static final KeyMapping GHOST = new KeyMapping("key.buildbook.ghost", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.INVENTORY);
     public static final KeyMapping LAYERS = new KeyMapping("key.buildbook.layers", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.INVENTORY);
+    public static final KeyMapping SAVE = new KeyMapping("key.buildbook.save", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.INVENTORY);
 
     private Keys() {}
 
@@ -29,6 +32,7 @@ public final class Keys {
         KeyMappingHelper.registerKeyMapping(FETCH);
         KeyMappingHelper.registerKeyMapping(GHOST);
         KeyMappingHelper.registerKeyMapping(LAYERS);
+        KeyMappingHelper.registerKeyMapping(SAVE);
     }
 
     private static boolean pressed(KeyMapping key) {
@@ -42,11 +46,13 @@ public final class Keys {
         boolean fetch = pressed(FETCH);
         boolean ghost = pressed(GHOST);
         boolean layers = pressed(LAYERS);
+        boolean save = pressed(SAVE);
         if (Session.getNotebook() == null || client.player == null || client.gui.screen() != null) return;
         if (open) Buildbook.openBook(client);
         else if (fetch) Fetching.toggle();
         else if (ghost) Config.GHOST.set(!Config.GHOST.get());
         else if (layers) Config.GHOST_LAYERS.set(Config.GHOST_LAYERS.get() == Config.Layer.ALL ? Config.Layer.CURRENT : Config.Layer.ALL);
+        else if (save && Selection.getActive() == null) BuildSaver.start(false);
     }
 
     /** The key for the book writes down the item below the mouse. True if it was used. */

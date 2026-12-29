@@ -7,6 +7,7 @@
                 <SortField Name="{Text buildbook.sort.name}"/>
                 <SortField Name="{Text buildbook.sort.progress}" Descending="True"/>
             </SearchField>
+            <my:save_button Name="save"/>
             <IconButton Name="create" Icon="Plus" Tooltip="{Text buildbook.projects.new}" Click="{Binding create}"/>
         </Row>
         <EntryView Name="list" Items="{Binding projects}" Selected="{Binding selected}" EntryHeight="24" Gap="2" Padding="0" Height="*"

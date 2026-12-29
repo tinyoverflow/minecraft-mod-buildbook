@@ -21,6 +21,7 @@ public final class Parts {
         }).with(project, Attribute.command("Added", "Gets the chosen item.").passes(Item.class).required()));
         add("project_icon", Element.widget("The icon of a project. A click changes it.", a -> new IconChoice(() -> (Project) a.value("Project").get())).with(project));
         add("site_button", Element.widget("Chooses where a project is built.", a -> new SiteButton(() -> (Project) a.value("Project").get())).with(project));
+        add("save_button", Element.widget("Makes a schematic of something in the world.", a -> new SaveButton()));
         add("project_row", Element.widget("A project in a list.", a -> new ProjectRow((Project) a.value("Project").get(), a.text("Query"))).with(project, Attribute.text("Query", "What was searched for.")));
         add("material_row", Element.widget("A material in a list.", a -> new MaterialRow((MaterialEntry) a.value("Material").get(), a.text("Query")))
             .with(Attribute.value("Material", "The MaterialEntry.").required(), Attribute.text("Query", "What was searched for.")));
