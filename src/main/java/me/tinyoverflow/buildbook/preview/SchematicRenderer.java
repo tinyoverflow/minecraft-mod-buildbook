@@ -7,6 +7,7 @@ import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import me.tinyoverflow.bookbinder.api.Fade;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
@@ -46,7 +47,7 @@ public final class SchematicRenderer extends PictureInPictureRenderer<SchematicP
             paint(now, width, height);
         }
         gui.addBlitToCurrentLayer(new BlitRenderState(RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, TextureSetup.singleTexture(imageView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)),
-            picture.pose(), picture.x0(), picture.y0(), picture.x1(), picture.y1(), 0, 1, 1, 0, -1, picture.scissorArea(), null));
+            picture.pose(), picture.x0(), picture.y0(), picture.x1(), picture.y1(), 0, 1, 1, 0, Fade.getTint(picture), picture.scissorArea(), null));
     }
 
     private void paint(Drawn now, int width, int height) {

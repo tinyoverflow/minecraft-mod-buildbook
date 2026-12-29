@@ -7,8 +7,6 @@
     "ClientLevelMixin",
     "ContainerScreenMixin",
     "GameRendererInvoker",
-    "GuiItemRenderStateMixin",
-    "GuiRendererMixin",
     "LevelRendererMixin",
     "MouseHandlerMixin",
     "RealmsConnectMixin",

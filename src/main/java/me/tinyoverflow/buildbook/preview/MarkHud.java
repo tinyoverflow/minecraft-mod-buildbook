@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import me.tinyoverflow.bookbinder.api.Fade;
 import me.tinyoverflow.bookbinder.api.Pen;
 import me.tinyoverflow.bookbinder.api.Skins;
 import me.tinyoverflow.bookbinder.api.Spring;
@@ -122,10 +123,10 @@ public final class MarkHud {
         // It must not leave the screen if the block is very close.
         double x = Math.clamp(point.x(), Math.min(sheet.width * full / 2 + 4, g.guiWidth() / 2.0), Math.max(g.guiWidth() - sheet.width * full / 2 - 4, g.guiWidth() / 2.0));
         double y = Math.max(point.y(), Math.min(sheet.height * full + 4, g.guiHeight()) * Math.min(1, shown));
-        var faded = new FadedGui(g.guiRenderState, (float) Math.clamp(shown, 0, 1));
-        var target = new GuiGraphicsExtractor(Minecraft.getInstance(), faded, -9999, -9999);
-        target.pose().set(g.pose()).translate((float) x, (float) y).scale((float) (full * (START + (1 - START) * shown))).translate(-sheet.width / 2f, -sheet.height);
-        sheet.draw(target, faded);
+        g.pose().pushMatrix();
+        g.pose().translate((float) x, (float) y).scale((float) (full * (START + (1 - START) * shown))).translate(-sheet.width / 2f, -sheet.height);
+        Fade.draw(g, shown, sheet::draw);
+        g.pose().popMatrix();
     }
 
     private record Sheet(String title, List<Line> lines, int labels, int start, int width, int height) {
@@ -139,20 +140,20 @@ public final class MarkHud {
             return new Sheet(title, lines, labels, start, width, HEADER + lines.size() * ROW + 3);
         }
 
-        void draw(GuiGraphicsExtractor g, FadedGui gui) {
+        void draw(GuiGraphicsExtractor g) {
             var font = Minecraft.getInstance().font;
             var skin = Skins.active();
             var colors = skin.getPage();
             var pen = new Pen(g, font, skin, -9999, -9999);
             skin.note(g, 0, 0, width, height, 1);
-            pen.text(TextLayout.fit(title, width - 14, font::width), 7, 6, gui.fade(skin.getNo()), colors.shadow());
+            pen.text(TextLayout.fit(title, width - 14, font::width), 7, 6, skin.getNo(), colors.shadow());
             for (int i = 0; i < lines.size(); i++) {
                 var line = lines.get(i);
                 int top = HEADER + i * ROW;
                 int middle = top + 5;
-                pen.text(line.label, 7, middle, gui.fade(colors.muted()), colors.shadow());
+                pen.text(line.label, 7, middle, colors.muted(), colors.shadow());
                 g.fakeItem(line.icon, 7 + labels, top);
-                pen.text(TextLayout.fit(line.text, width - start - 7, font::width), start, middle, gui.fade(colors.text()), colors.shadow());
+                pen.text(TextLayout.fit(line.text, width - start - 7, font::width), start, middle, colors.text(), colors.shadow());
             }
         }
     }
