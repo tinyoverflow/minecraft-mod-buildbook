@@ -1,7 +1,5 @@
 package me.tinyoverflow.buildbook.gametest;
 
-import static me.tinyoverflow.buildbook.gametest.Player.check;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -35,8 +33,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import static me.tinyoverflow.buildbook.gametest.Player.check;
+
 
 /** Looks at schematics in the book, and puts them in order. */
 public final class LibraryGameTest implements FabricClientGameTest {
@@ -58,6 +59,7 @@ public final class LibraryGameTest implements FabricClientGameTest {
             arrange(player);
             drag(player);
             choose(player);
+            menu(player);
             delete(player);
             drop(player);
         } finally {
@@ -368,6 +370,73 @@ public final class LibraryGameTest implements FabricClientGameTest {
     }
 
     private static String planned() { return ((Site.Plan) Session.getNotebook().getProjects().getLast().getSite()).getDrawing().file(); }
+
+    private static ContextMenu menu(Player player, String path) {
+        var tree = player.get(client -> tree(client.gui.screen()));
+        player.rightClick(player.get(client -> {
+            if (path != null) return tree.getEntryArea(tree.getEntries().get(rows(player, tree).indexOf(path)));
+            // Below all entries.
+            var last = tree.getEntryArea(tree.getEntries().getLast());
+            return new Area(last.x(), last.y() + last.h() + 2, last.w(), 6);
+        }));
+        var menu = player.get(client -> (ContextMenu) tree.getOverlay());
+        player.context().waitFor(client -> menu.acceptsClick(true));
+        player.context().waitTicks(8);
+        return menu;
+    }
+
+    private static List<String> rows(Player player, TreeView<SchematicTree.Node> tree) { return tree.getEntries().stream().map(SchematicTree.Node::getPath).toList(); }
+
+    private static void choose(Player player, ContextMenu menu, String key) {
+        String label = player.get(client -> Component.translatable("buildbook.schematics." + key).getString());
+        choose(player, menu, menu.getEntries().stream().map(it -> it.getLabel().getString()).toList().indexOf(label), key);
+    }
+
+    private static void choose(Player player, ContextMenu menu, int index, String what) {
+        check(index >= 0, "There is no " + what);
+        player.click(player.get(client -> menu.getEntryArea(index)));
+    }
+
+    private static void menu(Player player) {
+        var context = player.context();
+        var menu = menu(player, "Landhaus.nbt");
+        check(selected(player).equals("Landhaus.nbt") && menu.getEntries().size() == 5, "Selected: " + selected(player) + ", " + menu.getEntries().size());
+        context.waitFor(client -> menu.getEntries().getFirst().isEnabled());
+        player.point(menu.getEntryArea(1));
+        context.takeScreenshot("library-menu");
+        choose(player, menu, "move.menu");
+        context.waitTicks(3);
+        check(!menu.getEntries().get(1).isEnabled(), "It is there already");
+        player.point(menu.getEntryArea(2));
+        context.takeScreenshot("library-menu-move");
+        choose(player, menu, menu.getEntries().stream().map(it -> it.getLabel().getString()).toList().indexOf("Schiffe"), "folder");
+        context.waitTicks(20);
+        check(Files.exists(SchematicFiles.getFolder().resolve("Schiffe/Landhaus.nbt")), "Not moved");
+
+        // The question is the same as the one of the button.
+        choose(player, menu(player, "Wasserburg.nbt"), "delete.menu");
+        var question = player.widget(it -> it.schematics.right, "delete").getOverlay();
+        context.waitFor(client -> question.acceptsClick(true));
+        player.confirm(question);
+        check(!Files.exists(SchematicFiles.getFolder().resolve("Wasserburg.nbt")), "Not deleted");
+
+        var folder = menu(player, "Schiffe");
+        check(folder.getEntries().size() == 5 && !folder.getEntries().getLast().isEnabled(), "A folder with something in it can be deleted");
+        player.away();
+        context.takeScreenshot("library-menu-folder");
+        player.press(InputConstants.KEY_ESCAPE);
+        context.waitTicks(10);
+        choose(player, menu(player, "Schiffe"), "rename");
+        context.waitTicks(3);
+        check(player.get(client -> client.gui.screen().getFocused()) instanceof net.minecraft.client.gui.components.EditBox, "The name cannot be typed");
+
+        var empty = menu(player, null);
+        check(empty.getEntries().size() == 3, "Next to all entries: " + empty.getEntries().size());
+        player.away();
+        context.takeScreenshot("library-menu-empty");
+        player.press(InputConstants.KEY_ESCAPE);
+        context.waitTicks(10);
+    }
 
     private static void delete(Player player) {
         var context = player.context();

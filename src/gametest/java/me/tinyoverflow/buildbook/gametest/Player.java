@@ -107,6 +107,12 @@ record Player(ClientGameTestContext context) {
         context.waitTicks(2);
     }
 
+    void rightClick(Area area) {
+        point(area);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        context.waitTicks(2);
+    }
+
     BookWidget widget(Function<BuildScreen, XmlPage> page, String name) {
         return get(client -> page.apply((BuildScreen) client.gui.screen()).find(name, BookWidget.class).orElseThrow(() -> new AssertionError("There is no " + name)));
     }

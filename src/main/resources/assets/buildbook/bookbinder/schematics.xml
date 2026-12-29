@@ -10,7 +10,7 @@
             <IconButton Name="create" Icon="New_folder" Tooltip="{Text buildbook.schematics.folder.new}" Click="{Binding createFolder}"/>
             <my:import_button Name="add" Page="{Binding .}"/>
         </Row>
-        <TreeView Name="list" Items="{Binding roots}" Selected="{Binding node}" Open="{Binding open}" Moved="{Binding drag}" Query="{Binding query}" Height="*"
+        <TreeView Name="list" Items="{Binding roots}" Selected="{Binding node}" Open="{Binding open}" Moved="{Binding drag}" Menu="{Binding menu}" Query="{Binding query}" Height="*"
                   EmptyTitle="{Binding noneTitle}" EmptyText="{Binding noneText}">
             <Node Title="{Binding name}" Children="{Binding children}" Branch="{Binding folder}" Icon="Cube" BranchIcon="Folder" Number="{Binding count}"/>
         </TreeView>

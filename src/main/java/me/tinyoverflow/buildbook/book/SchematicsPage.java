@@ -21,6 +21,7 @@ import me.tinyoverflow.bookbinder.api.Toasts;
 import me.tinyoverflow.bookbinder.api.widget.Align;
 import me.tinyoverflow.bookbinder.api.widget.BookWidget;
 import me.tinyoverflow.bookbinder.api.widget.ChoiceSheet;
+import me.tinyoverflow.bookbinder.api.widget.ContextMenu;
 import me.tinyoverflow.bookbinder.api.widget.IconButton;
 import me.tinyoverflow.bookbinder.api.widget.SortOrder;
 import me.tinyoverflow.bookbinder.api.widget.TextInput;
@@ -32,8 +33,8 @@ import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.book.OpenSchematic.Material;
 import me.tinyoverflow.buildbook.book.SchematicTree.Node;
 import me.tinyoverflow.buildbook.preview.SchematicModel;
-import me.tinyoverflow.buildbook.schematic.SchematicFiles;
 import me.tinyoverflow.buildbook.schematic.SchematicFiles.Entry;
+import me.tinyoverflow.buildbook.schematic.SchematicFiles;
 import me.tinyoverflow.buildbook.schematic.SchematicInfo;
 import me.tinyoverflow.buildbook.schematic.SchematicReader;
 import me.tinyoverflow.buildbook.settings.Config;
@@ -191,13 +192,38 @@ public final class SchematicsPage {
         Toasts.show(toast);
     }
 
-    public void createFolder() {
-        String inside = getInside();
+    public void createFolder() { createFolder(getInside()); }
+
+    private void createFolder(String inside) {
         change(() -> {
             show(SchematicFiles.createFolder(inside, Component.translatable("buildbook.schematics.folder.new").getString()));
-            right.find("name", TextInput.class).ifPresent(book::focus);
+            typeName();
         });
     }
+
+    private void typeName() { right.find("name", TextInput.class).ifPresent(book::focus); }
+
+    /** What the player can do with the file or folder below the mouse, or with none. It is selected already. */
+    public void menu(ContextMenu.Opening<Node> menu) {
+        if (menu.getValue() == null) {
+            menu.add(item("folder.new", () -> createFolder("")).withIcon(BookIcon.NEW_FOLDER))
+                .add(item("add", () -> left.find("add", ImportButton.class).ifPresent(it -> it.getPicker().open())).withIcon(BookIcon.IMPORT))
+                .add(item("open", this::openFolder).withIcon(BookIcon.OPEN));
+            return;
+        }
+        if (isFile()) menu.add(item("place", this::place).withIcon(BookIcon.CUBE).withEnabled(this::isPlaceable));
+        else menu.add(item("folder.new", this::createFolder).withIcon(BookIcon.NEW_FOLDER));
+        String now = SchematicFiles.folderOf(getSelected().path());
+        var targets = getTargets().stream().map(it -> ContextMenu.Entry.of(targetName(it), () -> move(it)).withEnabled(() -> !it.equals(now))).toList();
+        menu.add(item("rename", this::typeName).withIcon(BookIcon.EDIT))
+            .add(ContextMenu.Entry.of(Component.translatable("buildbook.schematics.move.menu"), targets).withIcon(BookIcon.FOLDER))
+            .add(item("open", this::openFolder).withIcon(BookIcon.OPEN))
+            .add(ContextMenu.Entry.of(Component.translatable(isDeletable() ? "buildbook.schematics.delete.menu" : "buildbook.schematics.delete.menu.full"), () -> right.find("delete", RemoveButton.class).ifPresent(it -> it.getOverlay().open())).withIcon(BookIcon.DELETE).withRemoves().withLine().withEnabled(this::isDeletable));
+    }
+
+    private static ContextMenu.Entry item(String key, Runnable click) { return ContextMenu.Entry.of(Component.translatable("buildbook.schematics." + key), click); }
+
+    private static Component targetName(String folder) { return folder.isEmpty() ? Component.translatable("buildbook.schematics.outside") : Component.literal(folder.replace("/", " / ")); }
 
     public void openFolder() {
         change(() -> Blaze3D.openPath(Files.createDirectories(SchematicFiles.getFolder())));
@@ -264,7 +290,7 @@ public final class SchematicsPage {
         var sheet = ChoiceSheet.of(() -> {
             Area area = self[0].getArea();
             return new Area(area.x() + area.w() - 140, area.y() + area.h() + 1, 140, 0);
-        }, Align.START, page::getTargets, it -> it.isEmpty() ? Component.translatable("buildbook.schematics.outside") : Component.literal(it.replace("/", " / ")), null,
+        }, Align.START, page::getTargets, SchematicsPage::targetName, null,
             it -> page.getSelected() != null && it.equals(SchematicFiles.folderOf(page.getSelected().path())), page::move);
         return self[0] = new IconButton(BookIcon.FOLDER, () -> Component.translatable("buildbook.schematics.move"), sheet);
     }
