@@ -3,7 +3,10 @@ package me.tinyoverflow.buildbook.schematic;
 import com.mojang.datafixers.DSL;
 import com.mojang.datafixers.DataFixer;
 import com.mojang.serialization.Dynamic;
+import java.io.BufferedInputStream;
+import java.io.DataInputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,12 +46,22 @@ public final class SchematicReader {
     /** @throws IOException also if there is something wrong with the content */
     public static Schematic read(Path file) throws IOException {
         try {
-            var tag = NbtIo.readCompressed(file, NbtAccounter.create(MEMORY));
+            var tag = load(file);
             String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
             if (name.endsWith(".litematic")) return readLitematic(tag);
             return name.endsWith(".schem") ? readSponge(tag) : readStructure(tag);
         } catch (RuntimeException e) {
             throw new IOException(file.getFileName() + " cannot be read: " + e.getMessage(), e);
+        }
+    }
+
+    /** They should be compressed, but some websites unpack them. */
+    private static CompoundTag load(Path file) throws IOException {
+        try (var in = new BufferedInputStream(Files.newInputStream(file))) {
+            in.mark(2);
+            boolean compressed = in.read() == 0x1f && in.read() == 0x8b;
+            in.reset();
+            return compressed ? NbtIo.readCompressed(in, NbtAccounter.create(MEMORY)) : NbtIo.read(new DataInputStream(in), NbtAccounter.create(MEMORY));
         }
     }
 

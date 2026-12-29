@@ -312,6 +312,7 @@ public final class SchematicFiles {
                 last = new Last(file, modified, new SoftReference<>(schematic));
                 return schematic;
             } catch (IOException e) {
+                Buildbook.LOGGER.warn("The schematic {} cannot be read", path, e);
                 throw new UncheckedIOException(e);
             }
         }, Util.backgroundExecutor());

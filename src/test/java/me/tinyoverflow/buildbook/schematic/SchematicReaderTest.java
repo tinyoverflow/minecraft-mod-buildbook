@@ -40,6 +40,16 @@ class SchematicReaderTest {
         return SchematicReader.read(file);
     }
 
+    /** Some websites unpack the files. */
+    @Test
+    void readsFilesThatAreNotCompressed() throws IOException {
+        Path file = folder.resolve("unpacked.litematic");
+        NbtIo.write(litematic(10, 0), file);
+        assertEquals(SchematicInfo.of(read("packed.litematic", litematic(10, 0))), SchematicInfo.of(SchematicReader.read(file)));
+        Files.writeString(file, "");
+        assertThrows(IOException.class, () -> SchematicReader.read(file));
+    }
+
     private static CompoundTag block(String name, String... properties) {
         var tag = new CompoundTag();
         tag.putString("Name", name);
