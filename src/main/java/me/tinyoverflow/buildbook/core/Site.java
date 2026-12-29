@@ -71,7 +71,7 @@ public abstract sealed class Site {
         private final Place place;
         private final UUID id;
         private String name;
-        private final Drawing drawing;
+        private Drawing drawing;
         /** The keys are up to the caller. */
         private final Map<Long, Tally> sections = new HashMap<>();
         /** The lowest layer that is not finished yet. */
@@ -92,6 +92,8 @@ public abstract sealed class Site {
         public void setName(String name) { this.name = name; }
         /** Null if it is from another mod. */
         public Drawing getDrawing() { return drawing; }
+        /** Only if the same file is somewhere else now. */
+        public void setDrawing(Drawing drawing) { this.drawing = drawing; }
         public Map<Long, Tally> getSections() { return Map.copyOf(sections); }
 
         /** Null if nobody was there yet. The largest number means that everything is built. */

@@ -11,6 +11,9 @@ import me.tinyoverflow.buildbook.core.Notebook;
 import me.tinyoverflow.buildbook.core.Site;
 import me.tinyoverflow.buildbook.count.Carried;
 import me.tinyoverflow.buildbook.mixin.BiomeManagerAccessor;
+import me.tinyoverflow.buildbook.schematic.SchematicFiles;
+import me.tinyoverflow.buildbook.site.Sites;
+import me.tinyoverflow.buildbook.store.MovedFiles;
 import me.tinyoverflow.buildbook.store.NotebookNbt;
 import me.tinyoverflow.buildbook.store.NotebookStore;
 import net.fabricmc.loader.api.FabricLoader;
@@ -61,6 +64,8 @@ public final class Session {
         server = now;
         var loaded = STORE.load(server);
         notebook = loaded.notebook();
+        // The player may have renamed files while they were on another server.
+        Sites.follow(it -> SchematicFiles.exists(it) ? it : MovedFiles.find(it));
         if (loaded.problem() == null) return;
         warn(switch (loaded.problem()) {
             case BACKUP_USED -> "backup";

@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import me.tinyoverflow.buildbook.Announcer;
 import me.tinyoverflow.buildbook.Buildbook;
@@ -429,6 +430,28 @@ public final class Sites {
         project.setSite(new Site.Plan(place, UUID.randomUUID(), SchematicFiles.nameOf(drawing.file()), drawing));
         findPlans();
         finish();
+    }
+
+    /** Files were renamed or moved, so all projects have to look for them somewhere else. */
+    public static void follow(UnaryOperator<String> paths) {
+        if (Session.getNotebook() == null) return;
+        for (Project project : Session.getNotebook().getProjects()) {
+            if (!(project.getSite() instanceof Site.Plan plan) || plan.getDrawing() == null) continue;
+            var before = plan.getDrawing();
+            String file = paths.apply(before.file());
+            if (file.equals(before.file())) continue;
+            plan.setDrawing(new Site.Drawing(file, before.placement()));
+            plan.setName(SchematicFiles.nameOf(file));
+            Known known = known(plan);
+            // Still the same blocks, unless the file was not found in the middle of it.
+            if (known != null && known.reading == null && before.equals(known.state)) known.state = plan.getDrawing();
+            Session.changed();
+        }
+    }
+
+    /** How many projects of this server use a file. */
+    public static int countUses(String file) {
+        return (int) Session.getShown().getProjects().stream().filter(it -> it.getSite() instanceof Site.Plan plan && plan.getDrawing() != null && plan.getDrawing().file().equals(file)).count();
     }
 
     public static void clear(Project project) {
