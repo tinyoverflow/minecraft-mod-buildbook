@@ -44,6 +44,14 @@ public final class Config {
     public static final SettingValue<Boolean> SAVE_TRIMS = FILE.toggle("saveTrims", true);
     /** Whether frames, paintings, armor stands and texts on signs are saved too. */
     public static final SettingValue<Boolean> SAVE_FITTINGS = FILE.toggle("saveFittings", true);
+    /** Whether they belong to schematics that are placed. */
+    public static final SettingValue<Boolean> FITTINGS = FILE.toggle("fittings", true);
+    /** Whether texts on signs are compared with those of the schematic. */
+    public static final SettingValue<Boolean> SIGNS = FILE.toggle("signTexts", true);
+    /** Whether the text is there already when the player writes on a planned sign. */
+    public static final SettingValue<Boolean> SIGN_FILL = FILE.toggle("signFill", true);
+    /** Whether the planned painting is chosen. Only the creative mode allows that. */
+    public static final SettingValue<Boolean> PAINTINGS = FILE.toggle("choosePaintings", true);
     /** Whether the list of projects shows those in the archive too. It is changed there. */
     public static final SettingValue<Boolean> ARCHIVED = FILE.toggle("showArchived", false);
 

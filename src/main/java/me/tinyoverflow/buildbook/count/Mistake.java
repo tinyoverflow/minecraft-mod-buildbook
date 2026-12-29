@@ -8,7 +8,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 
 /** A block that is not the planned one, or that is placed the wrong way around. */
-public record Mistake(BlockState placed, BlockState wanted, boolean turned) {
+public record Mistake(BlockState placed, BlockState wanted, boolean turned) implements Problem {
     /** The properties that can be explained, in the order in which they matter. */
     private static final List<String> EXPLAINED = List.of("face", "attachment", "hanging", "half", "part", "type", "vertical_direction", "axis", "facing", "orientation", "rotation", "shape", "hinge");
     /** Clockwise, in the order of banners and signs. */

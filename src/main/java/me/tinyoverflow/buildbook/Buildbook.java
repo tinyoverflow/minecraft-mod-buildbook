@@ -7,6 +7,7 @@ import me.tinyoverflow.buildbook.compat.Stock;
 import me.tinyoverflow.buildbook.preview.MarkHud;
 import me.tinyoverflow.buildbook.preview.Preview;
 import me.tinyoverflow.buildbook.preview.SchematicRenderer;
+import me.tinyoverflow.buildbook.site.PaintingChooser;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -37,6 +38,7 @@ public final class Buildbook implements ClientModInitializer {
         Keys.register();
         Sites.register();
         Preview.register();
+        PaintingChooser.register();
         PictureInPictureRendererRegistry.register(context -> new SchematicRenderer());
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
             // The other mods are ready now.

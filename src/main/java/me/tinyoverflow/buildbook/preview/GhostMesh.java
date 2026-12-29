@@ -38,14 +38,24 @@ import net.minecraft.world.phys.AABB;
 
 /** The faces of 16 x 16 x 16 blocks. Made in the background, like Minecraft does it for the world. */
 record GhostMesh(List<Layer> layers) implements AutoCloseable {
-    /** @param clear whether one can look through it, like water and stained glass */
-    record Kind(Identifier texture, boolean clear) {}
+    enum Look {
+        SOLID,
+        /** One can look through it, like water and stained glass. */
+        CLEAR,
+        TEXT,
+        /** A text whose texture only has one color. */
+        GRAY
+    }
+
+    record Kind(Identifier texture, Look look) {}
+    /** Something that is not a block. Its place is relative to the section. */
+    record Extra(Figure figure, int tint) {}
     record Layer(Kind kind, ByteBufferBuilder memory, MeshData data, ByteBuffer vertices) {}
 
-    private static final Kind SOLID = new Kind(TextureAtlas.LOCATION_BLOCKS, false);
-    private static final Kind CLEAR = new Kind(TextureAtlas.LOCATION_BLOCKS, true);
+    private static final Kind SOLID = new Kind(TextureAtlas.LOCATION_BLOCKS, Look.SOLID);
+    private static final Kind CLEAR = new Kind(TextureAtlas.LOCATION_BLOCKS, Look.CLEAR);
     /** For what is placed the wrong way around, or is another block. */
-    private static final int WRONG = 0xffff5048;
+    static final int WRONG = 0xffff5048;
     private static final int BYTES = 1 << 14;
 
     private record Open(ByteBufferBuilder memory, BufferBuilder builder) {
@@ -56,7 +66,7 @@ record GhostMesh(List<Layer> layers) implements AutoCloseable {
     }
 
     /** Null if there is nothing to see. The faces are relative to the section. */
-    static GhostMesh of(GhostBlocks blocks, Map<BlockState, Figure> figures, long section) {
+    static GhostMesh of(GhostBlocks blocks, Map<BlockState, Figure> figures, List<Extra> extras, long section) {
         var client = Minecraft.getInstance();
         var models = client.getModelManager().getBlockStateModelSet();
         // Banners have several layers, so the order matters.
@@ -87,13 +97,14 @@ record GhostMesh(List<Layer> layers) implements AutoCloseable {
                 }
                 Figure figure = figures.get(state);
                 if (figure != null) {
-                    for (var part : figure.parts()) Figure.add(part, builders.apply(new Kind(part.texture(), false)), x, y, z, tint);
+                    for (var part : figure.parts()) Figure.add(part, builders.apply(new Kind(part.texture(), part.look())), x, y, z, tint);
                 } else if (!faces && !(state.getBlock() instanceof LiquidBlock) && !BlockItems.of(state).isEmpty()) {
                     // From another mod, for example. Its shape is good enough.
                     var sprite = model.particleMaterial().sprite();
                     for (AABB box : state.getShape(blocks, pos).toAabbs()) addBox(builders.apply(SOLID), box, x, y, z, sprite, tint);
                 }
             }
+            for (Extra it : extras) for (var part : it.figure.parts()) Figure.add(part, builders.apply(new Kind(part.texture(), part.look())), 0, 0, 0, it.tint);
             open.forEach((kind, it) -> {
                 var data = it.builder.build();
                 if (data != null) layers.add(new Layer(kind, it.memory, data, plain(data.vertexBuffer(), data.drawState().format(), data.drawState().vertexCount())));

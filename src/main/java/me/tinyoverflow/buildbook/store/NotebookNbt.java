@@ -1,6 +1,7 @@
 package me.tinyoverflow.buildbook.store;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 import java.util.UUID;
 import me.tinyoverflow.bookbinder.api.selection.BlockBox;
@@ -167,6 +168,9 @@ public final class NotebookNbt {
             sections.add(entry);
         });
         tag.put("sections", sections);
+        var fittings = site.getFittings();
+        if (!fittings.right().isEmpty()) tag.putByteArray("fittings", fittings.right().toByteArray());
+        if (!fittings.tally().getCounts().isEmpty()) tag.put("fitted", write(fittings.tally()));
         return tag;
     }
 
@@ -174,6 +178,7 @@ public final class NotebookNbt {
         var drawing = tag.getString("file").map(it -> new Site.Drawing(it, new Placement(readBox(tag, "box"), readBox(tag, "limit"), tag.getIntOr("turns", 0)))).orElse(null);
         var site = new Site.Plan(readPlace(tag), UUID.fromString(tag.getString("id").orElseThrow()), tag.getString("name").orElseThrow(), drawing);
         for (CompoundTag entry : tags(tag, "sections")) site.put(entry.getLong("key").orElseThrow(), readTally(entry.getCompoundOrEmpty("tally")), entry.getInt("open").orElse(null));
+        site.setFittings(new Site.Fittings(BitSet.valueOf(tag.getByteArray("fittings").orElse(new byte[0])), readTally(tag.getCompoundOrEmpty("fitted"))));
         return site;
     }
 

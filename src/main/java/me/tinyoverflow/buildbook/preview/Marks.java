@@ -28,6 +28,7 @@ import java.util.function.ToDoubleFunction;
 import me.tinyoverflow.bookbinder.api.selection.Selection;
 import me.tinyoverflow.buildbook.Buildbook;
 import me.tinyoverflow.buildbook.count.Mistake;
+import me.tinyoverflow.buildbook.count.Problem;
 import me.tinyoverflow.buildbook.settings.Config;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -61,7 +62,7 @@ public final class Marks {
     private static final RenderPipeline THROUGH = pipeline("mark_through", CompareOp.ALWAYS_PASS);
 
     private static final class Mark {
-        private Mistake mistake;
+        private Problem problem;
         private boolean gone;
         private double size;
     }
@@ -96,11 +97,14 @@ public final class Marks {
     /** The block whose sign the player looks at, or null. */
     static BlockPos getPlace() { return looked; }
 
-    /** What is wrong with the block whose sign the player looks at, or null. */
-    public static Mistake getLooked() {
+    /** What is wrong at the sign the player looks at, or null. */
+    public static Problem getProblem() {
         var mark = looked == null ? null : MARKS.get(looked);
-        return mark == null || mark.gone ? null : mark.mistake;
+        return mark == null || mark.gone ? null : mark.problem;
     }
+
+    /** Like above, but null if it is not about a block. */
+    public static Mistake getLooked() { return getProblem() instanceof Mistake it ? it : null; }
 
     /** How many signs there are. */
     public static int count() { return (int) MARKS.values().stream().filter(it -> !it.gone).count(); }
@@ -114,18 +118,21 @@ public final class Marks {
     static void tick(Collection<Ghost> ghosts) {
         if (ticks++ % INTERVAL != 0) return;
         var client = Minecraft.getInstance();
-        var found = new HashMap<BlockPos, Mistake>();
+        var found = new HashMap<BlockPos, Problem>();
         // The camera is free while the player selects something.
         if (Config.MARKS.get() != Config.Mark.OFF && Selection.getActive() == null) find(ghosts, client.level, client.gameRenderer.mainCamera().position(), found);
         MARKS.forEach((pos, mark) -> mark.gone = !found.containsKey(pos));
-        found.forEach((pos, mistake) -> {
+        found.forEach((pos, problem) -> {
             var mark = MARKS.computeIfAbsent(pos, it -> new Mark());
-            mark.mistake = mistake;
+            mark.problem = problem;
         });
     }
 
     /** The nearest ones that are not covered on all sides. */
-    private static void find(Collection<Ghost> ghosts, ClientLevel level, Vec3 eye, Map<BlockPos, Mistake> found) {
+    private static void find(Collection<Ghost> ghosts, ClientLevel level, Vec3 eye, Map<BlockPos, Problem> found) {
+        for (Ghost ghost : ghosts) ghost.forMisfits((pos, it) -> {
+            if (found.size() < MOST / 2 && pos.distToCenterSqr(eye) <= REACH * REACH && (Config.MARKS.get() == Config.Mark.THROUGH || !isEnclosed(level, pos, eye))) found.put(pos, it);
+        });
         // By distance, and then by place, so that two are never the same.
         var near = new TreeMap<Long, Ghost>();
         var middle = BlockPos.containing(eye);
@@ -253,7 +260,7 @@ public final class Marks {
                 mark.size += ((mark.gone ? 0 : pos.equals(looked) ? 1.25 : 1) - mark.size) * part;
                 var middle = Vec3.atCenterOf(pos).subtract(camera.pos).toVector3f();
                 var place = new Matrix4f().translate(middle).rotate(camera.orientation).scale((float) mark.size * SIZE);
-                var texture = mark.mistake.turned() ? TURNED : OTHER;
+                var texture = mark.problem.turned() ? TURNED : OTHER;
                 var tint = through ? new Vector4f(1) : Sight.of(client.level, camera.pos, pos).getTint();
                 boolean inside = true;
                 if (!through) for (Direction side : Direction.values()) {

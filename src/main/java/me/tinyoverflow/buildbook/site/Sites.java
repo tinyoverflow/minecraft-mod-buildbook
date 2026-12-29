@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -27,12 +28,16 @@ import me.tinyoverflow.buildbook.preview.Preview;
 import me.tinyoverflow.buildbook.schematic.Layers;
 import me.tinyoverflow.buildbook.schematic.Schematic;
 import me.tinyoverflow.buildbook.schematic.SchematicFiles;
+import me.tinyoverflow.buildbook.settings.Config;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Util;
+import net.minecraft.world.entity.decoration.painting.Painting;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -48,10 +53,15 @@ public final class Sites {
     /** How long it may work in each tick, in nanoseconds. */
     private static final long BUDGET = 2_000_000;
     private static final int PLAN_INTERVAL = 20;
+    private static final int FITTINGS_INTERVAL = 10;
 
     /** What is known of a schematic in this world. */
     private static final class Known {
         private Object state;
+        /** Whether frames, paintings, armor stands and texts on signs belong to it. */
+        private boolean complete;
+        /** Whether it was somewhere else before it was read. */
+        private boolean moved;
         private Blueprint blueprint;
         /** Null if it is from another mod. */
         private Schematic schematic;
@@ -158,6 +168,7 @@ public final class Sites {
         if (level == null) return;
         if (ticks++ % PLAN_INTERVAL == 0) findPlans();
         finishReading();
+        if (ticks % FITTINGS_INTERVAL == 0) compareFittings(client.gameRenderer.mainCamera().position());
         long end = System.nanoTime() + BUDGET;
         var waiting = DIRTY.iterator();
         while (waiting.hasNext() && System.nanoTime() < end) {
@@ -165,6 +176,41 @@ public final class Sites {
             waiting.remove();
             scan(section);
         }
+    }
+
+    private static void compareFittings(Vec3 eye) {
+        for (Project project : Session.getNotebook().getOpen()) {
+            if (!(project.getSite() instanceof Site.Plan plan)) continue;
+            var fittings = getFittings(plan);
+            if (fittings == null || !fittings.compare(level, eye)) continue;
+            if (fittings.isFresh()) Announcer.skip();
+            plan.setFittings(new Site.Fittings(fittings.getRight(), fittings.getTally()));
+            Session.changed();
+        }
+    }
+
+    /** Null if it is not in this world, or not read yet. */
+    public static Fittings getFittings(Site.Plan plan) {
+        Known known = known(plan);
+        return known == null || known.blueprint == null ? null : known.blueprint.getFittings();
+    }
+
+    /** What should be written on a sign. Null if that is not planned. */
+    public static List<String> getText(BlockPos pos, SignTextSlot side) {
+        for (Known it : PLANS.values()) {
+            var text = it.blueprint == null ? null : it.blueprint.getFittings().getText(level, pos, side);
+            if (text != null) return text;
+        }
+        return null;
+    }
+
+    /** The painting that is missing at this place on a wall, or null. */
+    static Painting findPainting(BlockPos pos, Direction facing) {
+        for (Known it : PLANS.values()) {
+            var painting = it.blueprint == null ? null : it.blueprint.getFittings().findPainting(level, pos, facing);
+            if (painting != null) return painting;
+        }
+        return null;
     }
 
     /** Null if it is not in this world, or not read yet. */
@@ -220,9 +266,9 @@ public final class Sites {
     /** Compares all of it again. */
     public static void look(Site.Plan plan) { DIRTY.addAll(sectionsOf(plan)); }
 
-    private static CompletableFuture<Read> read(Site.Drawing drawing) {
+    private static CompletableFuture<Read> read(Site.Drawing drawing, boolean complete) {
         return SchematicFiles.read(drawing.file()).thenApplyAsync(schematic -> {
-            var blueprint = Blueprint.of(schematic, drawing.placement());
+            var blueprint = Blueprint.of(schematic, drawing.placement(), complete);
             if (blueprint == null) throw new IllegalStateException(drawing.file() + " has another size now");
             return new Read(blueprint, schematic);
         }, Util.backgroundExecutor());
@@ -242,9 +288,12 @@ public final class Sites {
         used.forEach((id, own) -> {
             if (own.getDrawing() != null) {
                 Known known = PLANS.computeIfAbsent(id, it -> new Known());
-                if (own.getDrawing().equals(known.state)) return;
+                boolean same = own.getDrawing().equals(known.state);
+                if (same && known.complete == Config.FITTINGS.get()) return;
+                known.moved |= !same && known.state != null;
                 known.state = own.getDrawing();
-                known.reading = read(own.getDrawing());
+                known.complete = Config.FITTINGS.get();
+                known.reading = read(own.getDrawing(), known.complete);
                 return;
             }
             var placement = placements.get(id);
@@ -256,6 +305,7 @@ public final class Sites {
             }
             Known known = PLANS.computeIfAbsent(id, it -> new Known());
             if (Objects.equals(known.state, placement.state())) return;
+            known.moved |= known.state != null;
             known.state = placement.state();
             var reading = Schematics.read(id);
             known.reading = reading == null ? null : reading.thenApply(it -> new Read(it, null));
@@ -271,7 +321,8 @@ public final class Sites {
                 Buildbook.LOGGER.error("The schematic could not be read", read.exceptionNow());
                 return;
             }
-            boolean moved = known.blueprint != null;
+            boolean moved = known.moved;
+            known.moved = false;
             known.blueprint = read.join().blueprint;
             known.schematic = read.join().schematic;
             for (Project project : Session.getNotebook().getOpen()) {
@@ -279,6 +330,9 @@ public final class Sites {
                 if (moved) plan.clear();
                 else plan.retain(known.blueprint.getSections());
                 project.plan(known.blueprint.getNeeded());
+                if (known.schematic == null) continue;
+                known.blueprint.getFittings().restore(plan.getFittings().right());
+                if (!known.complete) plan.setFittings(Site.Fittings.NONE);
             }
             DIRTY.addAll(known.blueprint.getSections());
             Announcer.skip();

@@ -25,9 +25,10 @@ import net.minecraft.world.level.material.FluidState;
  * @param built the keys are those of {@link SectionPos#asLong}, and the bits those of {@link #index}
  * @param wrong like {@code built}, for what is placed the wrong way around, or is another block. Empty if that is not marked
  * @param top the highest layer that can be seen
+ * @param looks how the fittings of the schematic are shown, see {@link me.tinyoverflow.buildbook.site.Fittings}
  * @param tint where the color of grass and leaves comes from
  */
-record GhostBlocks(Schematic schematic, BlockBox box, Map<Long, BitSet> built, Map<Long, BitSet> wrong, Layers layers, int top, ClientLevel level, BlockPos tint) implements BlockAndTintGetter, BlockGetter {
+record GhostBlocks(Schematic schematic, BlockBox box, Map<Long, BitSet> built, Map<Long, BitSet> wrong, Layers layers, int top, byte[] looks, ClientLevel level, BlockPos tint) implements BlockAndTintGetter, BlockGetter {
     static int index(int x, int y, int z) { return (y & 15) << 8 | (z & 15) << 4 | x & 15; }
 
     boolean isWrong(BlockPos pos) {
@@ -35,12 +36,15 @@ record GhostBlocks(Schematic schematic, BlockBox box, Map<Long, BitSet> built, M
         return turned != null && turned.get(index(pos.getX(), pos.getY(), pos.getZ()));
     }
 
+    /** Whether it was not cut off, and is not too high. */
+    boolean isInside(int x, int y, int z) { return box.contains(x, y, z) && (top == Layers.ALL || layers.of(x, y, z) <= top); }
+
     @Override
     public BlockState getBlockState(BlockPos pos) {
         int x = pos.getX();
         int y = pos.getY();
         int z = pos.getZ();
-        if (!box.contains(x, y, z) || top != Layers.ALL && layers.of(x, y, z) > top) return Blocks.AIR.defaultBlockState();
+        if (!isInside(x, y, z)) return Blocks.AIR.defaultBlockState();
         var done = built.get(SectionPos.asLong(x >> 4, y >> 4, z >> 4));
         return done != null && done.get(index(x, y, z)) ? Blocks.AIR.defaultBlockState() : schematic.get(x, y, z);
     }

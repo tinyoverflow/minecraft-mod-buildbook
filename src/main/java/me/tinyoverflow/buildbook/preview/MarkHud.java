@@ -9,7 +9,9 @@ import me.tinyoverflow.bookbinder.api.Skins;
 import me.tinyoverflow.bookbinder.api.Spring;
 import me.tinyoverflow.bookbinder.api.TextLayout;
 import me.tinyoverflow.buildbook.count.BlockItems;
+import me.tinyoverflow.buildbook.count.Misfit;
 import me.tinyoverflow.buildbook.count.Mistake;
+import me.tinyoverflow.buildbook.count.Problem;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -56,14 +58,23 @@ public final class MarkHud {
     /** Blocks of other mods can have more ways than there are words for. */
     private static String explain(String way) { return Component.translatableWithFallback("buildbook.mark.way." + way, way.replace('_', ' ')).getString(); }
 
-    private static List<Line> lines(Mistake mistake) {
-        var way = mistake.getWay();
-        return List.of(line("is", mistake.placed(), way == null ? null : way.placed()), line("wanted", mistake.wanted(), way == null ? null : way.wanted()));
+    private static List<Line> lines(Problem problem) {
+        return switch (problem) {
+            case Mistake mistake -> {
+                var way = mistake.getWay();
+                yield List.of(line("is", mistake.placed(), way == null ? null : way.placed()), line("wanted", mistake.wanted(), way == null ? null : way.wanted()));
+            }
+            case Misfit misfit -> List.of(line("is", misfit.placed()), line("wanted", misfit.wanted()));
+        };
     }
+
+    private static Line line(String label, Misfit.Side side) { return new Line(text(label), side.icon(), side.text().getString()); }
+
+    private static String title(Problem problem) { return text(problem instanceof Misfit misfit ? misfit.title() : problem.turned() ? "turned" : "other"); }
 
     /** A note that is there, or that is just coming or going. */
     private static final class Note {
-        private Mistake mistake;
+        private Problem problem;
         private Spring shown = new Spring(0);
     }
 
@@ -76,11 +87,11 @@ public final class MarkHud {
             NOTES.clear();
             return;
         }
-        var mistake = Marks.getLooked();
-        var place = mistake == null ? null : Marks.getPlace();
+        var problem = Marks.getProblem();
+        var place = problem == null ? null : Marks.getPlace();
         if (place != null) {
             var note = NOTES.computeIfAbsent(place, it -> new Note());
-            note.mistake = mistake;
+            note.problem = problem;
             if (note.shown.getTarget() != 1) {
                 note.shown = new Spring(note.shown.getValue(), PUSH);
                 note.shown.setTarget(1);
@@ -106,7 +117,7 @@ public final class MarkHud {
         double top = (Math.abs(up.x) + Math.abs(up.y) + Math.abs(up.z)) / 2 + GAP;
         var point = view.find(Vec3.atCenterOf(pos).add(up.scale(top * shown)));
         if (point == null) return;
-        var sheet = Sheet.of(note.mistake);
+        var sheet = Sheet.of(note.problem);
         double full = Math.clamp(point.pixels() * SIZE, SMALLEST, LARGEST);
         // It must not leave the screen if the block is very close.
         double x = Math.clamp(point.x(), Math.min(sheet.width * full / 2 + 4, g.guiWidth() / 2.0), Math.max(g.guiWidth() - sheet.width * full / 2 - 4, g.guiWidth() / 2.0));
@@ -118,10 +129,10 @@ public final class MarkHud {
     }
 
     private record Sheet(String title, List<Line> lines, int labels, int start, int width, int height) {
-        static Sheet of(Mistake mistake) {
+        static Sheet of(Problem problem) {
             var font = Minecraft.getInstance().font;
-            String title = text(mistake.turned() ? "turned" : "other");
-            var lines = MarkHud.lines(mistake);
+            String title = MarkHud.title(problem);
+            var lines = MarkHud.lines(problem);
             int labels = lines.stream().mapToInt(it -> font.width(it.label)).max().orElse(0) + 5;
             int start = 7 + labels + 20;
             int width = Math.min(MOST, Math.max(font.width(title) + 14, lines.stream().mapToInt(it -> start + font.width(it.text) + 7).max().orElse(0)));

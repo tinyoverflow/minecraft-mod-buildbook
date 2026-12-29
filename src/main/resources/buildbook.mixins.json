@@ -13,6 +13,7 @@
     "RealmsConnectMixin",
     "RenderSetupAccessor",
     "RenderTypeAccessor",
+    "SignEditScreenMixin",
     "TextureBindingAccessor"
   ],
   "injectors": { "defaultRequire": 1 }

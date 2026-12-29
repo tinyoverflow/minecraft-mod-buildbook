@@ -5,12 +5,15 @@ import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import me.tinyoverflow.bookbinder.api.selection.BlockBox;
+import me.tinyoverflow.buildbook.count.Misfit;
 import me.tinyoverflow.buildbook.schematic.Layers;
 import me.tinyoverflow.buildbook.schematic.Layout;
 import me.tinyoverflow.buildbook.schematic.Schematic;
 import me.tinyoverflow.buildbook.settings.Config;
+import me.tinyoverflow.buildbook.site.Fittings;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -40,6 +43,8 @@ final class Ghost implements AutoCloseable {
     private final Map<Long, BitSet> wrong = new ConcurrentHashMap<>();
     private boolean marking = Config.GHOST_WRONG.get();
     private final GhostMeshes meshes;
+    private byte[] looks;
+    private Map<BlockPos, Misfit> misfits = Map.of();
     private Layout layout;
     private BlockBox box;
     private Layers layers = Layers.PLAIN;
@@ -52,6 +57,7 @@ final class Ghost implements AutoCloseable {
     Ghost(Schematic schematic, ClientLevel level) {
         this.schematic = schematic;
         this.level = level;
+        looks = new byte[schematic.getFittings().size()];
         meshes = new GhostMeshes(schematic, level);
     }
 
@@ -105,6 +111,25 @@ final class Ghost implements AutoCloseable {
         if (before == null ? !done.isEmpty() : !before.equals(done)) touch(section);
     }
 
+    /** How frames, paintings, armor stands and texts on signs are shown, see {@link Fittings}. The array must not change anymore. */
+    void setLooks(byte[] looks) {
+        // The file was changed in between.
+        if (looks == this.looks || looks.length != this.looks.length) return;
+        for (int i = 0; i < looks.length; i++) if (looks[i] != this.looks[i]) meshes.renew(SectionPos.asLong(schematic.getFittings().get(i).pos()));
+        this.looks = looks;
+    }
+
+    /** What is wrong with them, with the position in the world. */
+    void setMisfits(Map<BlockPos, Misfit> misfits) { this.misfits = misfits; }
+
+    void forMisfits(BiConsumer<BlockPos, Misfit> action) {
+        if (layout != null) misfits.forEach((pos, it) -> {
+            if (isInside(layout.localX(pos.getX(), pos.getZ()), layout.localY(pos.getY()), layout.localZ(pos.getX(), pos.getZ()))) action.accept(pos, it);
+        });
+    }
+
+    private boolean isInside(int x, int y, int z) { return box.contains(x, y, z) && (top == Layers.ALL || layers.of(x, y, z) <= top); }
+
     /** What is wrong and can be seen, with the position in the world. Only parts that are at most that many blocks away. */
     void forWrong(Vec3 from, double reach, Consumer<BlockPos.MutableBlockPos> action) {
         if (layout == null) return;
@@ -119,7 +144,7 @@ final class Ghost implements AutoCloseable {
                 int x = left + (i & 15);
                 int y = bottom + (i >> 8);
                 int z = front + (i >> 4 & 15);
-                if (!box.contains(x, y, z) || top != Layers.ALL && layers.of(x, y, z) > top) continue;
+                if (!isInside(x, y, z)) continue;
                 action.accept(pos.set(layout.worldX(x, z), layout.worldY(y), layout.worldZ(x, z)));
             }
         });
@@ -144,9 +169,16 @@ final class Ghost implements AutoCloseable {
             wrong.forEach((section, turned) -> {
                 if (!turned.isEmpty()) meshes.renew(section);
             });
+            for (int i = 0; i < looks.length; i++) if (looks[i] == Fittings.WRONG) meshes.renew(SectionPos.asLong(schematic.getFittings().get(i).pos()));
         }
-        var blocks = new GhostBlocks(schematic, box, built, marking ? wrong : Map.of(), layers, top, level, BlockPos.containing(camera));
+        var blocks = new GhostBlocks(schematic, box, built, marking ? wrong : Map.of(), layers, top, marking ? looks : withoutWrong(), level, BlockPos.containing(camera));
         meshes.work(blocks, section -> center(section).distanceSquared(camera.x, camera.y, camera.z));
+    }
+
+    private byte[] withoutWrong() {
+        byte[] plain = looks.clone();
+        for (int i = 0; i < plain.length; i++) if (plain[i] == Fittings.WRONG) plain[i] = Fittings.SHOWN;
+        return plain;
     }
 
     /** The middle of a section in the world. */

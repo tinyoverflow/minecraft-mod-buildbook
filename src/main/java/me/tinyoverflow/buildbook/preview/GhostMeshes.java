@@ -24,7 +24,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.LongPredicate;
 import java.util.function.LongToDoubleFunction;
 import me.tinyoverflow.buildbook.Buildbook;
+import me.tinyoverflow.buildbook.preview.GhostMesh.Look;
 import me.tinyoverflow.buildbook.schematic.Schematic;
+import me.tinyoverflow.buildbook.site.Fittings;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -46,6 +48,10 @@ final class GhostMeshes implements AutoCloseable {
     private static final RenderPipeline COLOR = RenderPipeline.builder(RenderPipelines.BLOCK_SNIPPET).withLocation(Buildbook.id("pipeline/ghost")).withShaderDefine("ALPHA_CUTOUT", .04f)
         .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false, 1, 10)).build();
 
+    /** For fonts whose textures only have one color, which is how much of a letter is there. */
+    private static final RenderPipeline GRAY = RenderPipeline.builder(RenderPipelines.BLOCK_SNIPPET).withLocation(Buildbook.id("pipeline/ghost_text")).withFragmentShader("core/text").withShaderDefine("IS_GRAYSCALE")
+        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false, 1, 10)).build();
+
     private record Faces(GhostMesh.Kind kind, GpuBuffer buffer, int indices) {
         private static Faces of(GhostMesh.Layer layer) {
             return new Faces(layer.kind(), RenderSystem.getDevice().createBuffer(() -> "Buildbook ghost", GpuBuffer.USAGE_VERTEX, layer.vertices()), layer.data().drawState().indexCount());
@@ -58,10 +64,10 @@ final class GhostMeshes implements AutoCloseable {
     }
 
     /** One time through all parts. */
-    private record Step(RenderPipeline pipeline, boolean clear) {}
+    private record Step(RenderPipeline pipeline, Look look) {}
 
     /** What is clear comes last, so that everything behind it is there already. */
-    private static final List<Step> STEPS = List.of(new Step(DEPTH, false), new Step(COLOR, false), new Step(COLOR, true));
+    private static final List<Step> STEPS = List.of(new Step(DEPTH, Look.SOLID), new Step(COLOR, Look.SOLID), new Step(COLOR, Look.TEXT), new Step(GRAY, Look.GRAY), new Step(COLOR, Look.CLEAR));
 
     private record Part(Mesh mesh, GpuBufferSlice transform) {}
 
@@ -73,6 +79,8 @@ final class GhostMeshes implements AutoCloseable {
     private final Map<Long, CompletableFuture<GhostMesh>> running = new HashMap<>();
     /** Chests and signs, for example. A new map as soon as something changes, because it is read in the background. */
     private Map<BlockState, Figure> figures = Map.of();
+    /** The numbers of what is not a block, by section. */
+    private final Map<Long, List<Integer>> fittings = new HashMap<>();
     /** Other textures need other faces. */
     private Object models;
     private int version;
@@ -81,6 +89,22 @@ final class GhostMeshes implements AutoCloseable {
         this.schematic = schematic;
         this.level = level;
         dirty = new HashSet<>(schematic.getSections());
+        var all = schematic.getFittings();
+        for (int i = 0; i < all.size(); i++) fittings.computeIfAbsent(SectionPos.asLong(all.get(i).pos()), it -> new ArrayList<>()).add(i);
+    }
+
+    /** The models of Minecraft can only be used here, and not in the background. */
+    private List<GhostMesh.Extra> extras(GhostBlocks blocks, long section) {
+        var extras = new ArrayList<GhostMesh.Extra>();
+        for (int i : fittings.getOrDefault(section, List.of())) {
+            byte look = blocks.looks()[i];
+            var fitting = schematic.getFittings().get(i);
+            var pos = fitting.pos();
+            if (look == Fittings.HIDDEN || !blocks.isInside(pos.getX(), pos.getY(), pos.getZ())) continue;
+            var figure = Figure.of(fitting, schematic, level);
+            if (figure != null) extras.add(new GhostMesh.Extra(figure, look == Fittings.WRONG ? GhostMesh.WRONG : -1));
+        }
+        return extras;
     }
 
     /** Whether all faces are there. */
@@ -124,7 +148,8 @@ final class GhostMeshes implements AutoCloseable {
             long section = best;
             dirty.remove(section);
             var known = figures;
-            running.put(section, CompletableFuture.supplyAsync(() -> GhostMesh.of(blocks, known, section), Util.backgroundExecutor()));
+            var extras = extras(blocks, section);
+            running.put(section, CompletableFuture.supplyAsync(() -> GhostMesh.of(blocks, known, extras, section), Util.backgroundExecutor()));
         }
     }
 
@@ -173,7 +198,7 @@ final class GhostMeshes implements AutoCloseable {
                 for (Part part : parts) {
                     pass.setUniform("DynamicTransforms", part.transform);
                     for (Faces faces : part.mesh.faces) {
-                        if (faces.kind.clear() != step.clear) continue;
+                        if (faces.kind.look() != step.look) continue;
                         if (!faces.kind.texture().equals(bound)) {
                             bound = faces.kind.texture();
                             var texture = textures.get(bound);

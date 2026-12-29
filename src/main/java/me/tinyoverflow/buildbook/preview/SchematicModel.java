@@ -28,7 +28,7 @@ public final class SchematicModel implements AutoCloseable {
         var client = Minecraft.getInstance();
         this.schematic = schematic;
         meshes = new GhostMeshes(schematic, client.level);
-        blocks = new GhostBlocks(schematic, new BlockBox(0, 0, 0, schematic.getWidth() - 1, schematic.getHeight() - 1, schematic.getDepth() - 1), Map.of(), Map.of(), Layers.PLAIN, Layers.ALL, client.level,
+        blocks = new GhostBlocks(schematic, new BlockBox(0, 0, 0, schematic.getWidth() - 1, schematic.getHeight() - 1, schematic.getDepth() - 1), Map.of(), Map.of(), Layers.PLAIN, Layers.ALL, new byte[schematic.getFittings().size()], client.level,
             client.player == null ? BlockPos.ZERO : client.player.blockPosition());
     }
 

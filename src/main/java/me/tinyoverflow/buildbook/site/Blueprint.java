@@ -33,12 +33,17 @@ public final class Blueprint {
     private final Map<String, Integer> needed = new HashMap<>();
     private BlockBox bounds;
     private Layers layers = Layers.PLAIN;
+    private Fittings fittings = Fittings.none();
 
     /** @param open the lowest layer with something missing or wrong, {@link Layers#ALL} if there is none */
     record Found(Tally tally, int open) {}
 
-    /** Null if the schematic does not fit there, because its file was changed. */
-    static Blueprint of(Schematic schematic, Placement placement) {
+    /**
+     * Null if the schematic does not fit there, because its file was changed.
+     *
+     * @param complete whether frames, paintings, armor stands and texts on signs belong to it
+     */
+    static Blueprint of(Schematic schematic, Placement placement, boolean complete) {
         var layout = Layout.of(schematic, placement);
         if (layout == null) return null;
         var blueprint = new Blueprint();
@@ -56,6 +61,8 @@ public final class Blueprint {
                         if (!state.isAir()) blueprint.add(layout.worldX(x, z), layout.worldY(y), layout.worldZ(x, z), layout.worldY(blueprint.layers.of(x, y, z)), state.rotate(rotation));
                     }
         }
+        blueprint.fittings = Fittings.of(schematic, layout, complete);
+        for (Contents it : blueprint.fittings.getItems()) it.items().forEach((item, count) -> blueprint.needed.merge(item, count, Integer::sum));
         return blueprint;
     }
 
@@ -92,6 +99,8 @@ public final class Blueprint {
     public Map<String, Integer> getNeeded() { return Map.copyOf(needed); }
     public Set<Long> getSections() { return Set.copyOf(parts.keySet()); }
     public boolean has(long section) { return parts.containsKey(section); }
+
+    Fittings getFittings() { return fittings; }
 
     /** Of the schematic, without the place in the world. */
     Layers getLayers() { return layers; }

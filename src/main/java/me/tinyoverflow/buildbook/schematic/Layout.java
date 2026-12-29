@@ -3,6 +3,7 @@ package me.tinyoverflow.buildbook.schematic;
 import me.tinyoverflow.bookbinder.api.selection.BlockBox;
 import me.tinyoverflow.bookbinder.api.selection.Placement;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Translates between the blocks of a schematic, which start at 0, 0, 0, and where they are in the world.
@@ -63,6 +64,18 @@ public record Layout(int width, int depth, Placement placement) {
             case 3 -> left;
             default -> front;
         };
+    }
+
+    /** A place between the blocks. */
+    Vec3 world(Vec3 at) {
+        BlockBox limit = placement.limit();
+        var turned = switch (placement.turns()) {
+            case 1 -> new Vec3(depth - at.z, at.y, at.x);
+            case 2 -> new Vec3(width - at.x, at.y, depth - at.z);
+            case 3 -> new Vec3(at.z, at.y, width - at.x);
+            default -> at;
+        };
+        return turned.add(limit.minX(), limit.minY(), limit.minZ());
     }
 
     /** What is left of the schematic after something was cut off. */

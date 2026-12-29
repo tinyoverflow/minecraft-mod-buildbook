@@ -1,5 +1,6 @@
 package me.tinyoverflow.buildbook.core;
 
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -66,6 +67,15 @@ public abstract sealed class Site {
      */
     public record Drawing(String file, Placement placement) {}
 
+    /**
+     * What is known about frames, paintings, armor stands and signs.
+     *
+     * @param right the numbers of those that are as they should be. Not to be changed
+     */
+    public record Fittings(BitSet right, Tally tally) {
+        public static final Fittings NONE = new Fittings(new BitSet(), new Tally());
+    }
+
     /** A schematic in the world. It can also be from another mod. */
     public static final class Plan extends Site {
         private final Place place;
@@ -76,6 +86,7 @@ public abstract sealed class Site {
         private final Map<Long, Tally> sections = new HashMap<>();
         /** The lowest layer that is not finished yet. */
         private final Map<Long, Integer> open = new HashMap<>();
+        private Fittings fittings = Fittings.NONE;
 
         /** @param drawing null if it is from another mod */
         public Plan(Place place, UUID id, String name, Drawing drawing) {
@@ -107,6 +118,13 @@ public abstract sealed class Site {
             changed();
         }
 
+        public Fittings getFittings() { return fittings; }
+
+        public void setFittings(Fittings fittings) {
+            this.fittings = fittings;
+            changed();
+        }
+
         /** Forgets everything else, because the schematic is not there anymore. */
         public void retain(java.util.Set<Long> keys) {
             open.keySet().retainAll(keys);
@@ -117,6 +135,7 @@ public abstract sealed class Site {
         public void clear() {
             sections.clear();
             open.clear();
+            fittings = Fittings.NONE;
             changed();
         }
 
@@ -124,6 +143,7 @@ public abstract sealed class Site {
         protected Tally count() {
             var all = new Tally();
             sections.values().forEach(all::add);
+            all.add(fittings.tally);
             return all;
         }
     }

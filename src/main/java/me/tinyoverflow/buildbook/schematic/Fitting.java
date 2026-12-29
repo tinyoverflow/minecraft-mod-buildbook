@@ -5,14 +5,28 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import me.tinyoverflow.buildbook.Buildbook;
 import me.tinyoverflow.buildbook.core.Contents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntitySpawnRequest;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.decoration.painting.Painting;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -95,6 +109,52 @@ public record Fitting(Kind kind, BlockPos pos, Vec3 at, Direction facing, Compou
     }
 
     Fitting moved(int x, int y, int z) { return new Fitting(kind, pos.offset(x, y, z), at.add(x, y, z), facing, data); }
+
+    /** Where it is in the world, turned like the blocks around it. */
+    public Fitting placed(Layout layout) {
+        int turns = layout.placement().turns();
+        var now = data.copy();
+        if (kind == Kind.STAND) {
+            var rotation = new ListTag();
+            rotation.add(FloatTag.valueOf(data.getListOrEmpty("Rotation").getFloatOr(0, 0) + 90 * turns));
+            rotation.add(FloatTag.valueOf(0));
+            now.put("Rotation", rotation);
+        } else if (facing != null && facing.getAxis().isVertical()) {
+            // On the floor and on the ceiling the frame stays as it is, so what is in it has to be turned. Maps only have four ways.
+            int step = data.getCompoundOrEmpty("Item").getStringOr("id", "").endsWith("filled_map") ? 1 : 2;
+            now.putByte("ItemRotation", (byte) Math.floorMod(data.getByteOr("ItemRotation", (byte) 0) + step * turns * facing.getStepY(), 8));
+        }
+        var place = new BlockPos(layout.worldX(pos.getX(), pos.getZ()), layout.worldY(pos.getY()), layout.worldZ(pos.getX(), pos.getZ()));
+        return new Fitting(kind, place, layout.world(at), facing == null ? null : layout.rotation().rotate(facing), now);
+    }
+
+    /** Null if this world does not know it. It is not added to the world. Not for signs. */
+    public Entity create(Level level) {
+        try {
+            var entity = EntityType.create(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), toEntity()), level, new EntitySpawnRequest(EntitySpawnReason.LOAD, false)).orElse(null);
+            boolean unknown = entity instanceof Painting painting && !painting.getVariant().is(Identifier.parse(data.getStringOr("variant", "")));
+            if (unknown || entity == null) return null;
+            // Nothing can be drawn without a number. Those of the world are positive.
+            entity.setId(-1);
+            return entity;
+        } catch (RuntimeException e) {
+            Buildbook.LOGGER.warn("{} of a schematic cannot be shown", kind.id, e);
+            return null;
+        }
+    }
+
+    /** Null if this world does not know it. It is not added to the world. Only for signs. */
+    public SignBlockEntity createSign(Level level, BlockState state) {
+        try {
+            if (!(state.getBlock() instanceof EntityBlock block) || !(block.newBlockEntity(pos, state) instanceof SignBlockEntity sign)) return null;
+            sign.setLevel(level);
+            sign.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), data));
+            return sign;
+        } catch (RuntimeException e) {
+            Buildbook.LOGGER.warn("A sign of a schematic cannot be shown", e);
+            return null;
+        }
+    }
 
     /** As Minecraft saves an entity. Not for signs. */
     public CompoundTag toEntity() {

@@ -1,5 +1,6 @@
 package me.tinyoverflow.buildbook.preview;
 
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.Map;
@@ -15,6 +16,7 @@ import me.tinyoverflow.buildbook.schematic.Layout;
 import me.tinyoverflow.buildbook.schematic.Schematic;
 import me.tinyoverflow.buildbook.settings.Config;
 import me.tinyoverflow.buildbook.site.Blueprint;
+import me.tinyoverflow.buildbook.site.Fittings;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
@@ -111,6 +113,11 @@ public final class Preview {
             int top = Config.GHOST_LAYERS.get() == Config.Layer.ALL || isPlanning() ? Layers.ALL : Sites.getLayer(plan);
             var place = plan.getDrawing().placement();
             var now = show(before, known, place, Sites.getLayers(plan), top == Layers.ALL ? top : top - place.limit().minY());
+            var fittings = Sites.getFittings(plan);
+            if (now != null && fittings != null) {
+                now.setLooks(fittings.getLooks());
+                now.setMisfits(fittings.getMisfits());
+            }
             if (now == before) return;
             GHOSTS.put(id, now);
             Sites.look(plan);
@@ -149,7 +156,14 @@ public final class Preview {
             if (ghost != null) ghost.close();
             return null;
         }
-        if (ghost == null) ghost = new Ghost(schematic, Minecraft.getInstance().level);
+        if (ghost == null) {
+            ghost = new Ghost(schematic, Minecraft.getInstance().level);
+            if (!Config.FITTINGS.get()) {
+                var hidden = new byte[schematic.getFittings().size()];
+                Arrays.fill(hidden, Fittings.HIDDEN);
+                ghost.setLooks(hidden);
+            }
+        }
         ghost.setLayout(layout);
         ghost.setTop(layers, top);
         return ghost;
