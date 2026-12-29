@@ -24,8 +24,8 @@ public final class Parts {
         add("site_button", Element.widget("Chooses where a project is built.", a -> new SiteButton(() -> (Project) a.value("Project").get())).with(project));
         add("save_button", Element.widget("Makes a schematic of something in the world.", a -> new SaveButton()));
         add("move_button", Element.widget("Puts a schematic into another folder.", a -> SchematicsPage.moveButton((SchematicsPage) a.value("Page").get())).with(Attribute.value("Page", "The SchematicsPage.").required()));
-        add("schematic_view", Element.widget("A schematic in 3D. The player can turn it and zoom in.", a -> new SchematicView(() -> (SchematicModel) a.value("Model").get(), a.text("Text")))
-            .with(Attribute.value("Model", "The SchematicModel, or null.").required(), Attribute.text("Text", "Shown without a model.").required()));
+        add("schematic_view", Element.widget("A schematic in 3D. The player can turn it and zoom in.", a -> new SchematicView(() -> (SchematicModel) a.value("Model").get(), a.text("Text"), a.decimal("Turn")))
+            .with(Attribute.value("Model", "The SchematicModel, or null.").required(), Attribute.text("Text", "Shown without a model.").required(), Attribute.decimal("Turn", "From where a new model is seen first, in degrees. 0 is the south, 90 the west.").required()));
         add("project_row", Element.widget("A project in a list.", a -> new ProjectRow((Project) a.value("Project").get(), a.text("Query"))).with(project, Attribute.text("Query", "What was searched for.")));
         add("material_row", Element.widget("A material in a list.", a -> new MaterialRow((MaterialEntry) a.value("Material").get(), a.text("Query")))
             .with(Attribute.value("Material", "The MaterialEntry.").required(), Attribute.text("Query", "What was searched for.")));

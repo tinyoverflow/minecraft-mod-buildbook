@@ -263,6 +263,8 @@
   "buildbook.settings.saveFittings.description": "Texts on signs, frames, paintings and armor stands become part of the schematic.",
   "buildbook.settings.model": "3D preview in the book",
   "buildbook.settings.model.description": "Shows schematics in the book as a model that you can turn.",
+  "buildbook.settings.front": "Entrance to the front",
+  "buildbook.settings.front.description": "The 3D preview first shows a building from the side with the door.",
   "buildbook.settings.built": "Report finished projects",
   "buildbook.settings.built.description": "A message appears as soon as everything of a project is built.",
   "buildbook.settings.layers": "Layers",

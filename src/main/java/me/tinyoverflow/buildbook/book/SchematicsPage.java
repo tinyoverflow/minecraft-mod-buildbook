@@ -45,6 +45,10 @@ import net.minecraft.world.item.ItemStack;
 public final class SchematicsPage {
     /** Milliseconds between two looks into the folder, because the player can also change it outside of the game. */
     private static final long INTERVAL = 2000;
+    /** Exactly from a corner. */
+    private static final double TURN = 45;
+    /** A little from the side, otherwise it would look flat. */
+    private static final double TURN_FRONT = 30;
     /** In one row of slots. */
     private static final int SLOTS = 8;
 
@@ -308,6 +312,12 @@ public final class SchematicsPage {
         var now = Config.MODEL.get() ? getRead() : null;
         if (model == null && now != null && SchematicModel.fits(now.schematic)) model = SchematicModel.of(now.schematic);
         return model;
+    }
+
+    /** From where the model is seen first, in degrees. */
+    public double getViewTurn() {
+        var now = Config.MODEL_FRONT.get() ? getRead() : null;
+        return now == null || now.info.front() == null ? TURN : now.info.front().toYRot() + TURN_FRONT;
     }
 
     public Component getViewText() {

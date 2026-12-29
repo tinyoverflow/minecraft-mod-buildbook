@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import me.tinyoverflow.buildbook.count.BlockItems;
+import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -13,8 +14,9 @@ import net.minecraft.world.level.block.state.BlockState;
  *
  * @param blocks without air
  * @param materials the items that are needed, most of them first
+ * @param front the side with the entrance, or null
  */
-public record SchematicInfo(int width, int height, int depth, long blocks, List<Material> materials) {
+public record SchematicInfo(int width, int height, int depth, long blocks, List<Material> materials, Direction front) {
     /** @param item its id */
     public record Material(String item, int count) {}
 
@@ -40,6 +42,6 @@ public record SchematicInfo(int width, int height, int depth, long blocks, List<
         for (Fitting it : schematic.getFittings()) it.items().items().forEach((item, count) -> items.merge(item, count, Integer::sum));
         var materials = items.entrySet().stream().map(it -> new Material(it.getKey(), it.getValue()))
             .sorted(Comparator.comparingInt(Material::count).reversed().thenComparing(Material::item)).toList();
-        return new SchematicInfo(schematic.getWidth(), schematic.getHeight(), schematic.getDepth(), blocks, materials);
+        return new SchematicInfo(schematic.getWidth(), schematic.getHeight(), schematic.getDepth(), blocks, materials, Front.of(schematic));
     }
 }

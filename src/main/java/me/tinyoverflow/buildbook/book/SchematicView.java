@@ -2,6 +2,7 @@ package me.tinyoverflow.buildbook.book;
 
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import java.util.List;
+import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
 import me.tinyoverflow.bookbinder.api.Animations;
 import me.tinyoverflow.bookbinder.api.Area;
@@ -16,7 +17,6 @@ import net.minecraft.util.Util;
 
 /** A schematic in 3D. The mouse turns it, the wheel zooms, and a button in the corner takes both back. */
 public final class SchematicView extends BookWidget {
-    private static final double TURN = 45;
     private static final double TILT = 30;
     private static final double PER_PIXEL = 2;
     private static final double ZOOM_STEP = 1.2;
@@ -27,6 +27,9 @@ public final class SchematicView extends BookWidget {
 
     private final Supplier<SchematicModel> model;
     private final Supplier<Component> text;
+    /** From where a new model is seen first. */
+    private final DoubleSupplier first;
+    private double start;
     private SchematicModel shown;
     private double turn;
     private double tilt;
@@ -39,17 +42,18 @@ public final class SchematicView extends BookWidget {
     private boolean turning;
     private long lastFrame = -1;
 
-    SchematicView(Supplier<SchematicModel> model, Supplier<Component> text) {
+    SchematicView(Supplier<SchematicModel> model, Supplier<Component> text, DoubleSupplier first) {
         super(new Area(0, 0, 120, 60));
         this.model = model;
         this.text = text;
+        this.first = first;
         setWidth(Length.FILL);
         jump();
     }
 
     /** Without a movement. */
     private void jump() {
-        turn = wantedTurn = TURN;
+        turn = wantedTurn = start = first.getAsDouble();
         tilt = wantedTilt = TILT;
         zoom = wantedZoom = 1;
     }
@@ -57,8 +61,8 @@ public final class SchematicView extends BookWidget {
     /** Puts it back to how it was at the beginning. */
     public void reset() {
         // Not all the way back after several turns.
-        turn = TURN + Math.IEEEremainder(turn - TURN, 360);
-        wantedTurn = TURN;
+        turn = start + Math.IEEEremainder(turn - start, 360);
+        wantedTurn = start;
         wantedTilt = TILT;
         wantedZoom = 1;
     }
@@ -69,7 +73,7 @@ public final class SchematicView extends BookWidget {
     /** Whether all of it can be seen. */
     public boolean isReady() { return shown != null && shown.isReady(); }
 
-    private boolean isChanged() { return wantedTurn != TURN || wantedTilt != TILT || wantedZoom != 1; }
+    private boolean isChanged() { return wantedTurn != start || wantedTilt != TILT || wantedZoom != 1; }
 
     /** Only there if there is something to take back. */
     public Area getResetArea() {

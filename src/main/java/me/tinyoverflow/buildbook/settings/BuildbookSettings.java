@@ -54,6 +54,7 @@ public final class BuildbookSettings implements BookbinderMod {
                 Setting.toggle(text("trims"), Config.SAVE_TRIMS).setDescription(text("trims.description")),
                 Setting.toggle(text("saveFittings"), Config.SAVE_FITTINGS).setDescription(text("saveFittings.description")),
                 Setting.toggle(text("model"), Config.MODEL).setDescription(text("model.description")),
+                Setting.toggle(text("front"), Config.MODEL_FRONT).setDescription(text("front.description")).setVisible(Config.MODEL::get),
                 Setting.toggle(text("built"), Config.BUILT).setDescription(text("built.description")));
         return chapter;
     }
