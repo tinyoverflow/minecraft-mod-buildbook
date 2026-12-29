@@ -16,6 +16,8 @@ import java.util.stream.Stream;
 import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.Design;
 import me.tinyoverflow.bookbinder.api.widget.BookWidget;
+import me.tinyoverflow.bookbinder.api.widget.ContextMenu;
+import me.tinyoverflow.bookbinder.api.widget.DataGrid;
 import me.tinyoverflow.bookbinder.api.widget.EntryView;
 import me.tinyoverflow.bookbinder.api.widget.TextButton;
 import me.tinyoverflow.bookbinder.api.widget.TreeView;
@@ -343,7 +345,7 @@ public final class LibraryGameTest implements FabricClientGameTest {
         context.takeScreenshot("library-import-empty");
         for (String name : List.of("Kaputt.schem", "Wasserburg.nbt", "Landhaus.nbt")) {
             var area = player.get(client -> {
-                var list = (EntryView<?>) all(picker.getOverlay()).stream().filter(EntryView.class::isInstance).filter(it -> it.getArea().x() > 130).findFirst().orElseThrow();
+                var list = (DataGrid<?>) all(picker.getOverlay()).stream().filter(DataGrid.class::isInstance).findFirst().orElseThrow();
                 return rowOf(list, name);
             });
             // At the left edge there is the box for choosing several.
@@ -359,10 +361,9 @@ public final class LibraryGameTest implements FabricClientGameTest {
         check(rows(player).containsAll(List.of("Landhaus.nbt", "Wasserburg.nbt")), "Imported: " + rows(player));
         player.away();
         context.takeScreenshot("library-imported");
-        check(player.get(client -> Config.PICKER.get()) == Config.Picker.GAME, "The setting has changed");
     }
 
-    private static <T> Area rowOf(EntryView<T> list, String name) {
+    private static <T> Area rowOf(DataGrid<T> list, String name) {
         return list.getEntryArea(list.getEntries().stream().filter(it -> it.toString().contains("name=" + name)).findFirst().orElseThrow());
     }
 

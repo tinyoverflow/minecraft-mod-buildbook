@@ -17,7 +17,6 @@ import java.util.concurrent.CompletableFuture;
 import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.BookIcon;
 import me.tinyoverflow.bookbinder.api.BookToast;
-import me.tinyoverflow.bookbinder.api.FileChooser;
 import me.tinyoverflow.bookbinder.api.Toasts;
 import me.tinyoverflow.bookbinder.api.widget.Align;
 import me.tinyoverflow.bookbinder.api.widget.BookWidget;
@@ -171,19 +170,6 @@ public final class SchematicsPage {
     private String getInside() {
         var entry = getSelected();
         return entry == null ? "" : entry.folder() ? entry.path() : SchematicFiles.folderOf(entry.path());
-    }
-
-    /**
-     * With the window of the system.
-     *
-     * @param failed called if the system has none
-     */
-    void choose(Runnable failed) {
-        FileChooser.of(files -> {
-            // The player could have closed the book meanwhile, but still wants the files.
-            if (Minecraft.getInstance().gui.screen() instanceof BuildScreen open) open.schematics.add(files);
-            else add(files);
-        }).withEndings(Component.translatable("buildbook.schematics"), SchematicReader.ENDINGS).withMany().onFailed(failed).show();
     }
 
     /** Copies files and folders from outside of the game. */

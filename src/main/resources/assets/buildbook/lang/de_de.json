@@ -145,8 +145,6 @@
   "buildbook.schematics.import.many": "%s hinzufügen",
   "buildbook.schematics.import.none": "Wähle eine Datei, um sie hier zu sehen.",
   "buildbook.schematics.import.blocks": "%s Blöcke",
-  "buildbook.schematics.system": "Dateiauswahl umgestellt",
-  "buildbook.schematics.system.text": "Ab jetzt öffnet sich gleich das Fenster deines Systems. Zurück geht es in den Einstellungen.",
   "buildbook.schematics.added": "%s Baupläne hinzugefügt",
   "buildbook.schematics.added.one": "Bauplan hinzugefügt",
   "buildbook.schematics.added.none": "Kein Bauplan gefunden",

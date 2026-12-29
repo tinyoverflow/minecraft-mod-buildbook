@@ -6,9 +6,7 @@ import java.util.List;
 import java.util.function.Supplier;
 import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.BookIcon;
-import me.tinyoverflow.bookbinder.api.BookToast;
 import me.tinyoverflow.bookbinder.api.Pen;
-import me.tinyoverflow.bookbinder.api.Toasts;
 import me.tinyoverflow.bookbinder.api.widget.Align;
 import me.tinyoverflow.bookbinder.api.widget.BookOverlay;
 import me.tinyoverflow.bookbinder.api.widget.BookWidget;
@@ -20,12 +18,11 @@ import me.tinyoverflow.bookbinder.api.widget.ItemGrid;
 import me.tinyoverflow.bookbinder.api.widget.Length;
 import me.tinyoverflow.bookbinder.api.widget.TextLine;
 import me.tinyoverflow.bookbinder.api.widget.TextStyle;
-import me.tinyoverflow.buildbook.Buildbook;
 import me.tinyoverflow.buildbook.Numbers;
 import me.tinyoverflow.buildbook.schematic.SchematicReader;
 import me.tinyoverflow.buildbook.settings.Config;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Items;
 
 /** Adds schematics from outside of the game. The player chooses them in the book, or in the window of their system. */
 public final class ImportButton extends BookWidget {
@@ -35,10 +32,15 @@ public final class ImportButton extends BookWidget {
     ImportButton(SchematicsPage page) {
         super(new Area(0, 0, IconButton.SIZE, IconButton.SIZE));
         this.page = page;
-        picker = new FilePicker(Component.translatable("buildbook.schematics.add"), page::add).setEndings(SchematicReader.ENDINGS).setMany()
-            .setFolder(ImportButton::getFolder, it -> Config.IMPORT_FOLDER.set(it.toString())).setSystem(this::changeToSystem)
+        picker = new FilePicker(Component.translatable("buildbook.schematics.add"), it -> add(page, it)).setEndings(Component.translatable("buildbook.schematics"), SchematicReader.ENDINGS).setMany()
+            .setFolder(ImportButton::getFolder, it -> Config.IMPORT_FOLDER.set(it.toString()))
             .setConfirm(it -> it > 1 ? Component.translatable("buildbook.schematics.import.many", it) : Component.translatable("buildbook.schematics.import"));
         picker.setPreview(new Preview());
+    }
+
+    /** With the window of the system, the player could have closed the book meanwhile, but still wants the files. */
+    private static void add(SchematicsPage page, List<Path> files) {
+        (Minecraft.getInstance().gui.screen() instanceof BuildScreen open ? open.schematics : page).add(files);
     }
 
     private static Path getFolder() {
@@ -48,21 +50,6 @@ public final class ImportButton extends BookWidget {
         } catch (InvalidPathException e) {
             return null;
         }
-    }
-
-    /** From now on, because the player will miss the same folders the next time. */
-    private void changeToSystem() {
-        Config.PICKER.set(Config.Picker.SYSTEM);
-        Toasts.show(BookToast.of(Buildbook.ID, Component.translatable("buildbook.schematics.system")).text(Component.translatable("buildbook.schematics.system.text")).icon(Items.FILLED_MAP).id("picker"));
-        openSystem();
-    }
-
-    /** Without such a window, there is still the one in the book. */
-    private void openSystem() {
-        page.choose(() -> {
-            Config.PICKER.set(Config.Picker.GAME);
-            picker.open();
-        });
     }
 
     public FilePicker getPicker() { return picker; }
@@ -76,8 +63,7 @@ public final class ImportButton extends BookWidget {
 
     @Override
     public boolean click(double x, double y, boolean doubleClick) {
-        if (Config.PICKER.get() == Config.Picker.SYSTEM) openSystem();
-        else picker.open();
+        picker.open();
         return true;
     }
 

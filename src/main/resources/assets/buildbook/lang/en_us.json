@@ -145,8 +145,6 @@
   "buildbook.schematics.import.many": "Add %s",
   "buildbook.schematics.import.none": "Choose a file to see it here.",
   "buildbook.schematics.import.blocks": "%s blocks",
-  "buildbook.schematics.system": "File picker changed",
-  "buildbook.schematics.system.text": "From now on, the window of your system opens right away. You can change it back in the settings.",
   "buildbook.schematics.added": "Added %s schematics",
   "buildbook.schematics.added.one": "Added a schematic",
   "buildbook.schematics.added.none": "No schematic found",
