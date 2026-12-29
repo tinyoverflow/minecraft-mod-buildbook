@@ -48,6 +48,7 @@ public final class BuildbookSettings implements BookbinderMod {
                 choice("marks", Config.MARKS).setDescription(it -> text("marks." + it.name().toLowerCase(Locale.ROOT) + ".description")).setVisible(Config.GHOST::get),
                 Setting.toggle(text("ghosts.placing"), Config.GHOSTS_PLACING).setDescription(text("ghosts.placing.description")),
                 Setting.toggle(text("trims"), Config.SAVE_TRIMS).setDescription(text("trims.description")),
+                Setting.toggle(text("model"), Config.MODEL).setDescription(text("model.description")),
                 Setting.toggle(text("built"), Config.BUILT).setDescription(text("built.description")));
         return chapter;
     }
@@ -60,7 +61,8 @@ public final class BuildbookSettings implements BookbinderMod {
     @Override
     public List<BookInfo> getBooks() {
         return List.of(BookInfo.of(BuildScreen.ID, Component.translatable("buildbook.title"))
-            .withTab(BuildScreen.NOTE, Component.translatable("buildbook.note")).withTab(BuildScreen.PROJECTS, Component.translatable("buildbook.projects")));
+            .withTab(BuildScreen.NOTE, Component.translatable("buildbook.note")).withTab(BuildScreen.PROJECTS, Component.translatable("buildbook.projects"))
+            .withTab(BuildScreen.SCHEMATICS, Component.translatable("buildbook.schematics")));
     }
 
     /** The note with two materials. The sheet next to the book is narrower than a real note, so title and names are short. */

@@ -6,6 +6,8 @@ import me.tinyoverflow.bookbinder.api.xml.Element;
 import me.tinyoverflow.bookbinder.api.xml.Elements;
 import me.tinyoverflow.buildbook.Buildbook;
 import me.tinyoverflow.buildbook.core.Project;
+import me.tinyoverflow.buildbook.preview.SchematicModel;
+import me.tinyoverflow.buildbook.schematic.SchematicFiles;
 import net.minecraft.world.item.Item;
 
 /** The parts of the pages that only this mod has. In the files they are called {@code <my:legend/>} and so on. */
@@ -22,6 +24,11 @@ public final class Parts {
         add("project_icon", Element.widget("The icon of a project. A click changes it.", a -> new IconChoice(() -> (Project) a.value("Project").get())).with(project));
         add("site_button", Element.widget("Chooses where a project is built.", a -> new SiteButton(() -> (Project) a.value("Project").get())).with(project));
         add("save_button", Element.widget("Makes a schematic of something in the world.", a -> new SaveButton()));
+        add("move_button", Element.widget("Puts a schematic into another folder.", a -> SchematicsPage.moveButton((SchematicsPage) a.value("Page").get())).with(Attribute.value("Page", "The SchematicsPage.").required()));
+        add("schematic_row", Element.widget("A file or a folder in a list.", a -> new SchematicRow((SchematicFiles.Entry) a.value("Entry").get(), (SchematicsPage) a.value("Page").get()))
+            .with(Attribute.value("Entry", "The file.").required(), Attribute.value("Page", "The SchematicsPage.").required()));
+        add("schematic_view", Element.widget("A schematic in 3D. The player can turn it and zoom in.", a -> new SchematicView(() -> (SchematicModel) a.value("Model").get(), a.text("Text")))
+            .with(Attribute.value("Model", "The SchematicModel, or null.").required(), Attribute.text("Text", "Shown without a model.").required()));
         add("project_row", Element.widget("A project in a list.", a -> new ProjectRow((Project) a.value("Project").get(), a.text("Query"))).with(project, Attribute.text("Query", "What was searched for.")));
         add("material_row", Element.widget("A material in a list.", a -> new MaterialRow((MaterialEntry) a.value("Material").get(), a.text("Query")))
             .with(Attribute.value("Material", "The MaterialEntry.").required(), Attribute.text("Query", "What was searched for.")));

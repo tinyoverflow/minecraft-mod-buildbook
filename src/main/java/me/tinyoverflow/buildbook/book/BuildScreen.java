@@ -24,9 +24,11 @@ public final class BuildScreen extends BookbinderScreen {
     public static final Identifier ID = Buildbook.id("book");
     public static final Identifier NOTE = Buildbook.id("note");
     public static final Identifier PROJECTS = Buildbook.id("projects");
+    public static final Identifier SCHEMATICS = Buildbook.id("schematics");
 
     public final NotePage note = new NotePage(this);
     public final ProjectsPage projects = new ProjectsPage(this);
+    public final SchematicsPage schematics = new SchematicsPage(this);
     /** Needs an entry that is only there after the next frame. Null if there is nothing to do, true when it is done. */
     private BooleanSupplier waiting;
 
@@ -36,18 +38,18 @@ public final class BuildScreen extends BookbinderScreen {
         if (!projects.isPresent()) openTab(tabs().get(1));
     }
 
-    /** Opened with all projects. */
-    public static BuildScreen atProjects() {
+    /** Opened with all schematics. */
+    public static BuildScreen atSchematics() {
         var book = new BuildScreen();
-        book.openTab(book.tabs().get(1));
+        book.openTab(book.tabs().get(2));
         return book;
     }
 
     /** Asks for the name of the building that the player has just marked out. */
     public static BuildScreen saving(Capture capture) {
-        var book = atProjects();
+        var book = atSchematics();
         book.waiting = () -> {
-            book.projects.left.find("save", SaveButton.class).ifPresent(it -> it.ask(capture));
+            book.schematics.left.find("save", SaveButton.class).ifPresent(it -> it.ask(capture));
             return true;
         };
         return book;
@@ -70,7 +72,8 @@ public final class BuildScreen extends BookbinderScreen {
     protected List<BookTab> tabs() {
         return List.of(
             new BookTab(NOTE, Component.translatable("buildbook.note"), () -> new ItemStack(Items.WRITABLE_BOOK), note.left, onlyIf(note::isPresent, note.right)),
-            new BookTab(PROJECTS, Component.translatable("buildbook.projects"), () -> new ItemStack(Items.BRICKS), projects.left, onlyIf(projects::isPresent, projects.right)));
+            new BookTab(PROJECTS, Component.translatable("buildbook.projects"), () -> new ItemStack(Items.BRICKS), projects.left, onlyIf(projects::isPresent, projects.right)),
+            new BookTab(SCHEMATICS, Component.translatable("buildbook.schematics"), () -> new ItemStack(Items.FILLED_MAP), schematics.left, onlyIf(schematics::isPresent, schematics.right)));
     }
 
     /** Without something to show, the page stays empty. */
@@ -90,6 +93,9 @@ public final class BuildScreen extends BookbinderScreen {
 
     @Override
     protected Identifier getBookId() { return ID; }
+
+    @Override
+    protected void closed() { schematics.close(); }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {

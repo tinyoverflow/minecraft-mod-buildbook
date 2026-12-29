@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Page xmlns="bookbinder" xmlns:my="buildbook" Title="{Text buildbook.schematics}">
+    <Column Gap="6">
+        <Row Gap="3">
+            <SearchField Hint="{Text buildbook.schematics.search}" Text="{Binding query}" Order="{Binding order}" Width="*">
+                <SortField Name="{Text buildbook.sort.name}"/>
+                <SortField Name="{Text buildbook.schematics.sort.date}" Descending="True"/>
+            </SearchField>
+            <my:save_button Name="save"/>
+            <IconButton Name="create" Icon="Plus" Tooltip="{Text buildbook.schematics.folder.new}" Click="{Binding createFolder}"/>
+        </Row>
+        <EntryView Name="list" Items="{Binding rows}" Selected="{Binding selected}" EntryHeight="16" Padding="0" Height="*"
+                   EmptyTitle="{Binding noneTitle}" EmptyText="{Binding noneText}">
+            <Entry>
+                <my:schematic_row Entry="{Binding .}" Page="{Binding $root}" Height="*"/>
+            </Entry>
+        </EntryView>
+        <TextButton Name="open" Text="{Text buildbook.schematics.open}" Icon="Open" Click="{Binding openFolder}" Width="*"/>
+    </Column>
+</Page>

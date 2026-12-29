@@ -12,7 +12,8 @@ import org.junit.jupiter.api.Test;
 
 /** Finds typos in the pages without starting the game. */
 class PagesTest {
-    private static final Map<String, Class<?>> PAGES = Map.of("note", NotePage.class, "item", NotePage.class, "projects", ProjectsPage.class, "project", ProjectsPage.class);
+    private static final Map<String, Class<?>> PAGES = Map.of("note", NotePage.class, "item", NotePage.class, "projects", ProjectsPage.class, "project", ProjectsPage.class,
+        "schematics", SchematicsPage.class, "schematic", SchematicsPage.class);
 
     @Test
     void everyPageFitsItsModel() {

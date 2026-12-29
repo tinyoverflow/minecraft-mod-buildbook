@@ -90,12 +90,12 @@ public final class SaveGameTest implements FabricClientGameTest {
     private static void save(Player player) {
         var context = player.context();
         player.open();
-        player.tab(BuildScreen.PROJECTS);
-        player.point(it -> it.projects.left, "save");
+        player.tab(BuildScreen.SCHEMATICS);
+        player.point(it -> it.schematics.left, "save");
         context.takeScreenshot("save-button");
-        player.click(it -> it.projects.left, "save");
+        player.click(it -> it.schematics.left, "save");
         mark(player);
-        var button = player.widget(it -> it.projects.left, "save");
+        var button = player.widget(it -> it.schematics.left, "save");
         player.run(client -> check(button.getOverlay().isShowing(), "It does not ask for a name"));
         player.press(InputConstants.KEY_RETURN);
         player.run(client -> check(button.getOverlay().isShowing(), "It can be saved without a name"));

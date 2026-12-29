@@ -6,11 +6,13 @@ import me.tinyoverflow.buildbook.compat.Schematics;
 import me.tinyoverflow.buildbook.compat.Stock;
 import me.tinyoverflow.buildbook.preview.MarkHud;
 import me.tinyoverflow.buildbook.preview.Preview;
+import me.tinyoverflow.buildbook.preview.SchematicRenderer;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
@@ -35,6 +37,7 @@ public final class Buildbook implements ClientModInitializer {
         Keys.register();
         Sites.register();
         Preview.register();
+        PictureInPictureRendererRegistry.register(context -> new SchematicRenderer());
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
             // The other mods are ready now.
             Stock.find();

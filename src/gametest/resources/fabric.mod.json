@@ -10,6 +10,7 @@
       "me.tinyoverflow.buildbook.gametest.SiteGameTest",
       "me.tinyoverflow.buildbook.gametest.SchematicGameTest",
       "me.tinyoverflow.buildbook.gametest.SaveGameTest",
+      "me.tinyoverflow.buildbook.gametest.LibraryGameTest",
       "me.tinyoverflow.buildbook.gametest.StockGameTest",
       "me.tinyoverflow.buildbook.gametest.LitematicaGameTest",
       "me.tinyoverflow.buildbook.gametest.GalleryGameTest",

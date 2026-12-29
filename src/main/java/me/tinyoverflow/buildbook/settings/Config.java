@@ -25,6 +25,8 @@ public final class Config {
     public static final SettingValue<Side> SIDE = FILE.choice("noteSide", Side.LEFT);
     /** Whether the note shows what is built as soon as the player is at the site. */
     public static final SettingValue<Boolean> BUILDING = FILE.toggle("noteBuilding", true);
+    /** Whether the book shows schematics in 3D. */
+    public static final SettingValue<Boolean> MODEL = FILE.toggle("schematicModel", true);
     /** Whether there is a message as soon as a project is built. */
     public static final SettingValue<Boolean> BUILT = FILE.toggle("builtMessage", true);
     /** Whether corners are chosen with a camera that leaves the player. */

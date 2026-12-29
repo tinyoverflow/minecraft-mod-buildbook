@@ -24,7 +24,7 @@ public final class BuildSaver {
             .allow(box -> Sites.countSections(box) <= Sites.MAX_SECTIONS)
             .whileTrue(() -> Session.getNotebook() != null)
             .onCancel(() -> {
-                if (fromBook) Minecraft.getInstance().gui.setScreen(BuildScreen.atProjects());
+                if (fromBook) Minecraft.getInstance().gui.setScreen(BuildScreen.atSchematics());
             })
             .onDone(BuildSaver::capture).start();
     }
@@ -40,6 +40,7 @@ public final class BuildSaver {
     public static void save(String name, Capture capture) {
         SchematicFiles.save(name, capture, Config.SAVE_TRIMS.get()).whenCompleteAsync((file, error) -> {
             if (error == null) {
+                if (Minecraft.getInstance().gui.screen() instanceof BuildScreen book) book.schematics.show(file);
                 tell(Component.translatable("buildbook.save.done"), Component.literal(SchematicFiles.nameOf(file)));
                 return;
             }

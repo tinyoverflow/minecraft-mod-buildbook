@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Page xmlns="bookbinder" xmlns:my="buildbook" Title="{Binding title}">
+    <Column Gap="5">
+        <Row Gap="3">
+            <TextInput Name="name" Text="{Binding name}" Hint="{Text buildbook.name}" MaxLength="60" Enter="{Binding rename}" Width="*"/>
+            <IconButton Name="rename" Icon="Check" Tooltip="{Text buildbook.schematics.rename}" Click="{Binding rename}" Active="True" Visible="{Binding renamed}"/>
+            <my:move_button Name="move" Page="{Binding .}"/>
+        </Row>
+        <my:schematic_view Name="view" Model="{Binding model}" Text="{Binding viewText}" Height="*" Visible="{Binding viewShown}"/>
+        <Repeat Items="{Binding facts}" Gap="2">
+            <Row Gap="3">
+                <TextLine Text="{Binding name}" Style="Muted"/>
+                <Leader/>
+                <TextLine Text="{Binding value}" Style="Number"/>
+            </Row>
+        </Repeat>
+        <Row Gap="3" Visible="{Binding loaded}">
+            <ItemGrid Name="most" Items="{Binding most}" Columns="8">
+                <ItemSlot Item="{Binding icon}" Count="{Binding short}"/>
+            </ItemGrid>
+            <IconButton Name="all" Icon="Search" Tooltip="{Text buildbook.schematics.materials}">
+                <Popover Align="End" Padding="6">
+                    <EntryView Name="materials" Items="{Binding materials}" EntryHeight="20" Width="176">
+                        <Entry>
+                            <Row Gap="5" Height="*">
+                                <ItemIcon Item="{Binding icon}"/>
+                                <TextLine Text="{Binding name}" Width="*"/>
+                                <TextLine Text="{Binding amount}" Style="Number"/>
+                            </Row>
+                        </Entry>
+                    </EntryView>
+                </Popover>
+            </IconButton>
+        </Row>
+        <Spacer Visible="{Binding !viewShown}"/>
+        <Row Gap="4">
+            <TextButton Name="place" Text="{Text buildbook.schematics.place}" Click="{Binding place}" Enabled="{Binding placeable}" Style="Primary" Width="*" Visible="{Binding file}"/>
+            <Spacer Visible="{Binding !file}"/>
+            <my:remove Name="delete" Tooltip="{Binding deleteLabel}" Question="{Binding deleteQuestion}" Explanation="{Binding deleteText}"
+                       Confirm="{Text buildbook.delete.confirm}" Click="{Binding delete}" Enabled="{Binding deletable}"/>
+        </Row>
+    </Column>
+</Page>

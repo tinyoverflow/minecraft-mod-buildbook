@@ -68,6 +68,19 @@ public final class SitePicker {
         place(project, plan.getDrawing().file(), Sites.getSchematic(plan), plan.getDrawing().placement());
     }
 
+    /** Lets the player place a schematic for a new project. Without a place, the project is gone again. */
+    public static void placeNew(String file, Schematic schematic) {
+        var client = Minecraft.getInstance();
+        if (client.player == null || Session.getNotebook() == null) return;
+        var project = Session.getNotebook().create();
+        project.setName(SchematicFiles.nameOf(file));
+        place(project, file, schematic, inFrontOf(client.player, schematic), () -> {
+            Session.getNotebook().remove(project);
+            Session.changed();
+            client.gui.setScreen(BuildScreen.atSchematics());
+        });
+    }
+
     /** Reads a file, and lets the player place it. */
     public static void place(Project project, String file) {
         var client = Minecraft.getInstance();
@@ -94,9 +107,11 @@ public final class SitePicker {
         return Placement.of(new BlockBox(x, y, z, x + schematic.getWidth() - 1, y + schematic.getHeight() - 1, z + schematic.getDepth() - 1));
     }
 
-    private static void place(Project project, String file, Schematic schematic, Placement start) {
+    private static void place(Project project, String file, Schematic schematic, Placement start) { place(project, file, schematic, start, () -> show(project, false)); }
+
+    private static void place(Project project, String file, Schematic schematic, Placement start, Runnable cancel) {
         var before = project.getSite();
-        var selection = select(project).allow(box -> true).placing(start).onChange(Preview::move).onPlaced(placement -> {
+        var selection = select(project).allow(box -> true).onCancel(cancel).placing(start).onChange(Preview::move).onPlaced(placement -> {
             var drawing = new Site.Drawing(file, placement);
             if (!(before instanceof Site.Plan plan && plan == project.getSite() && drawing.equals(plan.getDrawing()))) Sites.choose(project, drawing);
             show(project, false);

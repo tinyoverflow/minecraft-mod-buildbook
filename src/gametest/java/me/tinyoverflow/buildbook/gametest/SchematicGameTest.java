@@ -73,7 +73,7 @@ public final class SchematicGameTest implements FabricClientGameTest {
     }
 
     /** 7 x 6 x 5: walls of bricks, windows, a door, a roof, a chest, leaves and water. */
-    private static Map<BlockPos, BlockState> house() {
+    static Map<BlockPos, BlockState> house() {
         var all = new LinkedHashMap<BlockPos, BlockState>();
         for (int x = 0; x < 7; x++) for (int z = 0; z < 5; z++) {
             all.put(new BlockPos(x, 0, z), Blocks.OAK_PLANKS.defaultBlockState());
@@ -107,24 +107,36 @@ public final class SchematicGameTest implements FabricClientGameTest {
     }
 
     private static void write() {
+        write("Dorf/Kleines Haus.nbt", house(), 7, 6, 5);
+        try {
+            Files.writeString(SchematicFiles.getFolder().resolve("Kaputt.litematic"), "?");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** As the structure blocks of the game do it. */
+    static void write(String file, Map<BlockPos, BlockState> all, int width, int height, int depth) {
+        var ids = new LinkedHashMap<BlockState, Integer>();
         var palette = new ListTag();
         var blocks = new ListTag();
-        house().forEach((pos, state) -> {
+        all.forEach((pos, state) -> {
             var block = new CompoundTag();
             block.put("pos", numbers(pos.getX(), pos.getY(), pos.getZ()));
-            block.putInt("state", palette.size());
-            palette.add(NbtUtils.writeBlockState(state));
+            block.putInt("state", ids.computeIfAbsent(state, it -> {
+                palette.add(NbtUtils.writeBlockState(it));
+                return palette.size() - 1;
+            }));
             blocks.add(block);
         });
         var tag = new CompoundTag();
         tag.putInt("DataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
-        tag.put("size", numbers(7, 6, 5));
+        tag.put("size", numbers(width, height, depth));
         tag.put("palette", palette);
         tag.put("blocks", blocks);
         try {
-            Files.createDirectories(SchematicFiles.getFolder().resolve("Dorf"));
-            NbtIo.writeCompressed(tag, SchematicFiles.getFolder().resolve("Dorf/Kleines Haus.nbt"));
-            Files.writeString(SchematicFiles.getFolder().resolve("Kaputt.litematic"), "?");
+            Files.createDirectories(SchematicFiles.getFolder().resolve(file).getParent());
+            NbtIo.writeCompressed(tag, SchematicFiles.getFolder().resolve(file));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
