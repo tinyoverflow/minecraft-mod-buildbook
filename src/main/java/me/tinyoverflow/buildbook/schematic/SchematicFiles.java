@@ -9,6 +9,7 @@ import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
@@ -153,6 +154,117 @@ public final class SchematicFiles {
         }
     }
 
+    /**
+     * What came from outside of the game.
+     *
+     * @param paths of each file or folder that was given and is now inside
+     * @param count how many schematics there are in them
+     * @param skipped how many of them have no schematics
+     */
+    public record Added(List<String> paths, int count, int skipped) {}
+
+    /**
+     * Copies files, and folders with everything in them that is a schematic. In the background. Nothing is replaced, new ones get a number instead.
+     *
+     * @param inside the folder around them, or empty
+     */
+    public static CompletableFuture<Added> add(List<Path> files, String inside) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return add(getFolder(), files, inside);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }, Util.backgroundExecutor());
+    }
+
+    static Added add(Path folder, List<Path> files, String inside) throws IOException {
+        Path home = folder.toAbsolutePath().normalize();
+        Path into = inside.isEmpty() ? home : find(home, inside);
+        var paths = new ArrayList<String>();
+        int count = 0;
+        int skipped = 0;
+        for (Path it : files) {
+            Path file = it.toAbsolutePath().normalize();
+            var found = schematicsIn(file, home);
+            if (found.isEmpty()) {
+                skipped++;
+                continue;
+            }
+            count += found.size();
+            paths.add(relative(home, file.startsWith(home) ? file : Files.isDirectory(file) ? copyFolder(file, found, into) : copyFile(file, into)));
+        }
+        return new Added(List.copyOf(paths), count, skipped);
+    }
+
+    /** Never those that are in the folder already, if somebody gives a folder around it. */
+    private static List<Path> schematicsIn(Path file, Path home) throws IOException {
+        if (!Files.isDirectory(file)) return canBeRead(file) ? List.of(file) : List.of();
+        var found = new ArrayList<Path>();
+        // Without links, because they could lead anywhere.
+        Files.walkFileTree(file, EnumSet.noneOf(FileVisitOption.class), DEEPEST, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path inside, BasicFileAttributes about) {
+                return inside.equals(home) && !file.equals(home) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path it, BasicFileAttributes about) {
+                if (about.isRegularFile() && canBeRead(it)) found.add(it);
+                return found.size() < MOST ? FileVisitResult.CONTINUE : FileVisitResult.TERMINATE;
+            }
+
+            @Override
+            public FileVisitResult visitFileFailed(Path it, IOException e) { return FileVisitResult.CONTINUE; }
+
+            @Override
+            public FileVisitResult postVisitDirectory(Path inside, IOException e) { return FileVisitResult.CONTINUE; }
+        });
+        return found;
+    }
+
+    private static Path copyFolder(Path file, List<Path> found, Path into) throws IOException {
+        // The root of a drive has no name.
+        String name = file.getFileName() == null ? "_" : file.getFileName().toString();
+        Files.createDirectories(into);
+        Path target = null;
+        for (int i = 1; target == null; i++) {
+            try {
+                target = Files.createDirectory(into.resolve(numbered(name, "", i)));
+            } catch (FileAlreadyExistsException e) {
+                // The next number.
+            }
+        }
+        for (Path it : found) copyFile(it, target.resolve(file.relativize(it)).getParent());
+        return target;
+    }
+
+    /** The one that is there already, if it is the same. */
+    private static Path copyFile(Path file, Path into) throws IOException {
+        Files.createDirectories(into);
+        String name = file.getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        // Nobody should find half of a file.
+        Path part = Files.createTempFile(into, "schematic", ".part");
+        try {
+            Files.copy(file, part, StandardCopyOption.REPLACE_EXISTING);
+            for (int i = 1; ; i++) {
+                Path target = into.resolve(numbered(name.substring(0, dot), name.substring(dot), i));
+                if (Files.isRegularFile(target) && Files.mismatch(part, target) < 0) return target;
+                if (Files.exists(target)) continue;
+                try {
+                    return Files.move(part, target);
+                } catch (FileAlreadyExistsException e) {
+                    // Somebody else was faster.
+                }
+            }
+        } finally {
+            Files.deleteIfExists(part);
+        }
+    }
+
+    private static String numbered(String name, String ending, int number) { return (number == 1 ? name : name + " (" + number + ")") + ending; }
+
     /** @throws java.nio.file.DirectoryNotEmptyException if there is still something in the folder */
     public static void delete(String path) throws IOException { delete(getFolder(), path); }
 
@@ -174,7 +286,9 @@ public final class SchematicFiles {
         }
     }
 
-    private static boolean canBeRead(Path file) {
+    /** Whether its ending says that it is a schematic. */
+    public static boolean canBeRead(Path file) {
+        if (file.getFileName() == null) return false;
         String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
         return SchematicReader.ENDINGS.stream().anyMatch(name::endsWith) && Files.isRegularFile(file);
     }

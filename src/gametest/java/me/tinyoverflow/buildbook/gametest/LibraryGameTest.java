@@ -6,10 +6,12 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.Design;
 import me.tinyoverflow.bookbinder.api.widget.TreeView;
@@ -23,6 +25,7 @@ import me.tinyoverflow.buildbook.schematic.SchematicFiles;
 import me.tinyoverflow.buildbook.settings.Config;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
@@ -47,6 +50,7 @@ public final class LibraryGameTest implements FabricClientGameTest {
             place(player);
             arrange(player);
             delete(player);
+            drop(player);
         } finally {
             clear();
         }
@@ -293,5 +297,49 @@ public final class LibraryGameTest implements FabricClientGameTest {
         for (int i = 0; i < 100 && !rows(player).contains("Neu"); i++) context.waitTick();
         check(rows(player).contains("Neu"), "New files are not found");
         player.close();
+    }
+
+    /** Like Minecraft does it when the player lets go of files above the window. */
+    private static void drop(Player player, Path... files) {
+        player.run(client -> client.mouseHandler.onDrop(client.getWindow().handle(), Stream.of(files).map(Path::toString).toList()));
+        player.context().waitTicks(20);
+    }
+
+    private static void drop(Player player) {
+        var context = player.context();
+        try {
+            var desktop = Files.createTempDirectory("desktop");
+            var mill = Files.copy(SchematicFiles.getFolder().resolve("Neu/Von außen.nbt"), desktop.resolve("Windmühle.nbt"));
+            Files.createDirectories(desktop.resolve("Sammlung/Alt"));
+            Files.copy(mill, desktop.resolve("Sammlung/Alt/Scheune.nbt"));
+            Files.copy(mill, desktop.resolve("Sammlung/Hof.nbt"));
+            var photo = Files.writeString(desktop.resolve("Foto.png"), "?");
+
+            context.setScreen(() -> new PauseScreen(true));
+            drop(player, photo);
+            player.run(client -> check(client.gui.screen() instanceof PauseScreen, "It opens for a photo"));
+            player.run(client -> Config.DROP.set(false));
+            drop(player, mill);
+            player.run(client -> check(client.gui.screen() instanceof PauseScreen, "It is turned off"));
+            player.run(client -> Config.DROP.set(true));
+            drop(player, mill);
+            context.waitForScreen(BuildScreen.class);
+            check(selected(player).endsWith("Windmühle.nbt"), "Dropped: " + selected(player));
+            ready(player);
+            context.takeScreenshot("library-dropped");
+
+            player.tab(BuildScreen.PROJECTS);
+            drop(player, desktop.resolve("Sammlung"), photo);
+            check(selected(player).endsWith("Sammlung") && rows(player).contains(selected(player)), "Dropped: " + selected(player));
+            context.takeScreenshot("library-dropped-folder");
+            drop(player, photo);
+            context.takeScreenshot("library-dropped-nothing");
+            player.point(player.area(player.widget(it -> it.schematics.left, "create")));
+            context.waitTicks(20);
+            context.takeScreenshot("library-buttons");
+            player.close();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 }

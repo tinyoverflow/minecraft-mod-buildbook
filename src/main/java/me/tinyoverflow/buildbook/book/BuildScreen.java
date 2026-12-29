@@ -1,5 +1,6 @@
 package me.tinyoverflow.buildbook.book;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import me.tinyoverflow.bookbinder.api.Area;
@@ -43,6 +44,12 @@ public final class BuildScreen extends BookbinderScreen {
         var book = new BuildScreen();
         book.openTab(book.tabs().get(2));
         return book;
+    }
+
+    /** What the player has dragged into the window. The tab with the schematics opens for it. */
+    public void drop(List<Path> files) {
+        if (!getTab().id().equals(SCHEMATICS)) openTab(tabs().get(2));
+        schematics.add(files);
     }
 
     /** Asks for the name of the building that the player has just marked out. */

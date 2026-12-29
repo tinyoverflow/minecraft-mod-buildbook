@@ -2,9 +2,11 @@ package me.tinyoverflow.buildbook.book;
 
 import com.mojang.blaze3d.Blaze3D;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -14,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.BookIcon;
 import me.tinyoverflow.bookbinder.api.BookToast;
+import me.tinyoverflow.bookbinder.api.FileChooser;
 import me.tinyoverflow.bookbinder.api.Toasts;
 import me.tinyoverflow.bookbinder.api.widget.Align;
 import me.tinyoverflow.bookbinder.api.widget.BookWidget;
@@ -33,13 +36,16 @@ import me.tinyoverflow.buildbook.schematic.Schematic;
 import me.tinyoverflow.buildbook.schematic.SchematicFiles;
 import me.tinyoverflow.buildbook.schematic.SchematicFiles.Entry;
 import me.tinyoverflow.buildbook.schematic.SchematicInfo;
+import me.tinyoverflow.buildbook.schematic.SchematicReader;
 import me.tinyoverflow.buildbook.settings.Config;
 import me.tinyoverflow.buildbook.site.SitePicker;
 import me.tinyoverflow.buildbook.site.Sites;
 import me.tinyoverflow.buildbook.store.MovedFiles;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /** All files with a schematic and their folders, and what is in one of them. */
 public final class SchematicsPage {
@@ -147,7 +153,7 @@ public final class SchematicsPage {
 
     public boolean isPresent() { return !getFiles().isEmpty(); }
     public Component getNoneTitle() { return Component.translatable(isPresent() ? "bookbinder.search.none" : "buildbook.schematics.empty"); }
-    public Component getNoneText() { return Component.translatable(isPresent() ? "bookbinder.search.other" : "buildbook.schematics.empty.text"); }
+    public Component getNoneText() { return Component.translatable(isPresent() ? "bookbinder.search.other" : Config.DROP.get() ? "buildbook.schematics.empty.text" : "buildbook.schematics.empty.choose"); }
 
     /** Null only without any files. */
     public Entry getSelected() {
@@ -173,9 +179,41 @@ public final class SchematicsPage {
         left.find("list", TreeView.class).ifPresent(list -> list.reveal(Node.at(path)));
     }
 
-    public void createFolder() {
+    /** Where new things go: into the folder that is selected, or next to the file. */
+    private String getInside() {
         var entry = getSelected();
-        String inside = entry == null ? "" : entry.folder() ? entry.path() : SchematicFiles.folderOf(entry.path());
+        return entry == null ? "" : entry.folder() ? entry.path() : SchematicFiles.folderOf(entry.path());
+    }
+
+    public void choose() {
+        FileChooser.of(files -> {
+            // The player could have closed the book meanwhile, but still wants the files.
+            if (Minecraft.getInstance().gui.screen() instanceof BuildScreen open) open.schematics.add(files);
+            else add(files);
+        }).withEndings(Component.translatable("buildbook.schematics"), SchematicReader.ENDINGS).withMany().onFailed(this::openFolder).show();
+    }
+
+    /** Copies files and folders from outside of the game. */
+    public void add(List<Path> given) {
+        SchematicFiles.add(given, getInside()).whenCompleteAsync((added, e) -> {
+            if (e != null) change(() -> { throw e.getCause() instanceof UncheckedIOException it ? it.getCause() : new IOException(e); });
+            else show(added);
+        }, Minecraft.getInstance());
+    }
+
+    private void show(SchematicFiles.Added added) {
+        if (!added.paths().isEmpty()) show(added.paths().getFirst());
+        // One file can be seen right away.
+        if (added.count() == 1 && added.skipped() == 0) return;
+        String key = "buildbook.schematics.added";
+        var title = added.count() == 0 ? Component.translatable(key + ".none") : added.count() == 1 ? Component.translatable(key + ".one") : Component.translatable(key, Numbers.format(added.count()));
+        var toast = BookToast.of(Buildbook.ID, title).icon(Items.FILLED_MAP).id("schematic");
+        if (added.skipped() > 0) toast = toast.text(Component.translatable(key + ".skipped"));
+        Toasts.show(toast);
+    }
+
+    public void createFolder() {
+        String inside = getInside();
         change(() -> {
             show(SchematicFiles.createFolder(inside, Component.translatable("buildbook.schematics.folder.new").getString()));
             right.find("name", TextInput.class).ifPresent(book::focus);

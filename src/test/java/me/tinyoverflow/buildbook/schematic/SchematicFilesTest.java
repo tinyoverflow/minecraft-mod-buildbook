@@ -73,6 +73,50 @@ class SchematicFilesTest {
         assertEquals("New", SchematicFiles.createFolder(game.resolve("fresh"), "", "New"));
     }
 
+    private Path outside(String path, String text) throws IOException {
+        var file = game.resolve("Desktop").resolve(path);
+        Files.createDirectories(file.getParent());
+        return Files.writeString(file, text);
+    }
+
+    @Test
+    void filesFromOutsideAreCopied() throws IOException {
+        var tower = outside("Tower.litematic", "another one");
+        var added = SchematicFiles.add(folder, List.of(tower, outside("photo.png", "?"), outside("Boat.SCHEM", "boat")), "");
+        assertEquals(new SchematicFiles.Added(List.of("Tower (2).litematic", "Boat.SCHEM"), 2, 1), added);
+        assertEquals("another one", Files.readString(folder.resolve("Tower (2).litematic")));
+        assertEquals("Tower.litematic", Files.readString(folder.resolve("Tower.litematic")));
+        assertTrue(Files.exists(tower));
+        // The same one again.
+        assertEquals(List.of("Tower (2).litematic"), SchematicFiles.add(folder, List.of(tower), "").paths());
+        assertEquals(List.of("Houses/Old/Tower.litematic"), SchematicFiles.add(folder, List.of(tower), "Houses/Old").paths());
+        try (var all = Files.walk(folder)) {
+            assertTrue(all.noneMatch(it -> it.toString().endsWith(".part")));
+        }
+    }
+
+    @Test
+    void foldersFromOutsideKeepWhatIsInThem() throws IOException {
+        outside("Houses/Inn.schem", "inn");
+        outside("Houses/Farm/Stable.nbt", "stable");
+        outside("Houses/Farm/readme.txt", "?");
+        outside("Photos/me.png", "?");
+        var added = SchematicFiles.add(folder, List.of(game.resolve("Desktop/Houses"), game.resolve("Desktop/Photos")), "");
+        assertEquals(new SchematicFiles.Added(List.of("Houses (2)"), 2, 1), added);
+        assertTrue(paths().containsAll(List.of("Houses (2)/Inn.schem", "Houses (2)/Farm/Stable.nbt")));
+        assertFalse(Files.exists(folder.resolve("Houses (2)/Farm/readme.txt")) || Files.exists(folder.resolve("Photos")));
+    }
+
+    @Test
+    void whatIsInsideAlreadyIsNotCopied() throws IOException {
+        var before = paths();
+        assertEquals(new SchematicFiles.Added(List.of("Houses/Mill.schem", "Houses"), 3, 0), SchematicFiles.add(folder, List.of(folder.resolve("Houses/Mill.schem"), folder.resolve("Houses")), "Empty"));
+        // The folder around it has nothing else.
+        assertEquals(new SchematicFiles.Added(List.of(), 0, 1), SchematicFiles.add(folder, List.of(game), ""));
+        assertEquals(before, paths());
+        assertThrows(IOException.class, () -> SchematicFiles.add(folder, List.of(outside("a.nbt", "a")), ".."));
+    }
+
     @Test
     void onlyEmptyFoldersAreDeleted() throws IOException {
         assertThrows(DirectoryNotEmptyException.class, () -> SchematicFiles.delete(folder, "Houses"));

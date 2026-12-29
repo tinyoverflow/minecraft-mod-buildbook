@@ -28,6 +28,8 @@ public final class Config {
     public static final SettingValue<Boolean> BUILDING = FILE.toggle("noteBuilding", true);
     /** Whether the book shows schematics in 3D. */
     public static final SettingValue<Boolean> MODEL = FILE.toggle("schematicModel", true);
+    /** Whether files can be dragged into the window. */
+    public static final SettingValue<Boolean> DROP = FILE.toggle("dropFiles", true);
     /** Whether it starts at the side with the entrance. */
     public static final SettingValue<Boolean> MODEL_FRONT = FILE.toggle("schematicFront", true);
     /** Whether there is a message as soon as a project is built. */
