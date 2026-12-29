@@ -14,20 +14,20 @@ import java.util.concurrent.CompletableFuture;
 import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.BookIcon;
 import me.tinyoverflow.bookbinder.api.BookToast;
-import me.tinyoverflow.bookbinder.api.SearchQuery;
 import me.tinyoverflow.bookbinder.api.Toasts;
 import me.tinyoverflow.bookbinder.api.widget.Align;
 import me.tinyoverflow.bookbinder.api.widget.BookWidget;
 import me.tinyoverflow.bookbinder.api.widget.ChoiceSheet;
-import me.tinyoverflow.bookbinder.api.widget.EntryView;
 import me.tinyoverflow.bookbinder.api.widget.IconButton;
 import me.tinyoverflow.bookbinder.api.widget.SortOrder;
 import me.tinyoverflow.bookbinder.api.widget.TextInput;
+import me.tinyoverflow.bookbinder.api.widget.TreeView;
 import me.tinyoverflow.bookbinder.api.xml.XmlPage;
 import me.tinyoverflow.buildbook.Buildbook;
 import me.tinyoverflow.buildbook.ItemIds;
 import me.tinyoverflow.buildbook.Numbers;
 import me.tinyoverflow.buildbook.Session;
+import me.tinyoverflow.buildbook.book.SchematicTree.Node;
 import me.tinyoverflow.buildbook.preview.SchematicModel;
 import me.tinyoverflow.buildbook.schematic.Schematic;
 import me.tinyoverflow.buildbook.schematic.SchematicFiles;
@@ -61,7 +61,7 @@ public final class SchematicsPage {
     private record Read(Schematic schematic, SchematicInfo info) {}
 
     // The player finds the page as they have left it.
-    private static final Set<String> OPEN = new HashSet<>();
+    private static final Set<Node> OPEN = new HashSet<>();
     private static String selected;
 
     public final XmlPage left = XmlPage.left(Buildbook.id("schematics"), this);
@@ -74,7 +74,7 @@ public final class SchematicsPage {
     private CompletableFuture<List<Entry>> looking;
     private String query = "";
     private SortOrder order = Filtered.FIRST;
-    private List<Entry> rows;
+    private List<Node> roots;
     /** What the player has typed. */
     private String name = "";
     private Entry named;
@@ -101,14 +101,14 @@ public final class SchematicsPage {
     private void lookAgain() {
         looking = null;
         files = null;
-        rows = null;
+        roots = null;
     }
 
     private void look() {
         if (looking != null && looking.isDone()) {
             var now = looking.isCompletedExceptionally() ? files : looking.join();
             looking = null;
-            if (!now.equals(files)) rows = null;
+            if (!now.equals(files)) roots = null;
             files = now;
         }
         if (looking != null || files == null || Util.getMillis() - looked < INTERVAL) return;
@@ -120,26 +120,26 @@ public final class SchematicsPage {
     public void setQuery(String query) {
         if (query.equals(this.query)) return;
         this.query = query;
-        rows = null;
+        roots = null;
     }
     public SortOrder getOrder() { return order; }
     public void setOrder(SortOrder order) {
         this.order = order;
-        rows = null;
+        roots = null;
     }
 
-    public List<Entry> getRows() {
+    /** Everything that is not in a folder. */
+    public List<Node> getRoots() {
         look();
-        if (rows == null) {
+        if (roots == null) {
             var names = Filtered.names();
             Comparator<Entry> field = order.field() == 0 ? Comparator.comparing(SchematicTree::nameOf, names) : Comparator.comparingLong(Entry::modified);
-            rows = SchematicTree.rows(getFiles(), OPEN::contains, SearchQuery.of(query), order.descending() ? field.reversed() : field, names);
+            roots = SchematicTree.of(getFiles(), order.descending() ? field.reversed() : field, names);
         }
-        return rows;
+        return roots;
     }
 
-    boolean isOpen(Entry folder) { return !query.isBlank() || OPEN.contains(folder.path()); }
-    int countFiles(Entry folder) { return SchematicTree.countFiles(getFiles(), folder.path()); }
+    public Set<Node> getOpen() { return OPEN; }
 
     public boolean isPresent() { return !getFiles().isEmpty(); }
     public Component getNoneTitle() { return Component.translatable(isPresent() ? "bookbinder.search.none" : "buildbook.schematics.empty"); }
@@ -149,28 +149,24 @@ public final class SchematicsPage {
     public Entry getSelected() {
         var all = getFiles();
         var found = all.stream().filter(it -> it.path().equals(selected)).findFirst();
-        if (found.isEmpty()) found = getRows().stream().filter(it -> !it.folder()).findFirst().or(() -> all.stream().findFirst());
+        if (found.isEmpty()) {
+            // The one at the top, if there is a file that is not in a folder.
+            var first = getRoots().stream().filter(it -> !it.isFolder()).map(Node::getEntry).findFirst();
+            found = first.or(() -> all.stream().findFirst());
+        }
         selected = found.map(Entry::path).orElse(null);
         return found.orElse(null);
     }
 
-    /** Called for every click. Another one on the same folder closes it again. */
-    public void setSelected(Entry entry) {
-        if (entry == null) return;
-        selected = entry.path();
-        if (!entry.folder() || !query.isBlank()) return;
-        if (!OPEN.remove(entry.path())) OPEN.add(entry.path());
-        rows = null;
-    }
+    public Node getNode() { return getSelected() == null ? null : Node.at(selected); }
+    public void setNode(Node node) { selected = node.getPath(); }
 
     /** Selects a file or a folder that is new, or somewhere else now. */
     public void show(String path) {
         lookAgain();
         query = "";
         selected = path;
-        for (String it = SchematicFiles.folderOf(path); !it.isEmpty(); it = SchematicFiles.folderOf(it)) OPEN.add(it);
-        var entry = getSelected();
-        left.find("list", EntryView.class).ifPresent(list -> book.reveal(list, entry));
+        left.find("list", TreeView.class).ifPresent(list -> list.reveal(Node.at(path)));
     }
 
     public void createFolder() {
@@ -226,9 +222,9 @@ public final class SchematicsPage {
         if (now.equals(entry.path())) return;
         MovedFiles.add(entry.path(), now);
         Sites.follow(it -> MovedFiles.follow(it, entry.path(), now));
-        for (String it : List.copyOf(OPEN)) {
+        for (Node it : List.copyOf(OPEN)) {
             OPEN.remove(it);
-            OPEN.add(MovedFiles.follow(it, entry.path(), now));
+            OPEN.add(Node.at(MovedFiles.follow(it.getPath(), entry.path(), now)));
         }
         // The same blocks, so it is not read again.
         if (read != null) read = new Entry(MovedFiles.follow(read.path(), entry.path(), now), false, read.size(), read.modified());
@@ -286,7 +282,7 @@ public final class SchematicsPage {
     public List<Fact> getFacts() {
         var entry = getSelected();
         if (entry == null) return List.of();
-        if (entry.folder()) return List.of(fact("inside", Numbers.format(countFiles(entry))));
+        if (entry.folder()) return List.of(fact("inside", Numbers.format(SchematicTree.countFiles(getFiles(), entry.path()))));
         var facts = new ArrayList<Fact>();
         var now = getRead();
         if (now != null) {
@@ -352,7 +348,7 @@ public final class SchematicsPage {
         if (entry == null) return;
         change(() -> {
             SchematicFiles.delete(entry.path());
-            OPEN.remove(entry.path());
+            OPEN.remove(Node.at(entry.path()));
             lookAgain();
         });
     }

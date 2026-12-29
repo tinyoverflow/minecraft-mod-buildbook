@@ -9,12 +9,10 @@
             <my:save_button Name="save"/>
             <IconButton Name="create" Icon="Plus" Tooltip="{Text buildbook.schematics.folder.new}" Click="{Binding createFolder}"/>
         </Row>
-        <EntryView Name="list" Items="{Binding rows}" Selected="{Binding selected}" EntryHeight="16" Padding="0" Height="*"
-                   EmptyTitle="{Binding noneTitle}" EmptyText="{Binding noneText}">
-            <Entry>
-                <my:schematic_row Entry="{Binding .}" Page="{Binding $root}" Height="*"/>
-            </Entry>
-        </EntryView>
+        <TreeView Name="list" Items="{Binding roots}" Selected="{Binding node}" Open="{Binding open}" Query="{Binding query}" Height="*"
+                  EmptyTitle="{Binding noneTitle}" EmptyText="{Binding noneText}">
+            <Node Title="{Binding name}" Children="{Binding children}" Branch="{Binding folder}" Icon="Cube" BranchIcon="Folder" Number="{Binding count}"/>
+        </TreeView>
         <TextButton Name="open" Text="{Text buildbook.schematics.open}" Icon="Open" Click="{Binding openFolder}" Width="*"/>
     </Column>
 </Page>

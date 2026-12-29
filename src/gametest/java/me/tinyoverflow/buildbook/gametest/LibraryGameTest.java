@@ -12,15 +12,18 @@ import java.util.List;
 import java.util.Map;
 import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.Design;
+import me.tinyoverflow.bookbinder.api.widget.TreeView;
 import me.tinyoverflow.bookbinder.internal.selection.SelectionTool;
 import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.book.BuildScreen;
+import me.tinyoverflow.buildbook.book.SchematicTree;
 import me.tinyoverflow.buildbook.book.SchematicView;
 import me.tinyoverflow.buildbook.core.Site;
 import me.tinyoverflow.buildbook.schematic.SchematicFiles;
 import me.tinyoverflow.buildbook.settings.Config;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -95,8 +98,11 @@ public final class LibraryGameTest implements FabricClientGameTest {
         player.close();
     }
 
+    @SuppressWarnings("unchecked")
+    private static TreeView<SchematicTree.Node> tree(Screen screen) { return ((BuildScreen) screen).schematics.left.find("list", TreeView.class).orElseThrow(); }
+
     private static List<String> rows(Player player) {
-        return player.get(client -> ((BuildScreen) client.gui.screen()).schematics.getRows().stream().map(SchematicFiles.Entry::path).toList());
+        return player.get(client -> tree(client.gui.screen()).getEntries().stream().map(SchematicTree.Node::getPath).toList());
     }
 
     private static void rows(Player player, String... expected) {
@@ -107,7 +113,10 @@ public final class LibraryGameTest implements FabricClientGameTest {
     private static void click(Player player, String path) {
         int index = rows(player).indexOf(path);
         check(index >= 0, path + " is not in " + rows(player));
-        player.click(player.entry(it -> it.schematics.left, "list", index));
+        player.click(player.get(client -> {
+            var tree = tree(client.gui.screen());
+            return tree.getEntryArea(tree.getEntries().get(index));
+        }));
         player.away();
     }
 
