@@ -56,7 +56,7 @@ public final class ImportButton extends BookWidget {
 
     @Override
     public void draw(Pen pen, float delta) {
-        if (!picker.getOverlay().isOpen()) page.preview(null);
+        if (!picker.getOverlay().isShowing()) page.preview(null);
         pen.button(getArea(), BookIcon.IMPORT, true);
         if (pen.hovers(getArea())) pen.setTooltip(List.of(Component.translatable("buildbook.schematics.add")));
     }
