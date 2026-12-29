@@ -2,7 +2,12 @@ package me.tinyoverflow.buildbook.gametest;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Stream;
+import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.Design;
+import me.tinyoverflow.bookbinder.api.widget.BookWidget;
+import me.tinyoverflow.bookbinder.api.xml.XmlPage;
 import me.tinyoverflow.bookbinder.internal.BookHeight;
 import me.tinyoverflow.bookbinder.internal.Config;
 import me.tinyoverflow.buildbook.NoteHud;
@@ -121,8 +126,27 @@ public final class BookGameTest implements FabricClientGameTest {
         context.waitTicks(3);
     }
 
+    /** The search, the button next to it and the list are at the same place on every page, so nothing jumps. */
+    private static void aligned(Player player) {
+        var note = areas(player, it -> it.note.left, "add");
+        player.tab(BuildScreen.PROJECTS);
+        var projects = areas(player, it -> it.projects.left, "create");
+        check(projects.equals(note), "The projects are at " + projects + ", but the note is at " + note);
+        player.tab(BuildScreen.SCHEMATICS);
+        var schematics = areas(player, it -> it.schematics.left, "add");
+        check(schematics.get(1).equals(note.get(1)), "The button of the schematics is at " + schematics.get(1) + ", but the note has it at " + note.get(1));
+        for (int i = 0; i < 3; i++) check(schematics.get(i).y() == note.get(i).y(), "The schematics are at " + schematics + ", but the note is at " + note);
+        for (var it : List.of(note, projects, schematics)) check(it.get(0).y() == it.get(1).y() && it.get(0).h() == it.get(1).h(), "The search and its button differ: " + it);
+    }
+
+    private static List<Area> areas(Player player, Function<BuildScreen, XmlPage> page, String button) {
+        player.context().waitTicks(3);
+        return Stream.of("search", button, "list").map(name -> player.get(client -> page.apply((BuildScreen) client.gui.screen()).find(name, BookWidget.class).orElseThrow().getArea())).toList();
+    }
+
     private static void projects(Player player) {
         var context = player.context();
+        aligned(player);
         player.tab(BuildScreen.PROJECTS);
         context.takeScreenshot("projects");
         player.point(player.entry(it -> it.projects.right, "materials", 1));

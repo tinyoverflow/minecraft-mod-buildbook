@@ -13,6 +13,7 @@ import me.tinyoverflow.bookbinder.api.widget.BookOverlay;
 import me.tinyoverflow.bookbinder.api.widget.BookWidget;
 import me.tinyoverflow.bookbinder.api.widget.ChoiceSheet;
 import me.tinyoverflow.bookbinder.api.widget.Column;
+import me.tinyoverflow.bookbinder.api.widget.IconButton;
 import me.tinyoverflow.bookbinder.api.widget.Length;
 import me.tinyoverflow.bookbinder.api.widget.Paragraph;
 import me.tinyoverflow.bookbinder.api.widget.Popover;
@@ -43,7 +44,7 @@ public final class SiteButton extends BookWidget {
     private int before;
 
     SiteButton(Supplier<Project> project) {
-        super(new Area(0, 0, 16, 16));
+        super(new Area(0, 0, IconButton.SIZE, IconButton.SIZE));
         this.project = project;
         sheet = ChoiceSheet.of(() -> new Area(getArea().x() + getArea().w() - 176, getArea().y() + 18, 176, 0), Align.START, () -> choices, this::name, this::line, this::isChosen, this::choose);
         files = new SchematicPicker(() -> AddButton.cover(getArea().x() + getArea().w() - 176, getArea().y() + 18), file -> SitePicker.place(project.get(), file));

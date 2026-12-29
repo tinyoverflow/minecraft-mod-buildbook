@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Page xmlns="bookbinder" xmlns:my="buildbook">
-    <Column Gap="7">
+    <Column Gap="6">
         <my:project_title/>
         <Row Gap="3">
-            <SearchField Hint="{Text buildbook.search}" Text="{Binding query}" Order="{Binding order}" Width="*">
+            <SearchField Name="search" Hint="{Text buildbook.search}" Text="{Binding query}" Order="{Binding order}" Width="*">
                 <SortField Name="{Text buildbook.sort.added}"/>
                 <SortField Name="{Text buildbook.sort.name}"/>
                 <SortField Name="{Text buildbook.sort.progress}" Descending="True"/>

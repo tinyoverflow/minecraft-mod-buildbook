@@ -8,6 +8,7 @@ import me.tinyoverflow.bookbinder.api.BookbinderScreen;
 import me.tinyoverflow.bookbinder.api.Pen;
 import me.tinyoverflow.bookbinder.api.widget.BookOverlay;
 import me.tinyoverflow.bookbinder.api.widget.BookWidget;
+import me.tinyoverflow.bookbinder.api.widget.IconButton;
 import me.tinyoverflow.bookbinder.api.widget.ItemPicker;
 import me.tinyoverflow.bookbinder.api.widget.Length;
 import me.tinyoverflow.bookbinder.api.widget.Popover;
@@ -26,7 +27,7 @@ final class AddButton extends BookWidget {
     private final Popover popover;
 
     AddButton(Supplier<Project> project, Consumer<Item> added) {
-        super(new Area(0, 0, 16, 16));
+        super(new Area(0, 0, IconButton.SIZE, IconButton.SIZE));
         var self = new Popover[1];
         var picker = new ItemPicker(() -> Items.AIR, item -> {
             self[0].close();

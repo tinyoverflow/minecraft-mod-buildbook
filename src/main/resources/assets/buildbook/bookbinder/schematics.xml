@@ -2,7 +2,7 @@
 <Page xmlns="bookbinder" xmlns:my="buildbook" Title="{Text buildbook.schematics}">
     <Column Gap="6">
         <Row Gap="3">
-            <SearchField Hint="{Text buildbook.schematics.search}" Text="{Binding query}" Order="{Binding order}" Width="*">
+            <SearchField Name="search" Hint="{Text buildbook.schematics.search}" Text="{Binding query}" Order="{Binding order}" Width="*">
                 <SortField Name="{Text buildbook.sort.name}"/>
                 <SortField Name="{Text buildbook.schematics.sort.date}" Descending="True"/>
             </SearchField>

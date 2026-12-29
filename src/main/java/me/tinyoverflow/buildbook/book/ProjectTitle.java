@@ -17,7 +17,7 @@ import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.core.Project;
 import net.minecraft.network.chat.Component;
 
-/** Looks like the heading of a page. */
+/** Looks like the heading of a page. With a gap of 6 below it, the rest starts where it does on a page with a heading. */
 final class ProjectTitle extends BookWidget {
     private static final int LINE = 122;
     private List<Project> projects = List.of();
@@ -25,7 +25,7 @@ final class ProjectTitle extends BookWidget {
         Names::of, null, it -> it == Session.getShown().getActive(), ProjectTitle::activate);
 
     ProjectTitle() {
-        super(new Area(0, 0, LINE, 14));
+        super(new Area(0, 0, LINE, 16));
         setWidth(Length.FILL);
     }
 
