@@ -224,20 +224,31 @@ public class GalleryGameTest implements FabricClientGameTest {
     }
 
     /** The whole house, for the schematic. */
-    void house() {
-        walls(0, 0, "stone_bricks");
-        walls(1, 3, "oak_planks");
-        for (int x : new int[] {-4, 4}) for (int z : new int[] {-14, -8}) fill(x, 0, z, x, 3, z, "oak_log");
-        fill(-3, 1, -8, -2, 2, -8, "glass");
-        fill(2, 1, -8, 3, 2, -8, "glass");
-        set(0, 0, -8, "oak_door[half=lower,facing=north]");
-        set(0, 1, -8, "oak_door[half=upper,facing=north]");
+    void house() { house(0); }
+
+    /** On a base with a floor, so its lowest blocks can be seen and clicked. */
+    void raisedHouse() {
+        fill(-5, 0, -15, 5, 0, -7, "stone_bricks");
+        fill(-3, 0, -13, 3, 0, -9, "oak_planks");
+        house(1);
+        set(-1, 2, -7, "wall_torch[facing=south]");
+    }
+
+    private void house(int up) {
+        walls(up, up, "stone_bricks");
+        walls(up + 1, up + 3, "oak_planks");
+        for (int x : new int[] {-4, 4}) for (int z : new int[] {-14, -8}) fill(x, up, z, x, up + 3, z, "oak_log");
+        fill(-3, up + 1, -8, -2, up + 2, -8, "glass");
+        fill(2, up + 1, -8, 3, up + 2, -8, "glass");
+        set(0, up, -8, "oak_door[half=lower,facing=north]");
+        set(0, up + 1, -8, "oak_door[half=upper,facing=north]");
         for (int i = 0; i < 4; i++) {
-            fill(-5, 3 + i, -7 - i, 5, 3 + i, -7 - i, "spruce_stairs[facing=north]");
-            fill(-5, 3 + i, -15 + i, 5, 3 + i, -15 + i, "spruce_stairs[facing=south]");
-            if (i > 0) for (int x : new int[] {-4, 4}) fill(x, 3 + i, -14 + i, x, 3 + i, -8 - i, "oak_planks");
+            int y = up + 3 + i;
+            fill(-5, y, -7 - i, 5, y, -7 - i, "spruce_stairs[facing=north]");
+            fill(-5, y, -15 + i, 5, y, -15 + i, "spruce_stairs[facing=south]");
+            if (i > 0) for (int x : new int[] {-4, 4}) fill(x, y, -14 + i, x, y, -8 - i, "oak_planks");
         }
-        fill(-5, 7, -11, 5, 7, -11, "spruce_slab");
+        fill(-5, up + 7, -11, 5, up + 7, -11, "spruce_slab");
         context.waitTicks(20);
     }
 
@@ -363,11 +374,10 @@ public class GalleryGameTest implements FabricClientGameTest {
         well(middle);
         context.waitTicks(20);
         capture("Well", new BlockBox(-1, FLOOR + 60, -13, 1, FLOOR + 63, -11));
-        fill(-1, 60, -13, 1, 63, -11, "air");
-        house();
-        set(-1, 1, -7, "wall_torch[facing=south]");
+        removeWell();
+        raisedHouse();
         context.waitTicks(20);
-        capture("Lake house", new BlockBox(-5, FLOOR, -15, 5, FLOOR + 7, -7));
+        capture("Lake house", new BlockBox(-5, FLOOR, -15, 5, FLOOR + 8, -7));
         try {
             Files.createDirectories(folder.resolve("Village"));
             for (String it : List.of("Windmill", "Well")) Files.move(folder.resolve(it + ".schem"), folder.resolve("Village").resolve(it + ".schem"));
@@ -383,8 +393,7 @@ public class GalleryGameTest implements FabricClientGameTest {
         });
         view(.5, 3.5, 180, 0);
         mark();
-        house();
-        set(-1, 1, -7, "wall_torch[facing=south]");
+        raisedHouse();
         stare(new Vec3(8.5, FLOOR + 10, 3), new Vec3(.5, FLOOR + 4.5, -10.5));
         context.waitTicks(60);
         context.takeScreenshot("save");
@@ -402,6 +411,11 @@ public class GalleryGameTest implements FabricClientGameTest {
         player.away();
         context.waitTicks(20);
         context.takeScreenshot("schematics");
+        // To look at, not for the page
+        player.run(client -> Config.MODEL_NIGHT.set(true));
+        context.waitTicks(30);
+        context.takeScreenshot("schematics-night");
+        player.run(client -> Config.MODEL_NIGHT.set(false));
         player.close();
 
         // The place
@@ -474,9 +488,16 @@ public class GalleryGameTest implements FabricClientGameTest {
 
     void well(BlockPos middle) {
         fill(-1, 60, -13, 1, 60, -11, "cobblestone");
+        // Without a floor it would fall down to the meadow, and flow there for a long time
+        set(0, 59, -12, "stone");
         set(0, 60, -12, "water");
         for (int x : new int[] {-1, 1}) for (int z : new int[] {-13, -11}) fill(x, 61, z, x, 62, z, "oak_fence");
         fill(-1, 63, -13, 1, 63, -11, "oak_slab");
+    }
+
+    void removeWell() {
+        set(0, 60, -12, "air");
+        fill(-1, 59, -13, 1, 63, -11, "air");
     }
 
     String capture(String name, BlockBox box) {
@@ -512,11 +533,11 @@ public class GalleryGameTest implements FabricClientGameTest {
         stare(new Vec3(5, FLOOR + 6, -9), new Vec3(5.5, FLOOR, -14.5));
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTicks(3);
-        context.getInput().scroll(11);
+        context.getInput().scroll(12);
         context.waitTicks(3);
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTicks(3);
-        player.run(client -> check(SelectionTool.getBox().equals(new BlockBox(-5, FLOOR, -15, 5, FLOOR + 10, -7)), "Marked: " + SelectionTool.getBox()));
+        player.run(client -> check(SelectionTool.getBox().equals(new BlockBox(-5, FLOOR, -15, 5, FLOOR + 11, -7)), "Marked: " + SelectionTool.getBox()));
     }
 
     void stare(Vec3 from, Vec3 at) {

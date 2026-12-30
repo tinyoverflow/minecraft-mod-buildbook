@@ -6,15 +6,9 @@ import static me.tinyoverflow.buildbook.gametest.Player.check;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.function.Function;
 import me.tinyoverflow.bookbinder.api.Area;
-import me.tinyoverflow.bookbinder.api.BookbinderScreen;
 import me.tinyoverflow.bookbinder.api.Design;
 import me.tinyoverflow.bookbinder.api.widget.BookWidget;
-import me.tinyoverflow.bookbinder.api.widget.ItemPicker;
-import me.tinyoverflow.bookbinder.api.widget.NumberField;
-import me.tinyoverflow.bookbinder.api.xml.XmlPage;
-import me.tinyoverflow.buildbook.ItemIds;
 import me.tinyoverflow.buildbook.Progress;
 import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.book.BuildScreen;
@@ -26,13 +20,10 @@ import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 
 /** Plays the tutorial and records it to the file in VIDEO. Needs Litematica and Stashbook. */
-public final class VideoGameTest extends GalleryGameTest {
-    private Film film;
-
+public final class VideoGameTest extends FilmGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         String file = System.getenv("VIDEO");
@@ -210,17 +201,17 @@ public final class VideoGameTest extends GalleryGameTest {
         film.arrive();
         film.aim(new Vec3(5.1, FLOOR + 1.55, 1.6));
         film.voice("grab");
-        chop(1);
+        chopWood(1);
         film.aim(new Vec3(5.1, FLOOR + .6, 1.4));
         film.voice("another");
-        chop(0);
+        chopWood(0);
         film.look(new Vec3(5.9, FLOOR + .4, 1.4), 1);
         film.walk(4.7, 1.5);
         film.arrive();
         film.hold(.4);
         // It may have jumped too far away
-        if (player.get(client -> carriedLogs() < 2)) run("tp @e[type=item] @p");
-        film.until(client -> carriedLogs() == 2, 100);
+        if (player.get(client -> woodInHand() < 2)) run("tp @e[type=item] @p");
+        film.until(client -> woodInHand() == 2, 100);
         film.voice("counts");
         film.look(HOUSE);
         film.hold(.3);
@@ -230,58 +221,15 @@ public final class VideoGameTest extends GalleryGameTest {
         film.pause(.6);
     }
 
-    private static long carriedLogs() {
+    private static long woodInHand() {
         return Progress.of(active(), active().find("minecraft:oak_log").orElseThrow()).carried();
     }
 
-    private void chop(int y) {
+    private void chopWood(int y) {
         context.getInput().holdKey(options -> options.keyAttack);
         film.until(client -> client.level.getBlockState(new BlockPos(5, FLOOR + y, 1)).isAir(), 100);
         context.getInput().releaseKey(options -> options.keyAttack);
         film.hold(.15);
-    }
-
-    private Area tab(Identifier id) { return player.get(client -> ((BookbinderScreen) client.gui.screen()).getTabArea(id)); }
-
-    /** Both pages can add something: the list, and the one of a project. */
-    private void note(Function<BuildScreen, XmlPage> page, String search, String goal, String item, Runnable opened, Runnable added) {
-        var add = player.widget(page, "add");
-        point(player.area(add));
-        film.click();
-        var sheet = player.get(client -> add.getOverlay());
-        context.waitFor(client -> sheet.acceptsClick(true));
-        film.hold(.3);
-        var picker = player.get(client -> (ItemPicker) Player.tree(sheet.getChildren()).stream().filter(it -> it instanceof ItemPicker).findFirst().orElseThrow());
-        // Its search field has the focus already, but the tooltip of the button would be in the way
-        var area = player.area(picker);
-        point(new Area(area.x() + 60, area.y(), 40, 16));
-        opened.run();
-        film.type(search);
-        film.hold(.6);
-        int index = player.get(client -> picker.getFound().stream().map(ItemIds::of).toList().indexOf(item));
-        int columns = (area.w() - 3) / 22;
-        check(index >= 0 && index < 3 * columns, item + " is not in sight");
-        point(new Area(area.x() + index % columns * 22, area.y() + 20 + index / columns * 22, 20, 20));
-        film.hold(.5);
-        film.click();
-        context.waitFor(client -> !sheet.isShowing());
-        film.hold(.3);
-        added.run();
-        film.hold(.2);
-        // The number is marked already, so typing replaces it
-        var amount = player.get(client -> {
-            var book = (BuildScreen) client.gui.screen();
-            if (page.apply(book) == book.note.left) return book.note.right.find("goal", BookWidget.class).orElseThrow().getArea();
-            var list = book.projects.right.find("materials", BookWidget.class).orElseThrow();
-            return Player.tree(list.getChildren()).stream().filter(it -> it instanceof NumberField).findFirst().orElseThrow().getArea();
-        });
-        point(new Area(amount.x() + amount.w() / 2 - 6, amount.y() + 12, 30, 12));
-        film.hold(.3);
-        film.type(goal);
-        film.hold(.6);
-        press(InputConstants.KEY_RETURN);
-        player.run(client -> check(Session.getNotebook().getProjects().getLast().find(item).orElseThrow().getGoal() == Integer.parseInt(goal), "Wrong goal for " + item));
-        film.hold(.6);
     }
 
     private void corners() {
@@ -519,20 +467,8 @@ public final class VideoGameTest extends GalleryGameTest {
         film.pause(2.2);
     }
 
-    /** The colored square and the word for built, carried, stored or missing. */
-    private Area legend(int part) {
-        var area = player.get(client -> Player.tree(((BuildScreen) client.gui.screen()).note.right.widgets()).stream()
-            .filter(it -> it.getClass().getSimpleName().equals("Legend")).findFirst().orElseThrow().getArea());
-        return new Area(area.x() + part % 2 * (area.w() + 8) / 2 + 4, area.y() + part / 2 * 12, 30, 14);
-    }
-
     private long built(String item) {
         return player.get(client -> Progress.of(active(), active().find(item).orElseThrow()).built());
-    }
-
-    private void press(int key) {
-        context.getInput().pressKey(key);
-        context.waitTicks(2);
     }
 
     /** Looks at a side of another block, so that the new one gets to its place in the front wall. */
@@ -541,14 +477,5 @@ public final class VideoGameTest extends GalleryGameTest {
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         film.hold(.1);
         player.run(client -> check(!client.level.getBlockState(new BlockPos(blockX, FLOOR + blockY, -8)).isAir(), "Nothing placed at " + blockX + " " + blockY + ", but looking at " + client.hitResult.getLocation() + " from " + client.player.position()));
-    }
-
-    private void point(Area area) {
-        double[] at = player.get(client -> {
-            var book = (BookbinderScreen) client.gui.screen();
-            double scale = client.getWindow().getGuiScale();
-            return new double[] {book.screenX(area.getCenterX()) * scale, book.screenY(area.getCenterY()) * scale};
-        });
-        film.point(at[0], at[1]);
     }
 }

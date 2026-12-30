@@ -70,6 +70,8 @@ public final class Film {
     private static PrintWriter sounds;
     private static final Identifier TITLE = Identifier.fromNamespaceAndPath("buildbook-gametest", "textures/title.png");
     private static boolean title;
+    /** Below the name of the mod, or null. */
+    private static String subtitle;
     private static long titleSince = Long.MIN_VALUE / 2;
     /** How dark the picture is, for the change to another scene. */
     private static double dark;
@@ -81,6 +83,9 @@ public final class Film {
             return left + v * t + t * t * t * (-10 * left - 6 * v + t * (15 * left + 8 * v + t * (-6 * left - 3 * v)));
         }
 
+        /** The same movement from a standstill. */
+        Glide again(double left) { return new Glide(left, 0, frame, Math.max(1.2, seconds)); }
+
         boolean isOver() { return frame - from >= seconds * RATE; }
     }
 
@@ -88,6 +93,8 @@ public final class Film {
     private static Vec3 gaze;
     private static Entity eye;
     private static Glide turnYaw, turnPitch;
+    /** Whether a screen was open in the last picture. The view rests behind it. */
+    private static boolean covered;
     private static double yaw, pitch, yawSpeed, pitchSpeed, softYaw, softPitch;
     /** Where the free camera flies to. */
     private static Vec3 flight;
@@ -210,9 +217,12 @@ public final class Film {
     }
 
     /** Shows or hides the name of the mod in the middle of the picture. */
-    public void title(boolean shown) {
+    public void title(boolean shown) { title(shown, subtitle); }
+
+    public void title(boolean shown, String below) {
         context.runOnClient(client -> {
             title = shown;
+            subtitle = below;
             titleSince = now();
         });
     }
@@ -330,6 +340,19 @@ public final class Film {
         });
     }
 
+    /** From the first picture of a scene on, without a movement to it. */
+    public void face(Vec3 at) {
+        context.runOnClient(client -> {
+            adopt(client);
+            gaze = at;
+            double[] to = angles(at);
+            yaw = softYaw = to[0];
+            pitch = softPitch = to[1];
+            yawSpeed = pitchSpeed = 0;
+            turnYaw = turnPitch = new Glide(0, 0, frame, .01);
+        });
+    }
+
     /** The same for somebody who knows what to do. */
     public void aimFast(Vec3 at) {
         double way = context.computeOnClient(client -> {
@@ -390,11 +413,30 @@ public final class Film {
         return new double[] {yaw + Mth.wrapDegrees(to - yaw), -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance()))};
     }
 
+    /** Time went on behind the screen, so the rest of the way starts again instead of happening at once. */
+    private static void resume() {
+        if (flight != null && flights != null) {
+            Vec3 left = eye.position().subtract(flight);
+            flights = new Glide[] {flights[0].again(left.x), flights[1].again(left.y), flights[2].again(left.z)};
+        }
+        if (turnYaw == null) return;
+        double[] to = angles(gaze);
+        yaw = softYaw;
+        pitch = softPitch;
+        turnYaw = turnYaw.again(yaw - to[0]);
+        turnPitch = turnPitch.again(pitch - to[1]);
+    }
+
     /** One picture further. */
     private static void turn() {
         var client = Minecraft.getInstance();
+        if (client.gui.screen() != null) covered = true;
         if (gaze == null || client.gui.screen() != null || client.player == null) return;
         adopt(client);
+        if (covered) {
+            covered = false;
+            resume();
+        }
         if (flight != null && (eye != client.player || drone)) {
             Vec3 next = flight.add(flights[0].at(), flights[1].at(), flights[2].at());
             flightSpeed = next.subtract(eye.position()).scale(RATE);
@@ -438,9 +480,13 @@ public final class Film {
 
     // The voice
 
-    /** The next part of the voice over, as soon as the one before is over. */
-    public void voice(String part) {
-        cue(Double.MAX_VALUE);
+    /** The next part of the voice over, after a breath. */
+    public void voice(String part) { voice(part, .65); }
+
+    /** @param breath the shortest silence after the part before, less only within a sentence */
+    public void voice(String part, double breath) {
+        long end = spoken + Math.round((length == 0 ? 0 : length + breath) * RATE);
+        until(client -> frame >= end, 1200);
         spoken = context.computeOnClient(client -> {
             sounds.println((double) frame / RATE + "\tvoice:" + part + "\t1\t1\t0");
             return frame;
@@ -574,6 +620,14 @@ public final class Film {
         g.pose().translate(g.guiWidth() / 2f, (float) (g.guiHeight() * .42 + (title ? 8 * (1 - at) : 0)));
         g.pose().scale(scale);
         g.blit(RenderPipelines.GUI_TEXTURED, TITLE, -900, -420, 0, 0, 1800, 757, 1800, 757, (int) Math.round(shown * 255) << 24 | 0xffffff);
+        if (subtitle != null) {
+            var font = Minecraft.getInstance().font;
+            // In units of the picture above. Each pixel of the text has the same size
+            double window = scale * Minecraft.getInstance().getWindow().getGuiScale();
+            g.pose().translate(0, 330);
+            g.pose().scale((float) (Math.round(10 * window) / window));
+            g.text(font, subtitle, -font.width(subtitle) / 2, 0, Math.max(5, (int) Math.round(shown * 255)) << 24 | 0xffffff, true);
+        }
         g.pose().popMatrix();
     }
 
