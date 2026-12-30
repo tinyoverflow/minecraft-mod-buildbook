@@ -31,8 +31,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4f;
@@ -58,7 +60,7 @@ final class GhostMeshes implements AutoCloseable {
         }
     }
 
-    private record Mesh(List<Faces> faces) {
+    private record Mesh(List<Faces> faces, Set<Identifier> moving) {
         private int indices() { return faces.stream().mapToInt(Faces::indices).max().orElse(0); }
         private void close() { faces.forEach(it -> it.buffer.close()); }
     }
@@ -102,7 +104,7 @@ final class GhostMeshes implements AutoCloseable {
             var pos = fitting.pos();
             if (look == Fittings.HIDDEN || !blocks.isInside(pos.getX(), pos.getY(), pos.getZ())) continue;
             var figure = Figure.of(fitting, schematic, level);
-            if (figure != null) extras.add(new GhostMesh.Extra(figure, look == Fittings.WRONG ? GhostMesh.WRONG : -1));
+            if (figure != null) extras.add(new GhostMesh.Extra(figure, look == Fittings.WRONG ? GhostMesh.WRONG : -1, LightCoordsUtil.getLightCoords(blocks, pos)));
         }
         return extras;
     }
@@ -110,10 +112,14 @@ final class GhostMeshes implements AutoCloseable {
     /** Whether all faces are there. */
     boolean isReady() { return dirty.isEmpty() && running.isEmpty(); }
     boolean isEmpty() { return meshes.isEmpty(); }
+    /** Whether there is something like fire or water, which looks different all the time. */
+    boolean isMoving() { return meshes.values().stream().anyMatch(it -> !it.moving.isEmpty()); }
     /** Another number as soon as there is something else to see. */
     int getVersion() { return version; }
     /** The faces of a section have to be made again. */
     void renew(long section) { dirty.add(section); }
+    /** The same for all of them. Until they are there, the old ones are drawn. */
+    void renew() { dirty.addAll(schematic.getSections()); }
 
     /** Collects what is finished, and starts with what is the nearest. */
     void work(GhostBlocks blocks, LongToDoubleFunction distance) {
@@ -162,18 +168,20 @@ final class GhostMeshes implements AutoCloseable {
         var old = meshes.remove(section);
         if (old != null) old.close();
         try (var mesh = future.join()) {
-            if (mesh != null) meshes.put(section, new Mesh(mesh.layers().stream().map(Faces::of).toList()));
+            if (mesh != null) meshes.put(section, new Mesh(mesh.layers().stream().map(Faces::of).toList(), mesh.moving()));
         }
     }
 
     /**
+     * @param light how each level of light looks, like {@link net.minecraft.client.renderer.Lightmap}
      * @param view turns what is relative to the eye
      * @param eye in the schematic
      * @param visible whether a section can be seen
      */
-    void draw(GpuTextureView image, GpuTextureView depth, Matrix4f view, Vector4f color, Vector3d eye, LongPredicate visible) {
+    void draw(GpuTextureView image, GpuTextureView depth, GpuTextureView light, Matrix4f view, Vector4f color, Vector3d eye, LongPredicate visible) {
         var client = Minecraft.getInstance();
         var parts = new ArrayList<Part>();
+        var moving = new HashSet<Identifier>();
         int most = 0;
         for (var it : meshes.entrySet()) {
             long section = it.getKey();
@@ -181,8 +189,11 @@ final class GhostMeshes implements AutoCloseable {
             var offset = new Vector3f((float) (SectionPos.x(section) * 16 - eye.x), (float) (SectionPos.y(section) * 16 - eye.y), (float) (SectionPos.z(section) * 16 - eye.z));
             parts.add(new Part(it.getValue(), RenderSystem.getDynamicUniforms().writeTransform(view, color, offset, new Matrix4f())));
             most = Math.max(most, it.getValue().indices());
+            moving.addAll(it.getValue().moving);
         }
         if (parts.isEmpty()) return;
+        // Sodium stops the textures that nobody can see in the world. It thinks that someone needs those that were asked for.
+        if (client.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS) instanceof TextureAtlas atlas) moving.forEach(atlas::getSprite);
         var indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         var indexBuffer = indices.getBuffer(most);
         // They can be loaded only now, and that has to be over before anything is drawn.
@@ -193,7 +204,7 @@ final class GhostMeshes implements AutoCloseable {
                 pass.setPipeline(RenderSystem.getCompiledPipeline(step.pipeline));
                 RenderSystem.bindDefaultUniforms(pass);
                 Identifier bound = null;
-                pass.setUniform("Sampler2", client.gameRenderer.lightmap(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+                pass.setUniform("Sampler2", light, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
                 pass.setIndexBuffer(indexBuffer, indices.type());
                 for (Part part : parts) {
                     pass.setUniform("DynamicTransforms", part.transform);

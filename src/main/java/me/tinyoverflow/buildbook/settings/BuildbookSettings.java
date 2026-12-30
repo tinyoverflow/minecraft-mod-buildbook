@@ -60,7 +60,9 @@ public final class BuildbookSettings implements BookbinderMod {
             toggle("building", Config.BUILDING).setVisible(note));
         category(chapter, "look", "book").add(
             toggle("model", Config.MODEL),
-            toggle("front", Config.MODEL_FRONT).setVisible(Config.MODEL::get));
+            toggle("front", Config.MODEL_FRONT).setVisible(Config.MODEL::get),
+            toggle("light", Config.MODEL_LIGHT).setVisible(Config.MODEL::get),
+            toggle("moving", Config.MODEL_MOVING).setVisible(Config.MODEL::get));
 
         category(chapter, "world", "schematics").add(
             toggle("ghost", Config.GHOST),

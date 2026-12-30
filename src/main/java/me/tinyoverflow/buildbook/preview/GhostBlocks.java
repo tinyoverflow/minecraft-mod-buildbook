@@ -20,15 +20,16 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
 
 /**
- * What of a schematic can be seen, without what was cut off or is built already. Always bright, so it can also be seen at night.
+ * What of a schematic can be seen, without what was cut off or is built already.
  *
  * @param built the keys are those of {@link SectionPos#asLong}, and the bits those of {@link #index}
  * @param wrong like {@code built}, for what is placed the wrong way around, or is another block. Empty if that is not marked
  * @param top the highest layer that can be seen
  * @param looks how the fittings of the schematic are shown, see {@link me.tinyoverflow.buildbook.site.Fittings}
  * @param tint where the color of grass and leaves comes from
+ * @param light null if everything is bright, so it can also be seen at night
  */
-record GhostBlocks(Schematic schematic, BlockBox box, Map<Long, BitSet> built, Map<Long, BitSet> wrong, Layers layers, int top, byte[] looks, ClientLevel level, BlockPos tint) implements BlockAndTintGetter, BlockGetter {
+record GhostBlocks(Schematic schematic, BlockBox box, Map<Long, BitSet> built, Map<Long, BitSet> wrong, Layers layers, int top, byte[] looks, ClientLevel level, BlockPos tint, SchematicLight light) implements BlockAndTintGetter, BlockGetter {
     static int index(int x, int y, int z) { return (y & 15) << 8 | (z & 15) << 4 | x & 15; }
 
     boolean isWrong(BlockPos pos) {
@@ -58,7 +59,7 @@ record GhostBlocks(Schematic schematic, BlockBox box, Map<Long, BitSet> built, M
     @Override
     public LevelLightEngine getLightEngine() { return LevelLightEngine.EMPTY; }
     @Override
-    public int getBrightness(LightLayer layer, BlockPos pos) { return 15; }
+    public int getBrightness(LightLayer layer, BlockPos pos) { return light == null ? 15 : light.get(layer, pos); }
     @Override
     public int getBlockTint(BlockPos pos, ColorResolver color) { return level.getBlockTint(tint, color); }
     @Override

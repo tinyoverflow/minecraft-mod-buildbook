@@ -171,7 +171,7 @@ final class Ghost implements AutoCloseable {
             });
             for (int i = 0; i < looks.length; i++) if (looks[i] == Fittings.WRONG) meshes.renew(SectionPos.asLong(schematic.getFittings().get(i).pos()));
         }
-        var blocks = new GhostBlocks(schematic, box, built, marking ? wrong : Map.of(), layers, top, marking ? looks : withoutWrong(), level, BlockPos.containing(camera));
+        var blocks = new GhostBlocks(schematic, box, built, marking ? wrong : Map.of(), layers, top, marking ? looks : withoutWrong(), level, BlockPos.containing(camera), null);
         meshes.work(blocks, section -> center(section).distanceSquared(camera.x, camera.y, camera.z));
     }
 
@@ -207,7 +207,7 @@ final class Ghost implements AutoCloseable {
         var eye = new Vector3d(camera.x - middle.x, camera.y - middle.y, camera.z - middle.z).rotateY(-angle).add(schematic.getWidth() / 2.0, schematic.getHeight() / 2.0, schematic.getDepth() / 2.0);
         var view = new Matrix4f(RenderSystem.getModelViewStack()).rotateY((float) angle);
         var target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        meshes.draw(target.getColorTextureView(), target.getDepthTextureView(), view, new Vector4f(.88f, .96f, 1, alpha), eye, section -> {
+        meshes.draw(target.getColorTextureView(), target.getDepthTextureView(), Minecraft.getInstance().gameRenderer.lightmap(), view, new Vector4f(.88f, .96f, 1, alpha), eye, section -> {
             var at = center(section);
             return frustum.isVisible(new AABB(at.x - SECTION, at.y - SECTION, at.z - SECTION, at.x + SECTION, at.y + SECTION, at.z + SECTION));
         });

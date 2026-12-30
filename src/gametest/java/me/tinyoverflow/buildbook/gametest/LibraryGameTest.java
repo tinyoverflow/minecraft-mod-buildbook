@@ -178,6 +178,24 @@ public final class LibraryGameTest implements FabricClientGameTest {
         player.away();
         player.run(client -> check(view.getTurn() == turn && view.getZoom() == 1, "It is not reset"));
 
+        player.point(player.get(client -> view.getLightArea()));
+        context.waitTicks(10);
+        context.takeScreenshot("library-day");
+        player.click(player.get(client -> view.getLightArea()));
+        context.waitTicks(20);
+        player.run(client -> check(Config.MODEL_NIGHT.get() && view.getTurn() == turn, "It is not night"));
+        player.away();
+        context.takeScreenshot("library-night");
+        player.run(client -> Config.MODEL_LIGHT.set(false));
+        context.waitTicks(3);
+        ready(player);
+        context.takeScreenshot("library-unlit");
+        player.run(client -> {
+            Config.MODEL_LIGHT.set(true);
+            Config.MODEL_NIGHT.set(false);
+        });
+        context.waitTicks(20);
+
         player.sheet(player.widget(it -> it.schematics.right, "all"));
         player.away();
         context.takeScreenshot("library-materials");

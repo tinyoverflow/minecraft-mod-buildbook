@@ -22,7 +22,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
-import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -105,9 +104,9 @@ record Figure(List<Part> parts) {
         return ((RenderSetupAccessor) (Object) setup).buildbook$getTextures().get("Sampler0") instanceof TextureBindingAccessor it ? it.buildbook$getLocation() : null;
     }
 
-    static void add(Part part, BufferBuilder builder, int x, int y, int z, int tint) {
+    static void add(Part part, BufferBuilder builder, int x, int y, int z, int tint, int light) {
         for (Corner it : part.corners) {
-            builder.addVertex(x + it.x, y + it.y, z + it.z, ARGB.multiply(it.color, tint), it.u, it.v, OverlayTexture.NO_OVERLAY, LightCoordsUtil.FULL_BRIGHT, it.normalX, it.normalY, it.normalZ);
+            builder.addVertex(x + it.x, y + it.y, z + it.z, ARGB.multiply(it.color, tint), it.u, it.v, OverlayTexture.NO_OVERLAY, light, it.normalX, it.normalY, it.normalZ);
         }
     }
 

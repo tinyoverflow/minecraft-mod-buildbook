@@ -34,6 +34,12 @@ public final class Config {
     public static final SettingValue<Boolean> DROP = FILE.toggle("dropFiles", true);
     /** Whether it starts at the side with the entrance. */
     public static final SettingValue<Boolean> MODEL_FRONT = FILE.toggle("schematicFront", true);
+    /** Whether it has light and shadow. */
+    public static final SettingValue<Boolean> MODEL_LIGHT = FILE.toggle("schematicLight", true);
+    /** Whether fire and water move. */
+    public static final SettingValue<Boolean> MODEL_MOVING = FILE.toggle("schematicMoving", true);
+    /** Whether it is seen at night. It is changed at the model, not a setting. */
+    public static final SettingValue<Boolean> MODEL_NIGHT = FILE.toggle("schematicNight", false);
     /** Whether there is a message as soon as a project is built. */
     public static final SettingValue<Boolean> BUILT = FILE.toggle("builtMessage", true);
     /** Whether corners are chosen with a camera that leaves the player. */

@@ -11,6 +11,7 @@
       "me.tinyoverflow.buildbook.gametest.SchematicGameTest",
       "me.tinyoverflow.buildbook.gametest.SaveGameTest",
       "me.tinyoverflow.buildbook.gametest.LibraryGameTest",
+      "me.tinyoverflow.buildbook.gametest.MovingGameTest",
       "me.tinyoverflow.buildbook.gametest.FittingsGameTest",
       "me.tinyoverflow.buildbook.gametest.StockGameTest",
       "me.tinyoverflow.buildbook.gametest.LitematicaGameTest",

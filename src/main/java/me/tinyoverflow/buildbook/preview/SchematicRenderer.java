@@ -8,6 +8,7 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import me.tinyoverflow.bookbinder.api.Fade;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
@@ -25,8 +26,8 @@ public final class SchematicRenderer extends PictureInPictureRenderer<SchematicP
     /** The image is that much larger, so the edges are smooth. */
     private static final int SMOOTH = 2;
 
-    /** Everything that changes the image. */
-    private record Drawn(SchematicModel model, int version, double turn, double tilt, float scale, float right, float down) {}
+    /** Everything that changes the image. The time is always 0 if nothing in it moves. */
+    private record Drawn(SchematicModel model, int version, int time, boolean lit, double night, float gamma, double turn, double tilt, float scale, float right, float down) {}
 
     private final Projection projection = new Projection();
     private final ProjectionMatrixBuffer buffer = new ProjectionMatrixBuffer("Buildbook schematic");
@@ -34,6 +35,7 @@ public final class SchematicRenderer extends PictureInPictureRenderer<SchematicP
     private GpuTextureView imageView;
     private GpuTexture depth;
     private GpuTextureView depthView;
+    private final DayLight light = new DayLight();
     private Drawn drawn;
 
     @Override
@@ -41,7 +43,11 @@ public final class SchematicRenderer extends PictureInPictureRenderer<SchematicP
         int width = (picture.x1() - picture.x0()) * guiScale * SMOOTH;
         int height = (picture.y1() - picture.y0()) * guiScale * SMOOTH;
         resize(width, height);
-        var now = new Drawn(picture.model(), picture.model().work(), picture.turn(), picture.tilt(), picture.scale() * guiScale * SMOOTH, picture.right() * guiScale * SMOOTH, picture.down() * guiScale * SMOOTH);
+        int version = picture.model().work(picture.lit());
+        var player = Minecraft.getInstance().player;
+        // Textures only change with the ticks of the game, so more often would be a waste.
+        int time = picture.moving() && player != null && picture.model().isMoving() ? player.tickCount : 0;
+        var now = new Drawn(picture.model(), version, time, picture.lit(), picture.night(), Minecraft.getInstance().options.gamma().get().floatValue(), picture.turn(), picture.tilt(), picture.scale() * guiScale * SMOOTH, picture.right() * guiScale * SMOOTH, picture.down() * guiScale * SMOOTH);
         if (!now.equals(drawn)) {
             drawn = now;
             paint(now, width, height);
@@ -52,6 +58,7 @@ public final class SchematicRenderer extends PictureInPictureRenderer<SchematicP
 
     private void paint(Drawn now, int width, int height) {
         RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(image, GuiRenderer.CLEAR_COLOR, depth, 0);
+        var sky = now.lit ? light.at(now.night) : Minecraft.getInstance().gameRenderer.lightmap();
         var schematic = now.model.getSchematic();
         // However far it is zoomed in, nothing is cut off at the front.
         float far = (float) Math.hypot(now.model.getRadius(), schematic.getHeight() / 2.0) * now.scale + 100;
@@ -60,7 +67,7 @@ public final class SchematicRenderer extends PictureInPictureRenderer<SchematicP
         var view = new Matrix4f().translate(width / 2f + now.right, height / 2f + now.down, 0).scale(now.scale, now.scale, -now.scale)
             // The screen begins at the top, so the building would be upside down.
             .rotateX((float) Math.PI).rotateX((float) Math.toRadians(now.tilt)).rotateY((float) Math.toRadians(now.turn));
-        now.model.paint(imageView, depthView, view);
+        now.model.paint(imageView, depthView, sky, view);
     }
 
     private void resize(int width, int height) {
@@ -88,6 +95,7 @@ public final class SchematicRenderer extends PictureInPictureRenderer<SchematicP
         super.close();
         free();
         buffer.close();
+        light.close();
     }
 
     @Override

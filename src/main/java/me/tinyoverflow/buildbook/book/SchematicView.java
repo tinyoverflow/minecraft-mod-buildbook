@@ -13,16 +13,19 @@ import me.tinyoverflow.bookbinder.api.widget.BookWidget;
 import me.tinyoverflow.bookbinder.api.widget.IconButton;
 import me.tinyoverflow.bookbinder.api.widget.Length;
 import me.tinyoverflow.buildbook.preview.SchematicModel;
+import me.tinyoverflow.buildbook.settings.Config;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
-/** A schematic in 3D. The mouse turns it, the wheel zooms, and a button in the corner takes both back. */
+/** A schematic in 3D. The mouse turns it, the wheel zooms, and a button in the corner takes both back. Another one switches between day and night. */
 public final class SchematicView extends BookWidget {
     private static final int LINE = 10;
     private static final double TILT = 30;
     private static final double PER_PIXEL = 2;
     private static final double ZOOM_STEP = 1.2;
     private static final double SPEED = 18;
+    /** It gets dark that much slower than it turns. */
+    private static final double DUSK = .4;
     private static final long LONGEST_FRAME = 250;
     /** So much of the area is used. */
     private static final double FILLED = .95;
@@ -42,6 +45,8 @@ public final class SchematicView extends BookWidget {
     private double lastX;
     private double lastY;
     private boolean turning;
+    /** 0 is noon, 1 is midnight. */
+    private double night = Config.MODEL_NIGHT.get() ? 1 : 0;
     private long lastFrame = -1;
 
     SchematicView(Supplier<SchematicModel> model, Supplier<Component> text, DoubleSupplier first) {
@@ -82,6 +87,9 @@ public final class SchematicView extends BookWidget {
         return new Area(getArea().x() + getArea().w() - IconButton.SIZE, getArea().y(), IconButton.SIZE, IconButton.SIZE);
     }
 
+    /** On the other side, so that it always stays where it is. */
+    public Area getLightArea() { return new Area(getArea().x(), getArea().y(), IconButton.SIZE, IconButton.SIZE); }
+
     /** Large buildings can be looked at from as near as small ones. */
     private double nearest() { return shown == null ? 1 : Math.max(3, shown.getRadius() / 4); }
 
@@ -92,6 +100,10 @@ public final class SchematicView extends BookWidget {
     public boolean click(double x, double y, boolean doubleClick) {
         turning = false;
         if (shown == null) return false;
+        if (Config.MODEL_LIGHT.get() && getLightArea().contains(x, y)) {
+            Config.MODEL_NIGHT.set(!Config.MODEL_NIGHT.get());
+            return true;
+        }
         if (isChanged() && (doubleClick || getResetArea().contains(x, y))) {
             reset();
             return true;
@@ -130,6 +142,10 @@ public final class SchematicView extends BookWidget {
         turn += (wantedTurn - turn) * share;
         tilt += (wantedTilt - tilt) * share;
         zoom += (wantedZoom - zoom) * share;
+        double wantedNight = Config.MODEL_NIGHT.get() ? 1 : 0;
+        night += (wantedNight - night) * (share == 1 ? 1 : share * DUSK);
+        // Otherwise it would be drawn again and again without a difference.
+        if (Math.abs(wantedNight - night) < .002) night = wantedNight;
     }
 
     @Override
@@ -149,10 +165,13 @@ public final class SchematicView extends BookWidget {
             for (int i = 0; i < lines.size(); i++) pen.textCenter(lines.get(i), area.x() + area.w() / 2, y + i * LINE, pen.getColors().muted());
             return;
         }
-        now.draw(pen.getGraphics(), area.x(), area.y(), area.w(), area.h(), turn, tilt, FILLED * zoom * now.fit(area.w(), area.h(), tilt));
+        now.draw(pen.getGraphics(), area.x(), area.y(), area.w(), area.h(), turn, tilt, FILLED * zoom * now.fit(area.w(), area.h(), tilt), Config.MODEL_LIGHT.get(), night, Config.MODEL_MOVING.get());
         boolean resets = isChanged() && pen.hovers(getResetArea());
         if (isChanged()) pen.button(getResetArea(), BookIcon.RELOAD, true);
-        if (resets) pen.setTooltip(List.of(Component.translatable("buildbook.schematics.view.reset")));
+        boolean lights = Config.MODEL_LIGHT.get() && pen.hovers(getLightArea());
+        if (Config.MODEL_LIGHT.get()) pen.button(getLightArea(), Config.MODEL_NIGHT.get() ? BookIcon.SUN : BookIcon.MOON, true);
+        if (lights) pen.setTooltip(List.of(Component.translatable(Config.MODEL_NIGHT.get() ? "buildbook.schematics.view.day" : "buildbook.schematics.view.night")));
+        else if (resets) pen.setTooltip(List.of(Component.translatable("buildbook.schematics.view.reset")));
         else if (pen.hovers(area)) pen.getGraphics().requestCursor(CursorTypes.RESIZE_ALL);
     }
 }
