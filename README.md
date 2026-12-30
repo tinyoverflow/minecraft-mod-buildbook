@@ -2,7 +2,9 @@
 
 **What do I still need, and where does it go?** Buildbook shows schematics in your world, writes the shopping list for them and counts while you build. If a block is wrong, it tells you right away.
 
-[![Buildbook: watch the trailer on YouTube](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/video.jpg)](https://youtu.be/NMjK5jLjOhw)
+[![Buildbook: watch the trailer on YouTube](https://raw.githubusercontent.com/tinyoverflow/minecraft-mod-buildbook/main/gallery/video.jpg)](https://youtu.be/MyiVn9jIBkA)
+
+New to Buildbook? The [tutorial series](https://www.youtube.com/playlist?list=PLHLnQ_e3T1w0) shows everything in five short parts.
 
 It runs entirely on your client. The server needs nothing installed, so it works in singleplayer, on vanilla servers and on large networks alike.
 
