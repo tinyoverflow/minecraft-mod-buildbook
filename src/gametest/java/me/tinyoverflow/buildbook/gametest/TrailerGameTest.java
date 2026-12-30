@@ -7,6 +7,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import me.tinyoverflow.bookbinder.api.Area;
 import me.tinyoverflow.bookbinder.api.selection.BlockBox;
+import me.tinyoverflow.bookbinder.api.selection.Placement;
 import me.tinyoverflow.bookbinder.internal.selection.SelectionTool;
 import me.tinyoverflow.buildbook.Session;
 import me.tinyoverflow.buildbook.book.BuildScreen;
@@ -49,6 +50,10 @@ public final class TrailerGameTest extends FilmGameTest {
             shaders();
             shot(6, 5, 11, 150, -12);
         }, () -> {
+            if (System.getenv("VIDEO_THUMBNAIL") != null) {
+                thumbnail();
+                return;
+            }
             hook();
             name();
             film.cut(this::beforeShopping);
@@ -71,6 +76,37 @@ public final class TrailerGameTest extends FilmGameTest {
             end();
             film.fadeOut(1.4);
         });
+    }
+
+    /** Pictures of the windmill without its sails, one per second and view. */
+    private void thumbnail() {
+        put(Windmill.blocks(), MIDDLE.above(60), Rotation.NONE);
+        context.waitTicks(40);
+        capture("Windmill", new BlockBox(-7, FLOOR + 60, -17, 7, FLOOR + 77, -7));
+        fill(-7, 60, -17, 7, 77, -7, "air");
+        clear();
+        player.run(client -> {
+            project = Session.getNotebook().create();
+            project.setName("Windmill");
+            project.setIcon("minecraft:spruce_log");
+            drawing = new Site.Drawing(MILL, Placement.of(new BlockBox(-7, FLOOR, -17, 7, FLOOR + 17, -7)));
+            Session.changed();
+        });
+        beforeLapse();
+        var all = Windmill.blocks();
+        var order = Windmill.order(all);
+        var part = order.subList(0, order.size() * 87 / 100);
+        game.getServer().runOnServer(server -> {
+            for (BlockPos pos : part) server.overworld().setBlock(MIDDLE.offset(pos), all.get(pos), flags(all.get(pos)));
+        });
+        run("time set 2500");
+        player.run(client -> client.gui.hud.toggle());
+        context.waitTicks(60);
+        for (double[] view : new double[][] {{6, 5, 7, 143, 0}, {6, 4, 5, 142, -2}, {3, 5, 6, 152, 1}, {0, 6, 6, 163, 3}, {-3, 5, 6, 174, 1}, {8, 7, 5, 134, 5}}) {
+            run("tp @a " + view[0] + " " + (FLOOR + view[1]) + " " + view[2] + " " + view[3] + " " + view[4]);
+            film.hold(1);
+        }
+        player.run(client -> client.gui.hud.toggle());
     }
 
     // The scenes
@@ -420,7 +456,7 @@ public final class TrailerGameTest extends FilmGameTest {
     }
 
     private void beforeLapse() {
-        player.run(client -> SelectionTool.cancel());
+        player.run(client -> { if (SelectionTool.isActive()) SelectionTool.cancel(); });
         context.waitTicks(5);
         player.close();
         clear();
