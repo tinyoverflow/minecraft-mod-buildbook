@@ -53,7 +53,10 @@ abstract class FilmGameTest extends GalleryGameTest {
         int height = Integer.parseInt(System.getenv().getOrDefault("VIDEO_HEIGHT", "1080"));
         try (var world = createWorld()) {
             game = world;
-            player.window(height * 16 / 9, height, height / 360);
+            if (Film.SHORT) {
+                player.window(height * 9 / 16, height, height / 768);
+                player.run(client -> client.options.fov().set(100));
+            } else player.window(height * 16 / 9, height, height / 360);
             for (String command : List.of("gamerule send_command_feedback false", "gamerule advance_time false", "gamerule advance_weather false", "gamerule spawn_mobs false", "gamerule show_advancement_messages false", "recipe give @a *", "time set 2500")) run(command);
             glade();
             player.run(client -> me.tinyoverflow.bookbinder.internal.Config.get().setDesign(Design.LIGHT));

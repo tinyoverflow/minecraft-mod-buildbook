@@ -14,6 +14,7 @@ import me.tinyoverflow.buildbook.book.BuildScreen;
 import me.tinyoverflow.buildbook.book.SchematicView;
 import me.tinyoverflow.buildbook.core.Project;
 import me.tinyoverflow.buildbook.core.Site;
+import me.tinyoverflow.buildbook.gametest.film.Film;
 import me.tinyoverflow.buildbook.preview.Marks;
 import me.tinyoverflow.buildbook.preview.Preview;
 import me.tinyoverflow.buildbook.schematic.SchematicFiles;
@@ -37,6 +38,8 @@ public final class TrailerGameTest extends FilmGameTest {
             files();
             chest = List.of("2 white_wool 30", "4 bread 12", "10 mangrove_stairs 40", "13 coal 31", "15 spruce_log 32", "21 lantern 2");
             storage();
+            // An upright picture shows more of what is below the camera
+            if (Film.SHORT) for (String it : List.of("leaves", "logs")) run("fill -20 " + FLOOR + " 1 20 " + (FLOOR + 25) + " 24 air replace #minecraft:" + it);
             put(Windmill.blocks(), MIDDLE, Rotation.NONE);
             player.run(client -> {
                 var cabin = active();
@@ -52,6 +55,10 @@ public final class TrailerGameTest extends FilmGameTest {
         }, () -> {
             if (System.getenv("VIDEO_THUMBNAIL") != null) {
                 thumbnail();
+                return;
+            }
+            if (Film.SHORT) {
+                shorts(System.getenv("SHORT"));
                 return;
             }
             hook();
@@ -80,18 +87,7 @@ public final class TrailerGameTest extends FilmGameTest {
 
     /** Pictures of the windmill without its sails, one per second and view. */
     private void thumbnail() {
-        put(Windmill.blocks(), MIDDLE.above(60), Rotation.NONE);
-        context.waitTicks(40);
-        capture("Windmill", new BlockBox(-7, FLOOR + 60, -17, 7, FLOOR + 77, -7));
-        fill(-7, 60, -17, 7, 77, -7, "air");
-        clear();
-        player.run(client -> {
-            project = Session.getNotebook().create();
-            project.setName("Windmill");
-            project.setIcon("minecraft:spruce_log");
-            drawing = new Site.Drawing(MILL, Placement.of(new BlockBox(-7, FLOOR, -17, 7, FLOOR + 17, -7)));
-            Session.changed();
-        });
+        plan();
         beforeLapse();
         var all = Windmill.blocks();
         var order = Windmill.order(all);
@@ -107,6 +103,113 @@ public final class TrailerGameTest extends FilmGameTest {
             film.hold(1);
         }
         player.run(client -> client.gui.hud.toggle());
+    }
+
+    /** The windmill as a project, without the way through the book. */
+    private void plan() {
+        put(Windmill.blocks(), MIDDLE.above(60), Rotation.NONE);
+        context.waitTicks(40);
+        capture("Windmill", new BlockBox(-7, FLOOR + 60, -17, 7, FLOOR + 77, -7));
+        fill(-7, 60, -17, 7, 77, -7, "air");
+        clear();
+        player.run(client -> {
+            project = Session.getNotebook().create();
+            project.setName("Windmill");
+            project.setIcon("minecraft:spruce_log");
+            drawing = new Site.Drawing(MILL, Placement.of(new BlockBox(-7, FLOOR, -17, 7, FLOOR + 17, -7)));
+            Session.changed();
+        });
+    }
+
+    // Short videos for small screens. They reuse the scenes and the voice
+
+    private void shorts(String name) {
+        switch (name) {
+            case "1" -> {
+                hook();
+                film.cut(() -> {
+                    beforeShopping();
+                    beforeBook();
+                });
+                bring();
+                place();
+                list();
+            }
+            case "2" -> {
+                film.cut(() -> {
+                    film.land();
+                    plan();
+                    player.run(client -> {
+                        Session.getNotebook().setActive(project);
+                        Sites.choose(project, drawing);
+                        Config.NOTE.set(Config.Note.PAPER);
+                    });
+                    run("gamemode survival @a");
+                    half();
+                });
+                film.look(new Vec3(-.8, FLOOR + 1.6, -8), 1);
+                film.walk(-.4, -4.2, .07);
+                film.voice("shine");
+                film.cue(2.2);
+                film.arrive();
+                for (int x : new int[] {-2, -1, 1, 2}) {
+                    if (x == 1) film.walk(.9, -4.2, .07);
+                    brick(x);
+                }
+                film.pause(.5);
+                stair();
+                film.cut(this::beforeLapse);
+                lapse();
+            }
+            default -> {
+                film.cut(() -> {
+                    film.land();
+                    plan();
+                    player.run(client -> {
+                        Session.getNotebook().setActive(project);
+                        Sites.choose(project, drawing);
+                    });
+                    run("gamemode survival @a");
+                    own();
+                });
+                film.look(new Vec3(.5, FLOOR + 6, -10.5), 1);
+                film.fly(new Vec3(6.5, FLOOR + 9.5, 4.5), 5);
+                film.voice("nice");
+                film.pause(.4);
+                save();
+                film.cut(this::beside);
+                again();
+                copy();
+            }
+        }
+        film.title(true);
+        film.hold(.3);
+        film.voice("links");
+        film.pause(1.2);
+    }
+
+    /** The second house, row by row. */
+    private void copy() {
+        context.getInput().pressMouse(RIGHT);
+        context.waitForScreen(BuildScreen.class);
+        film.cut(() -> {
+            film.land();
+            player.close();
+            run("gamemode spectator @a");
+            run("tp @a 9 " + (FLOOR + 5) + " 13 145 0");
+            context.waitTicks(60);
+            context.waitFor(client -> Preview.isReady());
+            quiet();
+            film.drone();
+        });
+        film.face(new Vec3(.5, FLOOR + 4.5, -2));
+        film.fly(new Vec3(-5, FLOOR + 8, 15), 8);
+        film.voice("share");
+        for (int y = 0; y < 9; y++) for (int z = -15; z <= -7; z++) {
+            run("clone -5 " + (FLOOR + y) + " " + z + " 5 " + (FLOOR + y) + " " + z + " -5 " + (FLOOR + y) + " " + (z + 11));
+            film.hold(.05);
+        }
+        film.pause(.4);
     }
 
     // The scenes
@@ -208,7 +311,7 @@ public final class TrailerGameTest extends FilmGameTest {
         var view = (SchematicView) player.widget(it -> it.schematics.right, "view");
         film.until(client -> view.isReady(), 200);
         film.pause(.2);
-        film.voice("look");
+        if (!Film.SHORT) film.voice("look");
         film.say(null, "Look at it from every side");
         var area = player.area(view);
         point(new Area(area.x() + area.w() / 2 + 28, area.y() + area.h() / 2, 10, 10));
@@ -282,6 +385,13 @@ public final class TrailerGameTest extends FilmGameTest {
         point(legend(2));
         film.pause(.2);
         press(InputConstants.KEY_ESCAPE);
+        if (Film.SHORT) {
+            film.cut(this::beforeLapse);
+            film.face(HEART);
+            film.fly(new Vec3(-10, FLOOR + 10, 5), 9);
+            film.hold(.4);
+            return;
+        }
         film.say("H", "Find it with Stashbook");
         film.hold(.2);
         press(InputConstants.KEY_H);
@@ -408,7 +518,7 @@ public final class TrailerGameTest extends FilmGameTest {
         film.look(new Vec3(.5, FLOOR + 6, -10.5), 1);
         film.fly(new Vec3(6.5, FLOOR + 9.5, 4.5), 3);
         film.fadeIn(.7);
-        film.voice("proud");
+        if (!Film.SHORT) film.voice("proud");
         film.say(null, "Save your own builds");
         film.hold(.6);
         film.aim(new Vec3(.5, FLOOR + 12, -10.5));
@@ -481,7 +591,7 @@ public final class TrailerGameTest extends FilmGameTest {
         film.face(HEART);
         film.fly(new Vec3(-10, FLOOR + 10, 5), 15);
         film.say(null, "Client-side: works on any server");
-        int ticks = 230;
+        int ticks = Film.SHORT ? 110 : 230;
         film.fadeIn(.7);
         film.voice("free");
         for (int i = 0; i < ticks; i++) {
