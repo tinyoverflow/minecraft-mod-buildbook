@@ -247,29 +247,43 @@ public final class SchematicGameTest implements FabricClientGameTest {
         context.waitFor(client -> Preview.isReady());
         context.waitTicks(20);
         context.takeScreenshot("schematic-building");
-        player.run(client -> check(me.tinyoverflow.buildbook.NoteHud.getShown().lines().getFirst().amounts().missing() == 54 - 7, "The note does not count it"));
+        player.run(client -> check(me.tinyoverflow.buildbook.NoteHud.getShown().lines().isEmpty() && !me.tinyoverflow.buildbook.NoteHud.getShown().done(), "The note shows what the player does not have"));
         player.run(client -> check(active().getSite().getTally().get(BRICKS).built() == 7, "Built: " + active().getSite().getTally().get(BRICKS)));
     }
 
-    /** The note counts what is built, and starts with the hotbar. */
+    /** The note counts what is built, and starts with the hotbar. After that comes the rest of the inventory. */
     private static void note(Player player, java.util.function.Consumer<String> run) {
         var context = player.context();
         run.accept("item replace entity @p hotbar.1 with minecraft:glass 4");
         run.accept("item replace entity @p hotbar.2 with minecraft:dirt 4");
         run.accept("item replace entity @p hotbar.4 with minecraft:diamond_sword");
         run.accept("item replace entity @p hotbar.5 with minecraft:bricks 20");
+        run.accept("item replace entity @p inventory.3 with minecraft:chest");
+        run.accept("item replace entity @p inventory.5 with minecraft:oak_planks 64");
+        run.accept("item replace entity @p inventory.7 with minecraft:glass 64");
+        run.accept("item replace entity @p inventory.9 with minecraft:shulker_box[container=[{slot:0,item:{id:'minecraft:oak_door'}}]]");
         context.waitTicks(5);
         player.press(InputConstants.KEY_6);
         context.waitTicks(5);
         context.takeScreenshot("schematic-note");
-        shows(player, "minecraft:glass 0 / 4", "minecraft:bricks 7 / 54 *", "minecraft:oak_planks 0 / 35", "minecraft:chest 0 / 1", "minecraft:oak_door 0 / 1", "minecraft:water_bucket 0 / 1");
+        shows(player, "minecraft:glass 0 / 4", "minecraft:bricks 7 / 54 *", "minecraft:chest 0 / 1", "minecraft:oak_planks 0 / 35", "minecraft:oak_door 0 / 1");
         // Not needed, even if it is in the hand.
         player.press(InputConstants.KEY_3);
         context.waitTicks(5);
-        shows(player, "minecraft:glass 0 / 4", "minecraft:bricks 7 / 54", "minecraft:oak_planks 0 / 35", "minecraft:chest 0 / 1", "minecraft:oak_door 0 / 1", "minecraft:water_bucket 0 / 1");
+        shows(player, "minecraft:glass 0 / 4", "minecraft:bricks 7 / 54", "minecraft:chest 0 / 1", "minecraft:oak_planks 0 / 35", "minecraft:oak_door 0 / 1");
         player.press(InputConstants.KEY_5);
         context.waitTicks(5);
-        shows(player, "minecraft:glass 0 / 4", "minecraft:bricks 7 / 54", "minecraft:oak_planks 0 / 35", "minecraft:chest 0 / 1", "minecraft:oak_door 0 / 1", "minecraft:water_bucket 0 / 1");
+        shows(player, "minecraft:glass 0 / 4", "minecraft:bricks 7 / 54", "minecraft:chest 0 / 1", "minecraft:oak_planks 0 / 35", "minecraft:oak_door 0 / 1");
+        player.run(client -> Config.ROWS.set(3));
+        context.waitTicks(3);
+        shows(player, "minecraft:glass 0 / 4", "minecraft:bricks 7 / 54", "minecraft:chest 0 / 1");
+        player.run(client -> {
+            Config.ROWS.set(6);
+            Config.BUILDING_CARRIED.set(false);
+        });
+        context.waitTicks(3);
+        shows(player, "minecraft:glass 0 / 4", "minecraft:bricks 7 / 54", "minecraft:chest 0 / 1", "minecraft:oak_planks 0 / 35", "minecraft:oak_door 0 / 1", "minecraft:water_bucket 0 / 1");
+        player.run(client -> Config.BUILDING_CARRIED.set(true));
         // Away from the site it is about collecting again.
         run.accept("tp @p 0.5 " + (FLOOR + 60) + " 0.5");
         context.waitTicks(5);
@@ -359,6 +373,7 @@ public final class SchematicGameTest implements FabricClientGameTest {
             return all;
         });
         commands.forEach(run);
+        run.accept("item replace entity @p hotbar.7 with minecraft:oak_door");
         context.waitTicks(10);
         context.waitFor(client -> Preview.isReady());
         context.waitTicks(5);
@@ -374,6 +389,7 @@ public final class SchematicGameTest implements FabricClientGameTest {
         context.waitTicks(5);
         context.takeScreenshot("schematic-wrong-off");
         player.run(client -> Config.GHOST_WRONG.set(true));
+        run.accept("clear @p");
         signs(player, run);
         run.accept("tp @p 0.5 " + FLOOR + " 0.5 0 0");
     }

@@ -26,6 +26,10 @@ public final class Config {
     public static final SettingValue<Side> SIDE = FILE.choice("noteSide", Side.LEFT);
     /** Whether the note shows what is built as soon as the player is at the site. */
     public static final SettingValue<Boolean> BUILDING = FILE.toggle("noteBuilding", true);
+    /** Whether it only shows what the player has with them then. */
+    public static final SettingValue<Boolean> BUILDING_CARRIED = FILE.toggle("noteBuildingCarried", true);
+    /** How many materials are on the note. */
+    public static final SettingValue<Integer> ROWS = FILE.number("noteRows", 6);
     /** Whether the book shows schematics in 3D. */
     public static final SettingValue<Boolean> MODEL = FILE.toggle("schematicModel", true);
     /** Where the player was the last time they have chosen files, not a setting. */

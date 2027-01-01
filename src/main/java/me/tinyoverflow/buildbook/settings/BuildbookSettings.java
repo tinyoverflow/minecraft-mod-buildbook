@@ -18,6 +18,7 @@ import me.tinyoverflow.bookbinder.api.settings.SettingsCategory;
 import me.tinyoverflow.bookbinder.api.settings.SettingsChapter;
 import me.tinyoverflow.bookbinder.api.widget.BookWidget;
 import me.tinyoverflow.bookbinder.api.widget.Length;
+import me.tinyoverflow.bookbinder.api.widget.NumberRange;
 import me.tinyoverflow.buildbook.ItemIds;
 import me.tinyoverflow.buildbook.NoteHud;
 import me.tinyoverflow.buildbook.book.BuildScreen;
@@ -39,6 +40,10 @@ public final class BuildbookSettings implements BookbinderMod {
         return Setting.toggle(text(key), value).setDescription(text(key + ".description"));
     }
 
+    private static Setting<Integer> number(String key, NumberRange range, SettingValue<Integer> value) {
+        return Setting.number(text(key), range, it -> Component.literal(Integer.toString(it)), value).setDescription(text(key + ".description"));
+    }
+
     private static String lower(Enum<?> value) { return value.name().toLowerCase(Locale.ROOT); }
 
     private static SettingsCategory category(SettingsChapter chapter, String group, String key) {
@@ -57,7 +62,9 @@ public final class BuildbookSettings implements BookbinderMod {
         category(chapter, "look", "list").setPreview(() -> new Preview(Config.NOTE::get)).add(
             choice("note", Config.NOTE).setPreview(Preview::new),
             choice("side", Config.SIDE).setDescription(text("side.description")).setVisible(note),
-            toggle("building", Config.BUILDING).setVisible(note));
+            number("rows", new NumberRange(3, 12, 1), Config.ROWS).setVisible(note),
+            toggle("building", Config.BUILDING).setVisible(note),
+            toggle("carried", Config.BUILDING_CARRIED).setVisible(() -> note.getAsBoolean() && Config.BUILDING.get()));
         category(chapter, "look", "book").add(
             toggle("model", Config.MODEL),
             toggle("front", Config.MODEL_FRONT).setVisible(Config.MODEL::get),

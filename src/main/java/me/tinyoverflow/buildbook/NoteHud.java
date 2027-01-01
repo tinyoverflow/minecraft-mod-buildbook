@@ -33,7 +33,6 @@ import net.minecraft.world.item.ItemStack;
 public final class NoteHud {
     private static final int MARGIN = 6;
     private static final int TOP = 70;
-    private static final int ROWS = 6;
     private static final int ROW = 17;
     private static final int HEADER = 20;
     private static final int LEAST = 120;
@@ -56,7 +55,7 @@ public final class NoteHud {
         }
     }
 
-    /** What is on the note. If everything is done, that is all it says. */
+    /** What is on the note. If everything is done, that is all it says. Without lines the player has nothing with them that could be built. */
     public record Content(String title, int percent, List<Line> lines, int more, boolean done) {}
 
     /** They move, so each material needs its own. */
@@ -96,10 +95,14 @@ public final class NoteHud {
         var amounts = new LinkedHashMap<String, Amounts>();
         for (Material it : project.getMaterials()) amounts.put(it.getItem(), Progress.right(project, it));
         var open = project.getMaterials().stream().filter(it -> !it.isTicked() && amounts.get(it.getItem()).built() < it.getGoal()).map(Material::getItem).toList();
-        var hotbar = IntStream.range(0, Inventory.getSelectionSize()).mapToObj(player.getInventory()::getItem).filter(it -> !it.isEmpty()).map(it -> ItemIds.of(it.getItem())).toList();
+        if (open.isEmpty()) return null;
+        int slots = Inventory.getSelectionSize();
+        var others = new ArrayList<>(items(player, IntStream.range(slots, player.getInventory().getContainerSize())));
+        // What is in shulker boxes comes last, and an empty bucket can be filled again.
+        for (String item : open) if (amounts.get(item).carried() > 0) others.add(item);
+        if (!Config.BUILDING_CARRIED.get()) others.addAll(open);
         String held = ItemIds.of(player.getInventory().getSelectedItem().getItem());
-        var list = BuildList.of(open, hotbar, ROWS);
-        if (list.items().isEmpty()) return null;
+        var list = BuildList.of(open, items(player, IntStream.range(0, slots)), others, Config.ROWS.get());
         var wrong = project.getMaterials().stream().filter(it -> Progress.wrong(project, it) > 0).map(Material::getItem).toList();
         var lines = new ArrayList<Line>();
         for (String item : list.items()) {
@@ -112,10 +115,15 @@ public final class NoteHud {
         return new Content(Names.of(project).getString(), percent, lines, list.more(), false);
     }
 
+    /** What is in some slots of the inventory. */
+    private static List<String> items(Player player, IntStream slots) {
+        return slots.mapToObj(player.getInventory()::getItem).filter(it -> !it.isEmpty()).map(it -> ItemIds.of(it.getItem())).toList();
+    }
+
     private static Content toCollect(Project project) {
         record Open(Material material, Amounts amounts) {}
         var open = project.getMaterials().stream().map(it -> new Open(it, Progress.of(project, it))).filter(it -> !it.amounts.isDone()).toList();
-        var lines = open.stream().limit(ROWS).map(it -> new Line(it.material.getItem(), ItemIds.icon(it.material.getItem()), ItemIds.name(it.material.getItem()).getString(), it.amounts)).toList();
+        var lines = open.stream().limit(Config.ROWS.get()).map(it -> new Line(it.material.getItem(), ItemIds.icon(it.material.getItem()), ItemIds.name(it.material.getItem()).getString(), it.amounts)).toList();
         return new Content(Names.of(project).getString(), Progress.of(project).percent(), lines, open.size() - lines.size(), open.isEmpty());
     }
 
@@ -141,14 +149,15 @@ public final class NoteHud {
         var font = Minecraft.getInstance().font;
         int widest = font.width(content.title) + font.width(content.percent + " %") + 24;
         for (Line line : content.lines) widest = Math.max(widest, font.width(line.name) + font.width(line.count) + 38);
-        if (content.done) widest = Math.max(widest, font.width(done()) + 24);
+        if (content.lines.isEmpty()) widest = Math.max(widest, font.width(only(content)) + 24);
         return Math.clamp(widest, LEAST, MOST);
     }
 
-    private static String done() { return Component.translatable("buildbook.toast.all").getString(); }
+    /** What the note says instead of a list. */
+    private static String only(Content content) { return Component.translatable(content.done ? "buildbook.toast.all" : "buildbook.build.nothing").getString(); }
 
     public static int height(Content content) {
-        return HEADER + (content.done ? 14 : content.lines.size() * ROW + (content.more > 0 ? 10 : 0)) + 2;
+        return HEADER + (content.lines.isEmpty() ? 14 : content.lines.size() * ROW + (content.more > 0 ? 10 : 0)) + 2;
     }
 
     /** @param bars one for each material. They move, so every place that shows a note needs its own */
@@ -166,9 +175,9 @@ public final class NoteHud {
         String percent = content.percent + " %";
         pen.textRight(percent, x + width - 6, y + 6, muted, shadow);
         pen.text(TextLayout.fit(content.title, width - 18 - font.width(percent), font::width), x + 6, y + 6, heading, shadow);
-        if (content.done) {
-            pen.icon(BookIcon.CHECK, x + 6, y + HEADER + 1, skin.getYes());
-            pen.text(done(), x + 18, y + HEADER, text, shadow);
+        if (content.lines.isEmpty()) {
+            if (content.done) pen.icon(BookIcon.CHECK, x + 6, y + HEADER + 1, skin.getYes());
+            pen.text(TextLayout.fit(only(content), width - 12, font::width), x + (content.done ? 18 : 6), y + HEADER, content.done ? text : muted, shadow);
             return;
         }
         bars.keySet().removeIf(it -> content.lines.stream().noneMatch(line -> line.item.equals(it)));
