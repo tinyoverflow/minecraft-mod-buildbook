@@ -90,6 +90,7 @@ public final class Preview {
         var level = Minecraft.getInstance().level;
         if (level == null || Session.getNotebook() == null) {
             Marks.clear();
+            LastBlocks.clear();
             endPlacing();
             GHOSTS.values().forEach(Ghost::close);
             GHOSTS.clear();
@@ -125,6 +126,7 @@ public final class Preview {
             Sites.look(plan);
         });
         Marks.tick(GHOSTS.values());
+        LastBlocks.tick();
     }
 
     /** The highest layer in the world that can be seen. */
@@ -237,6 +239,7 @@ public final class Preview {
         seconds = Math.min((now - lastFrame) / 1e9, .1);
         lastFrame = now;
         Marks.prepare(camera, seconds);
+        LastBlocks.prepare(camera, seconds);
     }
 
     private static void draw(CameraRenderState camera) {
@@ -246,5 +249,6 @@ public final class Preview {
             if (!id.equals(moved)) ghost.draw(camera.pos, camera.cullFrustum, seconds, PLACED);
         });
         if (placing != null) placing.draw(camera.pos, camera.cullFrustum, seconds, PLACING);
+        LastBlocks.draw();
     }
 }

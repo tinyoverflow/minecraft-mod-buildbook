@@ -15,6 +15,7 @@ import me.tinyoverflow.buildbook.count.BlockItems;
 import me.tinyoverflow.buildbook.schematic.Layers;
 import me.tinyoverflow.buildbook.schematic.Layout;
 import me.tinyoverflow.buildbook.schematic.Schematic;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -30,6 +31,7 @@ public final class Blueprint {
         /** Like above, but without what is not wanted. Empty if that was not needed yet. */
         private Set<String> unwanted = Set.of();
         private int lowestWanted;
+        private final Map<String, Integer> needed = new HashMap<>();
     }
 
     private final Map<Long, Part> parts = new HashMap<>();
@@ -79,7 +81,10 @@ public final class Blueprint {
         part.states.add(state);
         part.layers.add(layer);
         part.lowest = Math.min(part.lowest, layer);
-        contents.items().forEach((item, count) -> needed.merge(item, count, Integer::sum));
+        contents.items().forEach((item, count) -> {
+            needed.merge(item, count, Integer::sum);
+            part.needed.merge(item, count, Integer::sum);
+        });
     }
 
     static int index(int x, int y, int z) {
@@ -137,6 +142,27 @@ public final class Blueprint {
             match.contents().items().forEach((item, count) -> tally.add(item, count, match.wrong() && !item.equals(BlockItems.WATER) ? count : 0));
         }
         return new Found(tally, open);
+    }
+
+    /** How many of an item belong into a section. */
+    int getNeeded(long section, String item) { return parts.get(section).needed.getOrDefault(item, 0); }
+
+    /** Where an item is missing in a section, or is the wrong way around. */
+    List<BlockPos> findOpen(long section, Blocks blocks, String item) {
+        Part part = parts.get(section);
+        var open = new ArrayList<BlockPos>();
+        for (int i = 0; i < part.places.size(); i++) {
+            var state = part.states.get(i);
+            int wanted = BlockItems.of(state).count(item);
+            if (wanted == 0) continue;
+            int place = part.places.getShort(i);
+            int x = place & 15;
+            int y = place >> 8;
+            int z = place >> 4 & 15;
+            var match = BlockItems.compare(blocks.get(x, y, z), state);
+            if (match.contents().count(item) < wanted || match.wrong() && !item.equals(BlockItems.WATER)) open.add(new BlockPos(SectionPos.x(section) * 16 + x, SectionPos.y(section) * 16 + y, SectionPos.z(section) * 16 + z));
+        }
+        return open;
     }
 
     /** What stands in a section, from 0 to 15. */

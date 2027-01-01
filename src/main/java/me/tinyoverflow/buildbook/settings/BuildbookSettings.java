@@ -78,6 +78,9 @@ public final class BuildbookSettings implements BookbinderMod {
             toggle("height", Config.GHOST_HEIGHT).setVisible(Config.GHOST::get),
             toggle("placing", Config.GHOSTS_PLACING),
             toggle("invisible", Config.INVISIBLE));
+        category(chapter, "world", "last").add(
+            toggle("highlight", Config.LAST),
+            number("lastCount", new NumberRange(1, 64, 1), Config.LAST_COUNT).setVisible(Config.LAST::get));
         category(chapter, "world", "mistakes").setVisible(Config.GHOST::get).add(
             toggle("wrong", Config.GHOST_WRONG),
             choice("marks", Config.MARKS));

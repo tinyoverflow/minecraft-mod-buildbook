@@ -1,5 +1,6 @@
 package me.tinyoverflow.buildbook.site;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -253,6 +254,22 @@ public final class Sites {
             lowest = Math.min(lowest, open == null ? known.blueprint.getLowest(section, unwanted) : open);
         }
         return lowest;
+    }
+
+    /** Where an item is still missing, in all chunks that are loaded. Only quick if there are not many left. */
+    public static List<BlockPos> findOpen(Site.Plan plan, String item) {
+        Known known = known(plan);
+        if (level == null || known == null || known.blueprint == null) return List.of();
+        var open = new ArrayList<BlockPos>();
+        for (long section : known.blueprint.getSections()) {
+            int needed = known.blueprint.getNeeded(section, item);
+            var seen = plan.getSections().get(section);
+            if (needed == 0 || seen != null && seen.get(item).built() - seen.get(item).wrong() >= needed) continue;
+            LevelChunk chunk = chunk(section);
+            if (chunk != null && !chunk.isEmpty()) open.addAll(known.blueprint.findOpen(section, blocks(chunk, section), item));
+        }
+        open.addAll(known.blueprint.getFittings().findOpen(item));
+        return open;
     }
 
     /** What the player has excluded from it. */

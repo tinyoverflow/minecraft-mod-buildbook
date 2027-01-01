@@ -23,6 +23,7 @@ public final class Keys {
     /** Those have no key at first, because they are only for schematics. */
     public static final KeyMapping GHOST = new KeyMapping("key.buildbook.ghost", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.INVENTORY);
     public static final KeyMapping LAYERS = new KeyMapping("key.buildbook.layers", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.INVENTORY);
+    public static final KeyMapping LAST = new KeyMapping("key.buildbook.last", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.INVENTORY);
     public static final KeyMapping SAVE = new KeyMapping("key.buildbook.save", InputConstants.UNKNOWN.getValue(), KeyMapping.Category.INVENTORY);
 
     private Keys() {}
@@ -32,6 +33,7 @@ public final class Keys {
         KeyMappingHelper.registerKeyMapping(FETCH);
         KeyMappingHelper.registerKeyMapping(GHOST);
         KeyMappingHelper.registerKeyMapping(LAYERS);
+        KeyMappingHelper.registerKeyMapping(LAST);
         KeyMappingHelper.registerKeyMapping(SAVE);
     }
 
@@ -46,12 +48,14 @@ public final class Keys {
         boolean fetch = pressed(FETCH);
         boolean ghost = pressed(GHOST);
         boolean layers = pressed(LAYERS);
+        boolean last = pressed(LAST);
         boolean save = pressed(SAVE);
         if (Session.getNotebook() == null || client.player == null || client.gui.screen() != null) return;
         if (open) Buildbook.openBook(client);
         else if (fetch) Fetching.toggle();
         else if (ghost) Config.GHOST.set(!Config.GHOST.get());
         else if (layers) Config.GHOST_LAYERS.set(Config.GHOST_LAYERS.get() == Config.Layer.ALL ? Config.Layer.CURRENT : Config.Layer.ALL);
+        else if (last) Config.LAST.set(!Config.LAST.get());
         else if (save && Selection.getActive() == null) BuildSaver.start(false);
     }
 

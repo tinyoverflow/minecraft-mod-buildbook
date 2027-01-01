@@ -63,6 +63,7 @@ public final class SchematicGameTest implements FabricClientGameTest {
             build(player, world.getServer()::runCommand);
             note(player, world.getServer()::runCommand);
             excluded(player);
+            last(player, world.getServer()::runCommand);
             others(player);
             again(player);
             chosen(player);
@@ -342,6 +343,41 @@ public final class SchematicGameTest implements FabricClientGameTest {
     private static me.tinyoverflow.bookbinder.api.Area corner(Player player, int index) {
         var entry = player.entry(it -> it.projects.right, "materials", index);
         return new me.tinyoverflow.bookbinder.api.Area(entry.x() + entry.w() - 11, entry.y() + 3, 8, 8);
+    }
+
+    /** The places of the block in the hand, as soon as only a few are missing. */
+    private static void last(Player player, java.util.function.Consumer<String> run) {
+        var context = player.context();
+        run.accept("item replace entity @p hotbar.1 with minecraft:glass 4");
+        run.accept("item replace entity @p hotbar.2 with minecraft:bricks 20");
+        player.press(InputConstants.KEY_2);
+        highlighted(player, 4);
+        context.takeScreenshot("schematic-last");
+        player.press(InputConstants.KEY_3);
+        highlighted(player, 0);
+        player.press(InputConstants.KEY_2);
+        highlighted(player, 4);
+        var place = player.get(client -> me.tinyoverflow.buildbook.preview.LastBlocks.getPlaces().getFirst());
+        String at = place.getX() + " " + place.getY() + " " + place.getZ();
+        run.accept("setblock " + at + " minecraft:glass");
+        highlighted(player, 3);
+        player.run(client -> Config.LAST_COUNT.set(2));
+        highlighted(player, 0);
+        player.run(client -> Config.LAST_COUNT.set(5));
+        run.accept("tp @p 0.5 " + (FLOOR + 12) + " -40.5 facing " + at);
+        highlighted(player, 3);
+        context.takeScreenshot("schematic-last-far");
+        run.accept("setblock " + at + " minecraft:air");
+        run.accept("tp @p 0.5 " + FLOOR + " 0.5 0 0");
+        run.accept("clear @p");
+        highlighted(player, 0);
+        player.press(InputConstants.KEY_5);
+    }
+
+    private static void highlighted(Player player, int count) {
+        player.context().waitTicks(25);
+        int shown = player.get(client -> me.tinyoverflow.buildbook.preview.LastBlocks.getPlaces().size());
+        check(shown == count, "Highlighted " + shown + " instead of " + count);
     }
 
     /** Another project on the note does not hide it, and neither does taking the note off. */

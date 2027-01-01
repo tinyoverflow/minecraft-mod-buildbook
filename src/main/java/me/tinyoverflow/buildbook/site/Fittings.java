@@ -177,6 +177,11 @@ public final class Fittings {
     /** Whether something was seen for the first time in the last comparison. */
     boolean isFresh() { return fresh; }
 
+    /** Where an item is missing. */
+    List<BlockPos> findOpen(String item) {
+        return all.stream().filter(it -> it != null && it.state != State.RIGHT && it.fitting.items().count(item) > it.tally.get(item).built() - it.tally.get(item).wrong()).map(it -> it.fitting.pos()).toList();
+    }
+
     /** Those that are as they should be. */
     BitSet getRight() {
         var right = new BitSet();

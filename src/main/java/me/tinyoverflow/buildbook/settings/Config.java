@@ -59,6 +59,10 @@ public final class Config {
     /** Whether blocks that are placed the wrong way around, or are other ones, are red. */
     public static final SettingValue<Boolean> GHOST_WRONG = FILE.toggle("ghostWrong", true);
     public static final SettingValue<Mark> MARKS = FILE.choice("marks", Mark.VISIBLE);
+    /** Whether the last places for the block in the hand are highlighted. */
+    public static final SettingValue<Boolean> LAST = FILE.toggle("lastBlocks", true);
+    /** From how many on. */
+    public static final SettingValue<Integer> LAST_COUNT = FILE.number("lastBlocksCount", 5);
     public static final SettingValue<SchematicFormat> SAVE_FORMAT = FILE.choice("saveFormat", SchematicFormat.SCHEM);
     /** Whether empty space around a building is left out when it is saved as a schematic. */
     public static final SettingValue<Boolean> SAVE_TRIMS = FILE.toggle("saveTrims", true);
