@@ -62,22 +62,34 @@ public final class NotebookNbt {
         tag.putString("name", project.getName());
         if (project.getChosenIcon() != null) tag.putString("icon", project.getChosenIcon());
         if (project.isArchived()) tag.putBoolean("archived", true);
-        var materials = new ListTag();
-        for (Material material : project.getMaterials()) {
-            var entry = new CompoundTag();
-            entry.putString("item", material.getItem());
-            entry.putInt("goal", material.getGoal());
-            if (material.isTicked()) entry.putBoolean("ticked", true);
-            if (material.isPlanned()) entry.putBoolean("planned", true);
-            materials.add(entry);
-        }
-        tag.put("materials", materials);
+        tag.put("materials", write(project.getMaterials()));
+        if (!project.getExcluded().isEmpty()) tag.put("excluded", write(project.getExcluded()));
         switch (project.getSite()) {
             case null -> {}
             case Site.Corners corners -> tag.put("corners", write(corners));
             case Site.Plan plan -> tag.put("plan", write(plan));
         }
         return tag;
+    }
+
+    private static ListTag write(List<Material> materials) {
+        var all = new ListTag();
+        for (Material material : materials) {
+            var entry = new CompoundTag();
+            entry.putString("item", material.getItem());
+            entry.putInt("goal", material.getGoal());
+            if (material.isTicked()) entry.putBoolean("ticked", true);
+            if (material.isPlanned()) entry.putBoolean("planned", true);
+            all.add(entry);
+        }
+        return all;
+    }
+
+    private static Material readMaterial(Project project, CompoundTag entry) {
+        Material material = project.add(entry.getString("item").orElseThrow(), entry.getInt("goal").orElseThrow());
+        material.setTicked(entry.getBooleanOr("ticked", false));
+        material.setPlanned(entry.getBooleanOr("planned", false));
+        return material;
     }
 
     private static Project readProject(CompoundTag tag) {
@@ -87,11 +99,8 @@ public final class NotebookNbt {
         project.setIcon(tag.getString("icon").orElse(null));
         tag.getCompound("corners").ifPresent(it -> project.setSite(readCorners(it)));
         tag.getCompound("plan").ifPresent(it -> project.setSite(readPlan(it)));
-        for (CompoundTag entry : tags(tag, "materials")) {
-            Material material = project.add(entry.getString("item").orElseThrow(), entry.getInt("goal").orElseThrow());
-            material.setTicked(entry.getBooleanOr("ticked", false));
-            material.setPlanned(entry.getBooleanOr("planned", false));
-        }
+        tags(tag, "materials").forEach(it -> readMaterial(project, it));
+        tags(tag, "excluded").forEach(it -> project.exclude(readMaterial(project, it)));
         return project;
     }
 

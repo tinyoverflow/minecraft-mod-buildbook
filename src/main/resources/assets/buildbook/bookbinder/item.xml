@@ -20,8 +20,9 @@
         </Column>
         <Row Gap="4">
             <TextButton Name="tick" Text="{Binding tickLabel}" Click="{Binding tick}" Enabled="{Binding tickable}" Width="*"/>
-            <my:remove Name="remove" Tooltip="{Binding removeTooltip}" Question="{Text buildbook.remove.question}" Explanation="{Binding removeText}"
-                       Confirm="{Text buildbook.remove.confirm}" Click="{Binding remove}" Enabled="{Binding !planned}"/>
+            <my:remove Name="remove" Tooltip="{Text buildbook.remove}" Question="{Text buildbook.remove.question}" Explanation="{Binding removeText}"
+                       Confirm="{Text buildbook.remove.confirm}" Click="{Binding remove}" Visible="{Binding !planned}"/>
+            <IconButton Name="exclude" Icon="Cross" Tooltip="{Text buildbook.exclude.explained}" Click="{Binding exclude}" Visible="{Binding planned}"/>
         </Row>
     </Column>
 </Page>

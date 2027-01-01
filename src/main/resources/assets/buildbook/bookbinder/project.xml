@@ -23,15 +23,17 @@
                     <ItemIcon Item="{Binding icon}"/>
                     <Column Gap="1" Width="*">
                         <Row Gap="3">
-                            <TextLine Text="{Binding name}" Query="{Binding $root.materialQuery}" Width="*"/>
+                            <TextLine Text="{Binding name}" Query="{Binding $root.materialQuery}" Width="*" Visible="{Binding !excluded}"/>
+                            <TextLine Text="{Binding name}" Query="{Binding $root.materialQuery}" Style="Muted" Width="*" Visible="{Binding excluded}"/>
                             <my:remove Tooltip="{Text buildbook.material.remove}" Question="{Text buildbook.remove.question}" Explanation="{Binding removeText}"
-                                       Confirm="{Text buildbook.remove.confirm}" Click="{Binding remove}" Small="True" Visible="{Binding !planned}"/>
+                                       Confirm="{Text buildbook.remove.confirm}" Click="{Binding remove}" Small="True" Visible="{Binding own}"/>
+                            <my:exclude Name="exclude" Excluded="{Binding excluded}" Click="{Binding exclude}" Visible="{Binding !own}"/>
                         </Row>
                         <Row Gap="3">
-                            <TextLine Text="{Binding stacks}" Style="Muted" Width="*"/>
+                            <TextLine Text="{Binding detail}" Style="Muted" Width="*"/>
                             <NumberField Label="{Text buildbook.goal}" Value="{Binding goal}" Min="1" Max="999999" BigStep="{Binding stackSize}"
-                                         BigStepTooltip="{Text buildbook.goal.stack}" Visible="{Binding !planned}"/>
-                            <TextLine Text="{Binding amount}" Style="Number" Visible="{Binding planned}"/>
+                                         BigStepTooltip="{Text buildbook.goal.stack}" Visible="{Binding own}"/>
+                            <TextLine Text="{Binding shownAmount}" Style="Number" Visible="{Binding planned}"/>
                         </Row>
                     </Column>
                 </Row>

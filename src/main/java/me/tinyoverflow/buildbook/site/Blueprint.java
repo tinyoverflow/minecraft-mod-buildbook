@@ -27,6 +27,9 @@ public final class Blueprint {
         /** In the world. */
         private final IntArrayList layers = new IntArrayList();
         private int lowest = Layers.ALL;
+        /** Like above, but without what is not wanted. Empty if that was not needed yet. */
+        private Set<String> unwanted = Set.of();
+        private int lowestWanted;
     }
 
     private final Map<Long, Part> parts = new HashMap<>();
@@ -104,11 +107,24 @@ public final class Blueprint {
 
     /** Of the schematic, without the place in the world. */
     Layers getLayers() { return layers; }
-    /** Where one begins in this section. */
-    int getLowest(long section) { return parts.get(section).lowest; }
+    /** Where one begins in this section, {@link Layers#ALL} if nothing in it is wanted. */
+    int getLowest(long section, Set<String> unwanted) {
+        Part part = parts.get(section);
+        if (unwanted.isEmpty()) return part.lowest;
+        if (!unwanted.equals(part.unwanted)) {
+            part.unwanted = unwanted;
+            part.lowestWanted = Layers.ALL;
+            for (int i = 0; i < part.states.size(); i++) if (!BlockItems.isUnwanted(part.states.get(i), unwanted)) part.lowestWanted = Math.min(part.lowestWanted, part.layers.getInt(i));
+        }
+        return part.lowestWanted;
+    }
 
-    /** Compares a section with what is there. */
-    Found compare(long section, Blocks blocks) {
+    /**
+     * Compares a section with what is there.
+     *
+     * @param unwanted items that may be missing. They are still counted, so that nothing is lost if the player wants them again
+     */
+    Found compare(long section, Blocks blocks, Set<String> unwanted) {
         Part part = parts.get(section);
         var tally = new Tally();
         int open = Layers.ALL;
@@ -117,7 +133,7 @@ public final class Blueprint {
             int place = part.places.getShort(i);
             var state = part.states.get(i);
             var match = BlockItems.compare(blocks.get(place & 15, place >> 8, place >> 4 & 15), state);
-            if (match.wrong() || !match.contents().equals(BlockItems.of(state))) open = Math.min(open, part.layers.getInt(i));
+            if (!BlockItems.isDone(match, state, unwanted)) open = Math.min(open, part.layers.getInt(i));
             match.contents().items().forEach((item, count) -> tally.add(item, count, match.wrong() && !item.equals(BlockItems.WATER) ? count : 0));
         }
         return new Found(tally, open);

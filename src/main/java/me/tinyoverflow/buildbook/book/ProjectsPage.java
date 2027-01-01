@@ -1,5 +1,6 @@
 package me.tinyoverflow.buildbook.book;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -27,7 +28,7 @@ public final class ProjectsPage {
     private final BuildScreen book;
     private final Filtered<Project> projects = new Filtered<>(it -> new String[] {Names.of(it).getString()}, it -> !it.isArchived(), Arrays.asList(
         null, Comparator.comparing(it -> Names.of(it).getString(), Filtered.names()), Comparator.comparingInt(it -> Progress.of(it).percent())));
-    private final Filtered<MaterialEntry> materials = new Filtered<>(NotePage::texts, it -> true, Arrays.asList(
+    private final Filtered<MaterialEntry> materials = new Filtered<>(NotePage::texts, it -> !it.isExcluded(), Arrays.asList(
         null, Comparator.comparing(MaterialEntry::name, Filtered.names()), Comparator.comparingInt(MaterialEntry::getGoal)));
     private Project selected;
 
@@ -89,9 +90,15 @@ public final class ProjectsPage {
     public void setMaterialQuery(String query) { materials.setQuery(query); }
     public SortOrder getMaterialOrder() { return materials.getOrder(); }
     public void setMaterialOrder(SortOrder order) { materials.setOrder(order); }
-    public List<MaterialEntry> getMaterials() { return materials.of(NotePage.entries(getSelected())); }
-    public Component getEmptyTitle() { return Component.translatable(getSelected().getMaterials().isEmpty() ? "buildbook.materials.empty" : "bookbinder.search.none"); }
-    public Component getEmptyText() { return Component.translatable(getSelected().getMaterials().isEmpty() ? "buildbook.empty.text" : "bookbinder.search.other"); }
+    /** What was taken out of the schematic is at the end. */
+    public List<MaterialEntry> getMaterials() {
+        var all = new ArrayList<>(NotePage.entries(getSelected()));
+        getSelected().getExcluded().forEach(it -> all.add(new MaterialEntry(getSelected(), it)));
+        return materials.of(all);
+    }
+    private boolean isEmpty() { return getSelected().getMaterials().isEmpty() && getSelected().getExcluded().isEmpty(); }
+    public Component getEmptyTitle() { return Component.translatable(isEmpty() ? "buildbook.materials.empty" : "bookbinder.search.none"); }
+    public Component getEmptyText() { return Component.translatable(isEmpty() ? "buildbook.empty.text" : "bookbinder.search.other"); }
 
     public void add(Item item) {
         var entry = new MaterialEntry(getSelected(), getSelected().add(ItemIds.of(item), NotePage.GOAL));

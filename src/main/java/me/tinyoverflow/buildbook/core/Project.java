@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /** Something the player builds, with a list of what is needed for it. */
 public final class Project {
@@ -14,6 +16,9 @@ public final class Project {
     private Site site;
     private boolean archived;
     private final List<Material> materials = new ArrayList<>();
+    /** What the schematic has, but the player does not want to build. */
+    private final List<Material> excluded = new ArrayList<>();
+    private Set<String> unwanted = Set.of();
 
     public Project(UUID id, String name) {
         this.id = id;
@@ -52,10 +57,13 @@ public final class Project {
     /** Null without one. */
     public Site getSite() { return site; }
 
-    /** Materials that only came from a schematic stay, but the player can change them then. */
+    /** Materials that only came from a schematic stay, but the player can change them then. What they did not want from it is forgotten. */
     public void setSite(Site site) {
         this.site = site;
-        if (!(site instanceof Site.Plan)) materials.forEach(it -> it.setPlanned(false));
+        if (site instanceof Site.Plan) return;
+        materials.forEach(it -> it.setPlanned(false));
+        excluded.clear();
+        changed();
     }
 
     /** Like a new one. */
@@ -67,8 +75,38 @@ public final class Project {
         return materials.stream().filter(it -> it.getItem().equals(item)).findFirst();
     }
 
-    /** The one that is there already, or a new one at the end. */
+    /** In the same order as the materials. They are not in that list. */
+    public List<Material> getExcluded() { return List.copyOf(excluded); }
+
+    /** The items of them. It is another set as soon as something changes. */
+    public Set<String> getUnwanted() { return unwanted; }
+
+    private void changed() { unwanted = excluded.stream().map(Material::getItem).collect(Collectors.toUnmodifiableSet()); }
+
+    /** Only for what the schematic needs. The project does not need it anymore. */
+    public void exclude(Material material) {
+        if (!material.isPlanned() || !materials.remove(material)) return;
+        sort(excluded, material);
+        changed();
+    }
+
+    /** Belongs to the project again. */
+    public void include(Material material) {
+        if (!excluded.remove(material)) return;
+        sort(materials, material);
+        changed();
+    }
+
+    /** Puts it where it would be if it had always been there: in front of the first one that the schematic needs less of. */
+    private static void sort(List<Material> all, Material material) {
+        int place = 0;
+        while (place < all.size() && !(all.get(place).isPlanned() && all.get(place).getGoal() < material.getGoal())) place++;
+        all.add(place, material);
+    }
+
+    /** The one that is there already, or a new one at the end. What was excluded comes back. */
     public Material add(String item, int goal) {
+        excluded.stream().filter(it -> it.getItem().equals(item)).findFirst().ifPresent(this::include);
         return find(item).orElseGet(() -> {
             var material = new Material(item, goal);
             materials.add(material);
@@ -80,10 +118,13 @@ public final class Project {
         materials.remove(material);
     }
 
-    /** Takes over what a schematic needs. What it does not need anymore goes, what the player has added stays. */
+    /** Takes over what a schematic needs. What it does not need anymore goes, what the player has added or excluded stays. */
     public void plan(Map<String, Integer> needed) {
         materials.removeIf(it -> it.isPlanned() && !needed.containsKey(it.getItem()));
-        needed.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey())).forEach(entry -> {
+        excluded.removeIf(it -> !needed.containsKey(it.getItem()));
+        excluded.forEach(it -> it.setGoal(needed.get(it.getItem())));
+        changed();
+        needed.entrySet().stream().filter(it -> !unwanted.contains(it.getKey())).sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey())).forEach(entry -> {
             Material material = add(entry.getKey(), entry.getValue());
             material.setGoal(entry.getValue());
             material.setPlanned(true);

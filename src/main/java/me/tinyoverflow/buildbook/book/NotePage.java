@@ -106,8 +106,11 @@ public final class NotePage {
         filtered.reset();
     }
 
-    public Component getRemoveTooltip() { return Component.translatable(isPlanned() ? "buildbook.planned.remove" : "buildbook.remove"); }
     public Component getRemoveText() { return Component.translatable("buildbook.remove.text", getName()); }
+    /** Nothing of it is needed anymore. In the list of the project it can be brought back. */
+    public void exclude() {
+        if (isPlanned()) getSelected().exclude();
+    }
     public void remove() {
         if (isPresent()) getSelected().remove();
     }

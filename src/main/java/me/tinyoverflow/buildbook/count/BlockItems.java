@@ -140,6 +140,27 @@ public final class BlockItems {
         return there.isEmpty() ? Match.NONE : new Match(there, !isSameWay(placed, planned, there.equals(wanted)));
     }
 
+    /** Whether everything of a block is there that is wanted. A dry block instead of one in water can be enough. */
+    public static boolean isDone(Match match, BlockState planned, Set<String> unwanted) {
+        Contents wanted = of(planned).without(unwanted);
+        return wanted.isEmpty() || !match.wrong && match.contents.without(unwanted).equals(wanted);
+    }
+
+    /** Whether nothing of a block is wanted. The upper half of a plant has no items, but goes with the lower one. */
+    public static boolean isUnwanted(BlockState planned, Set<String> unwanted) {
+        if (unwanted.isEmpty()) return false;
+        Contents wanted = of(planned);
+        return wanted.isEmpty() ? unwanted.contains(id(icon(planned))) : wanted.without(unwanted).isEmpty();
+    }
+
+    /** Like below, but it is right as soon as everything is there that is wanted. */
+    public static Fit fit(BlockState placed, BlockState planned, Set<String> unwanted) {
+        if (isUnwanted(planned, unwanted)) return Fit.RIGHT;
+        Fit fit = fit(placed, planned);
+        if (fit != Fit.MISSING || unwanted.isEmpty()) return fit;
+        return !of(planned).isEmpty() && isDone(compare(placed, planned), planned, unwanted) ? Fit.RIGHT : fit;
+    }
+
     /** Also for blocks without an item, like the upper half of a door. */
     public static Fit fit(BlockState placed, BlockState planned) {
         if (placed == planned) return Fit.RIGHT;

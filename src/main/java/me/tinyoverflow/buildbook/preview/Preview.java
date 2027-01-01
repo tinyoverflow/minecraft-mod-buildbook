@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import me.tinyoverflow.bookbinder.api.selection.BlockBox;
 import me.tinyoverflow.bookbinder.api.selection.Placement;
@@ -115,8 +116,9 @@ public final class Preview {
             var now = show(before, known, place, Sites.getLayers(plan), top == Layers.ALL ? top : top - place.limit().minY());
             var fittings = Sites.getFittings(plan);
             if (now != null && fittings != null) {
-                now.setLooks(fittings.getLooks());
-                now.setMisfits(fittings.getMisfits());
+                var unwanted = Sites.unwanted(plan);
+                now.setLooks(fittings.getLooks(unwanted));
+                now.setMisfits(fittings.getMisfits(unwanted));
             }
             if (now == before) return;
             GHOSTS.put(id, now);
@@ -200,8 +202,8 @@ public final class Preview {
         moved = null;
     }
 
-    /** What is built correctly is not shown. Called with what stands in a section of the world. */
-    public static void compare(Site.Plan site, long section, Blueprint.Blocks blocks) {
+    /** What is built correctly is not shown, and what is not wanted neither. Called with what stands in a section of the world. */
+    public static void compare(Site.Plan site, long section, Blueprint.Blocks blocks, Set<String> unwanted) {
         Ghost ghost = GHOSTS.get(site.getId());
         if (ghost == null) return;
         Layout layout = ghost.getLayout();
@@ -221,7 +223,7 @@ public final class Preview {
             if (wanted.isAir()) continue;
             long part = SectionPos.asLong(localX >> 4, localY >> 4, localZ >> 4);
             int index = GhostBlocks.index(localX, localY, localZ);
-            var fit = BlockItems.fit(blocks.get(x, y, z), wanted.rotate(rotation));
+            var fit = BlockItems.fit(blocks.get(x, y, z), wanted.rotate(rotation), unwanted);
             built.computeIfAbsent(part, it -> copy(ghost.getBuilt(it))).set(index, fit == BlockItems.Fit.RIGHT);
             wrong.computeIfAbsent(part, it -> copy(ghost.getWrong(it))).set(index, fit == BlockItems.Fit.WRONG || fit == BlockItems.Fit.OTHER);
         }

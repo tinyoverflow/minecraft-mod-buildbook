@@ -55,6 +55,38 @@ class ProjectTest {
     }
 
     @Test
+    void whatIsExcludedStaysOutUntilItComesBack() {
+        var project = Project.create("Tower");
+        project.setSite(new Site.Plan(new Site.Place("minecraft:overworld", 7), UUID.randomUUID(), "Tower", null));
+        var needed = Map.of("quartz", 800, "grass", 300, "glass", 96);
+        project.plan(needed);
+        project.exclude(project.find("grass").orElseThrow());
+        assertEquals(List.of("quartz", "glass"), items(project));
+        assertEquals(java.util.Set.of("grass"), project.getUnwanted());
+        project.plan(Map.of("quartz", 800, "grass", 310, "glass", 96));
+        assertEquals(List.of("quartz", "glass"), items(project));
+        assertEquals(310, project.getExcluded().getFirst().getGoal());
+        project.include(project.getExcluded().getFirst());
+        assertEquals(List.of("quartz", "grass", "glass"), items(project));
+        assertTrue(project.getUnwanted().isEmpty());
+        // The same as with the button for adding.
+        project.exclude(project.find("glass").orElseThrow());
+        assertEquals(96, project.add("glass", 1).getGoal());
+        // What the player has written down themselves is removed instead.
+        project.exclude(project.add("torch", 5));
+        assertTrue(project.getExcluded().isEmpty());
+        // Another schematic does not have it, and without one there is nothing to exclude.
+        project.exclude(project.find("grass").orElseThrow());
+        project.plan(Map.of("quartz", 1));
+        assertTrue(project.getUnwanted().isEmpty());
+        project.exclude(project.find("quartz").orElseThrow());
+        project.setSite(null);
+        assertTrue(project.getUnwanted().isEmpty());
+    }
+
+    private static List<String> items(Project project) { return project.getMaterials().stream().map(Material::getItem).toList(); }
+
+    @Test
     void theIconIsTheFirstMaterialUntilOneIsChosen() {
         var project = Project.create("");
         assertNull(project.getIcon());

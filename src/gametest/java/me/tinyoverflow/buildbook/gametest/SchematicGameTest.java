@@ -62,6 +62,7 @@ public final class SchematicGameTest implements FabricClientGameTest {
             place(player);
             build(player, world.getServer()::runCommand);
             note(player, world.getServer()::runCommand);
+            excluded(player);
             others(player);
             again(player);
             chosen(player);
@@ -296,6 +297,51 @@ public final class SchematicGameTest implements FabricClientGameTest {
     private static void shows(Player player, String... lines) {
         var shown = player.get(client -> me.tinyoverflow.buildbook.NoteHud.getShown().lines().stream().map(it -> it.item() + " " + it.count() + (it.held() ? " *" : "")).toList());
         check(shown.equals(java.util.List.of(lines)), "On the note: " + shown);
+    }
+
+    /** What the player does not want from the schematic is not counted and not shown, until they bring it back. */
+    private static void excluded(Player player) {
+        var context = player.context();
+        int goal = player.get(client -> (int) Progress.of(active()).goal());
+        int count = player.get(client -> active().getMaterials().size());
+        player.open();
+        player.tab(BuildScreen.PROJECTS);
+        player.point(corner(player, 0));
+        context.takeScreenshot("schematic-exclude");
+        player.click(corner(player, 0));
+        player.run(client -> check(active().getUnwanted().equals(java.util.Set.of(BRICKS)) && active().getMaterials().size() == count - 1, "Not excluded: " + active().getUnwanted()));
+        player.run(client -> check(Progress.of(active()).goal() == goal - 54, "They still count: " + Progress.of(active()).goal()));
+        player.point(player.entry(it -> it.projects.right, "materials", 2));
+        context.getInput().scroll(-50);
+        context.waitTicks(15);
+        player.away();
+        context.takeScreenshot("schematic-excluded-book");
+        player.close();
+        context.waitTicks(10);
+        context.waitFor(client -> Preview.isReady());
+        context.waitTicks(10);
+        context.takeScreenshot("schematic-excluded");
+        // The same from the page of a material, and back by adding it.
+        player.open();
+        player.tab(BuildScreen.NOTE);
+        player.point(it -> it.note.right, "exclude");
+        context.takeScreenshot("schematic-exclude-item");
+        player.click(it -> it.note.right, "exclude");
+        player.run(client -> {
+            check(active().getUnwanted().size() == 2, "Excluded: " + active().getUnwanted());
+            java.util.List.copyOf(active().getUnwanted()).forEach(it -> active().add(it, 1));
+        });
+        player.run(client -> check(active().getMaterials().getFirst().getItem().equals(BRICKS) && Progress.of(active()).goal() == goal, "Not back at its place"));
+        player.close();
+        context.waitTicks(10);
+        context.waitFor(client -> Preview.isReady());
+        player.run(client -> check(active().getSite().getTally().get(BRICKS).built() == 7, "Built: " + active().getSite().getTally().get(BRICKS)));
+    }
+
+    /** Where the small button of a material is. */
+    private static me.tinyoverflow.bookbinder.api.Area corner(Player player, int index) {
+        var entry = player.entry(it -> it.projects.right, "materials", index);
+        return new me.tinyoverflow.bookbinder.api.Area(entry.x() + entry.w() - 11, entry.y() + 3, 8, 8);
     }
 
     /** Another project on the note does not hide it, and neither does taking the note off. */

@@ -86,6 +86,34 @@ class BlockItemsTest {
         for (Block block : BuiltInRegistries.BLOCK) block.getStateDefinition().getPossibleStates().forEach(BlockItems::of);
     }
 
+    private static void wanted(boolean done, BlockState placed, BlockState planned, String... unwanted) {
+        var items = java.util.Set.of(unwanted);
+        assertEquals(done, BlockItems.isDone(BlockItems.compare(placed, planned), planned, items), placed + " instead of " + planned);
+        assertEquals(done, BlockItems.fit(placed, planned, items) == BlockItems.Fit.RIGHT, placed + " looks like " + planned);
+    }
+
+    @Test
+    void someItemsAreNotWanted() {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        wanted(false, air, stone);
+        wanted(false, air, stone, "minecraft:dirt");
+        wanted(true, air, stone, "minecraft:stone");
+        // Whatever is there instead.
+        wanted(true, Blocks.DIRT.defaultBlockState(), stone, "minecraft:stone");
+        BlockState upper = Blocks.TALL_GRASS.defaultBlockState().setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER);
+        assertEquals(BlockItems.Fit.MISSING, BlockItems.fit(air, upper, java.util.Set.of("minecraft:stone")));
+        assertEquals(BlockItems.Fit.RIGHT, BlockItems.fit(air, upper, java.util.Set.of("minecraft:tall_grass")));
+        BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState();
+        BlockState wet = stairs.setValue(BlockStateProperties.WATERLOGGED, true);
+        wanted(false, stairs, wet);
+        wanted(true, stairs, wet, "minecraft:water_bucket");
+        wanted(false, air, wet, "minecraft:water_bucket");
+        wanted(false, stairs.setValue(StairBlock.HALF, Half.TOP), wet, "minecraft:water_bucket");
+        wanted(true, Blocks.FLOWER_POT.defaultBlockState(), Blocks.POTTED_POPPY.defaultBlockState(), "minecraft:poppy");
+        wanted(true, air, Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 3), "minecraft:water_bucket");
+    }
+
     private static void match(String contents, boolean wrong, BlockState placed, BlockState planned) {
         var match = BlockItems.compare(placed, planned);
         assertEquals(Contents.parse(contents), match.contents());

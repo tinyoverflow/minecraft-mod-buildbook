@@ -69,6 +69,9 @@ class NotebookStoreTest {
     @Test
     void everythingComesBack() {
         Notebook before = example();
+        var grass = before.getActive().add("minecraft:short_grass", 40);
+        grass.setPlanned(true);
+        before.getActive().exclude(grass);
         assertTrue(new NotebookStore(folder).save("play.example.org", before));
         var loaded = new NotebookStore(folder).load("play.example.org");
         assertNull(loaded.problem());
@@ -82,6 +85,8 @@ class NotebookStoreTest {
         assertEquals(2, section.getPalette().get(section.getBytes()[2 * 4095 + 1]).count("minecraft:stone_slab"));
         var wall = loaded.notebook().getActive();
         assertTrue(wall.getMaterials().getFirst().isPlanned());
+        assertEquals(java.util.Set.of("minecraft:short_grass"), wall.getUnwanted());
+        assertEquals(40, wall.getExcluded().getFirst().getGoal());
         assertEquals(((Site.Plan) before.getActive().getSite()).getDrawing(), ((Site.Plan) wall.getSite()).getDrawing());
         assertEquals(3, ((Site.Plan) wall.getSite()).getHeight());
         assertEquals(71, ((Site.Plan) wall.getSite()).getOpen(3L));

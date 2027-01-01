@@ -75,6 +75,8 @@ public final class Sites {
 
     private static final Set<Long> DIRTY = new LinkedHashSet<>();
     private static final Map<UUID, Known> PLANS = new HashMap<>();
+    /** What was excluded the last time, by the id of the project. */
+    private static final Map<UUID, Set<String>> UNWANTED = new HashMap<>();
     private static ClientLevel level;
     private static Site.Place place;
     private static int ticks;
@@ -161,6 +163,7 @@ public final class Sites {
         place = now == null ? null : Session.getPlace(now);
         DIRTY.clear();
         PLANS.clear();
+        UNWANTED.clear();
         ticks = 0;
         if (now != null) Session.getNotebook().getOpen().forEach(it -> DIRTY.addAll(sectionsOf(it.getSite())));
     }
@@ -170,6 +173,7 @@ public final class Sites {
         if (level == null) return;
         if (ticks++ % PLAN_INTERVAL == 0) findPlans();
         finishReading();
+        followWishes();
         if (ticks % FITTINGS_INTERVAL == 0) compareFittings(client.gameRenderer.mainCamera().position());
         long end = System.nanoTime() + BUDGET;
         var waiting = DIRTY.iterator();
@@ -177,6 +181,17 @@ public final class Sites {
             long section = waiting.next();
             waiting.remove();
             scan(section);
+        }
+    }
+
+    /** Looks again at a schematic when the player has excluded something from it, or brought it back. */
+    private static void followWishes() {
+        for (Project project : Session.getNotebook().getOpen()) {
+            if (!(project.getSite() instanceof Site.Plan plan)) continue;
+            var before = UNWANTED.put(project.getId(), project.getUnwanted());
+            if (before == null || before.equals(project.getUnwanted())) continue;
+            look(plan);
+            Announcer.skip();
         }
     }
 
@@ -232,11 +247,25 @@ public final class Sites {
         Known known = known(plan);
         if (known == null || known.blueprint == null) return Layers.ALL;
         int lowest = Layers.ALL;
+        var unwanted = unwanted(plan);
         for (long section : known.blueprint.getSections()) {
             Integer open = plan.getOpen(section);
-            lowest = Math.min(lowest, open == null ? known.blueprint.getLowest(section) : open);
+            lowest = Math.min(lowest, open == null ? known.blueprint.getLowest(section, unwanted) : open);
         }
         return lowest;
+    }
+
+    /** What the player has excluded from it. */
+    public static Set<String> unwanted(Site.Plan plan) {
+        for (Project project : Session.getNotebook().getProjects()) if (project.getSite() == plan) return project.getUnwanted();
+        return Set.of();
+    }
+
+    /** Takes something out of the schematic of a project, or brings it back. */
+    public static void exclude(Project project, Material material, boolean excluded) {
+        if (excluded) project.exclude(material);
+        else project.include(material);
+        finish();
     }
 
     /** Null if the site is in another world, or not known. */
@@ -367,8 +396,8 @@ public final class Sites {
             switch (project.getSite()) {
                 case Site.Corners corners -> changed |= scan(corners, section, blocks);
                 case Site.Plan plan -> {
-                    Preview.compare(plan, section, blocks);
-                    var found = PLANS.get(plan.getId()).blueprint.compare(section, blocks);
+                    Preview.compare(plan, section, blocks, project.getUnwanted());
+                    var found = PLANS.get(plan.getId()).blueprint.compare(section, blocks, project.getUnwanted());
                     var before = plan.getSections().get(section);
                     if (found.tally().equals(before) && Integer.valueOf(found.open()).equals(plan.getOpen(section))) continue;
                     // What was there before the player came is not worth a message.

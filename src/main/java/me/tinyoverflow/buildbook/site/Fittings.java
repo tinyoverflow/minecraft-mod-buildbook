@@ -6,6 +6,7 @@ import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import me.tinyoverflow.bookbinder.api.selection.BlockBox;
 import me.tinyoverflow.buildbook.core.Contents;
@@ -102,6 +103,10 @@ public final class Fittings {
     private final Map<BlockPos, Entry> signs = new HashMap<>();
     private AABB bounds;
     private byte[] looks;
+    /** What was found out the last time. */
+    private byte[] wanted;
+    private byte[] wantedOf;
+    private Set<String> unwanted;
     private Map<BlockPos, Misfit> misfits = Map.of();
     private Tally tally = NOTHING;
     private boolean fresh;
@@ -141,7 +146,32 @@ public final class Fittings {
 
     /** How each one is shown. It is another array as soon as something changes. */
     public byte[] getLooks() { return looks; }
+
+    /** Like above, but without those of which nothing is wanted. */
+    public byte[] getLooks(Set<String> unwanted) {
+        if (unwanted.isEmpty()) return looks;
+        if (looks != wantedOf || !unwanted.equals(this.unwanted)) {
+            wantedOf = looks;
+            this.unwanted = unwanted;
+            wanted = looks.clone();
+            for (int i = 0; i < wanted.length; i++) if (all.get(i) != null && isUnwanted(all.get(i), unwanted)) wanted[i] = HIDDEN;
+        }
+        return wanted;
+    }
+
+    private static boolean isUnwanted(Entry entry, Set<String> unwanted) {
+        // The text of a sign has no items, but goes with the sign.
+        return entry.block != null ? BlockItems.isUnwanted(entry.block, unwanted) : !entry.fitting.items().isEmpty() && entry.fitting.items().without(unwanted).isEmpty();
+    }
+
     public Map<BlockPos, Misfit> getMisfits() { return misfits; }
+
+    public Map<BlockPos, Misfit> getMisfits(Set<String> unwanted) {
+        if (unwanted.isEmpty() || misfits.isEmpty()) return misfits;
+        var left = new HashMap<>(misfits);
+        for (Entry it : all) if (it != null && it.misfit != null && isUnwanted(it, unwanted)) left.remove(it.fitting.pos());
+        return left;
+    }
     /** What is built of them. */
     Tally getTally() { return tally; }
     /** Whether something was seen for the first time in the last comparison. */
