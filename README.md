@@ -48,6 +48,10 @@ What is missing shines through, and what you have placed becomes solid. Only blo
 
 Buildbook can also go up by itself and show the next layer when one is finished. Signs, item frames, paintings and armor stands belong to the schematic as well.
 
+- **Leave something out:** you don't want the grass or the lanterns? Point at a material in the project and click the small cross. It no longer counts and disappears from the world. What you left out is at the end of the list, and the small plus brings it back.
+- **Only what you carry:** at the building site, the note lists what you can build with right now. First comes your hotbar, then the rest of your inventory.
+- **The last blocks:** if only five of the block in your hand are missing, their places light up, even through walls. You can change the number.
+
 ### Save your own builds
 
 Click the disk above your schematics and [mark out](#building-sites) what you have built. Give it a name, and it is in your book, ready to be built again somewhere else. The files also work in Litematica, WorldEdit and other programs.
@@ -86,7 +90,7 @@ Without a building site, you tick off yourself what is done.
 
 ## Together with Litematica
 
-You don't need [Litematica](https://modrinth.com/mod/litematica), but both get along. A schematic that you have placed with Litematica can be the building site of a project, too. Buildbook then takes the materials from it and counts what is in the right place.
+You don't need [Litematica](https://modrinth.com/mod/litematica), but both get along. A schematic that you have placed with Litematica can be the building site of a project, too. Buildbook then takes the materials from it and counts what is in the right place. Materials you leave out are still shown by Litematica itself.
 
 ## Together with Stashbook
 
@@ -103,6 +107,8 @@ Without Stashbook, **H** still marks the needed items in every container you ope
 - **Schematics:** `.litematic`, `.schem` and `.nbt`, with folders, search and a model you can turn, by day or at night.
 - **Placing:** arrows, a ring and handles in the world instead of commands.
 - **Checking:** wrong and turned blocks are red, with a sign that says what should be there.
+- **Your choice:** leave out materials of a schematic, separately for each project.
+- **Last blocks:** the places you have missed light up through walls.
 - **Saving:** mark out a building and save it as a schematic.
 - **Shopping list:** search and sort it by name, progress or what is still missing. What is finished moves to the bottom.
 - **Projects:** as many as you like, separate for each server and world.
@@ -133,7 +139,7 @@ The handles of a building site are two [Blockbench](https://www.blockbench.net) 
 
 ## Settings
 
-All settings are in the book, behind the last tab. You choose how the note looks, what of a schematic can be seen, how wrong blocks are marked, and if the view flies while you place something. There you also choose between the light book, the dark book and the look of your resource pack. All keys can be changed in Minecraft's own controls menu.
+All settings are in the book, behind the last tab. You choose how the note looks, what of a schematic can be seen, how wrong blocks are marked, when the last blocks light up, and if the view flies while you place something. There you also choose between the light book, the dark book and the look of your resource pack. All keys can be changed in Minecraft's own controls menu.
 
 ## Requirements
 
