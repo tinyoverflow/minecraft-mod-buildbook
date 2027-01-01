@@ -23,6 +23,7 @@ import me.tinyoverflow.buildbook.core.Material;
 import me.tinyoverflow.buildbook.core.Project;
 import me.tinyoverflow.buildbook.core.Section;
 import me.tinyoverflow.buildbook.core.Site;
+import me.tinyoverflow.buildbook.core.Tally;
 import me.tinyoverflow.buildbook.count.Aging;
 import me.tinyoverflow.buildbook.count.BlockItems;
 import me.tinyoverflow.buildbook.preview.Preview;
@@ -74,10 +75,22 @@ public final class Sites {
 
     private record Read(Blueprint blueprint, Schematic schematic) {}
 
+    /**
+     * The layer that is built right now.
+     *
+     * @param number counted from the bottom of the schematic, beginning with 1
+     * @param needed all items of it, even those that are built
+     */
+    public record Phase(int number, Map<String, Integer> needed, Tally tally) {}
+
     private static final Set<Long> DIRTY = new LinkedHashSet<>();
     private static final Map<UUID, Known> PLANS = new HashMap<>();
     /** What was excluded the last time, by the id of the project. */
     private static final Map<UUID, Set<String>> UNWANTED = new HashMap<>();
+    /** The last one that was asked for. It stays the same until something changes. */
+    private static Phase phase;
+    private static Site.Plan phaseOf;
+    private static int phaseLayer;
     private static ClientLevel level;
     private static Site.Place place;
     private static int ticks;
@@ -165,6 +178,7 @@ public final class Sites {
         DIRTY.clear();
         PLANS.clear();
         UNWANTED.clear();
+        phaseOf = null;
         ticks = 0;
         if (now != null) Session.getNotebook().getOpen().forEach(it -> DIRTY.addAll(sectionsOf(it.getSite())));
     }
@@ -254,6 +268,30 @@ public final class Sites {
             lowest = Math.min(lowest, open == null ? known.blueprint.getLowest(section, unwanted) : open);
         }
         return lowest;
+    }
+
+    /** What belongs to the layer of {@link #getLayer}. Null if no block is missing, or if that is not known. */
+    public static Phase getPhase(Site.Plan plan) {
+        int layer = getLayer(plan);
+        if (layer == Layers.ALL) return null;
+        if (plan == phaseOf && layer == phaseLayer) return phase;
+        var blueprint = known(plan).blueprint;
+        var needed = new HashMap<String, Integer>();
+        var tally = new Tally();
+        for (long section : blueprint.getSections()) {
+            if (!blueprint.reaches(section, layer)) continue;
+            LevelChunk chunk = chunk(section);
+            boolean loaded = chunk != null && !chunk.isEmpty();
+            // Far away, only what was seen the last time is known.
+            Integer open = plan.getOpen(section);
+            if (!loaded && open != null && open > layer) continue;
+            blueprint.count(section, layer, loaded ? blocks(chunk, section) : null, needed, tally);
+        }
+        int bottom = plan.getDrawing() == null ? blueprint.getLowest() : plan.getDrawing().placement().box().minY();
+        phase = new Phase(layer - bottom + 1, needed, tally);
+        phaseOf = plan;
+        phaseLayer = layer;
+        return phase;
     }
 
     /** Where an item is still missing, in all chunks that are loaded. Only quick if there are not many left. */
@@ -376,6 +414,7 @@ public final class Sites {
             known.moved = false;
             known.blueprint = read.join().blueprint;
             known.schematic = read.join().schematic;
+            phaseOf = null;
             for (Project project : Session.getNotebook().getOpen()) {
                 if (!(project.getSite() instanceof Site.Plan plan) || known(plan) != known) continue;
                 if (moved) plan.clear();
@@ -413,6 +452,7 @@ public final class Sites {
             switch (project.getSite()) {
                 case Site.Corners corners -> changed |= scan(corners, section, blocks);
                 case Site.Plan plan -> {
+                    if (plan == phaseOf) phaseOf = null;
                     Preview.compare(plan, section, blocks, project.getUnwanted());
                     var found = PLANS.get(plan.getId()).blueprint.compare(section, blocks, project.getUnwanted());
                     var before = plan.getSections().get(section);

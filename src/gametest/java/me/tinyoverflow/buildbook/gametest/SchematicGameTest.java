@@ -249,7 +249,16 @@ public final class SchematicGameTest implements FabricClientGameTest {
         context.waitFor(client -> Preview.isReady());
         context.waitTicks(20);
         context.takeScreenshot("schematic-building");
-        player.run(client -> check(me.tinyoverflow.buildbook.NoteHud.getShown().lines().isEmpty() && !me.tinyoverflow.buildbook.NoteHud.getShown().done(), "The note shows what the player does not have"));
+        // With nothing in the inventory, it is about the lowest layer, and then about the next one.
+        shows(player, "minecraft:oak_planks 0 / 35");
+        layer(player, 1);
+        run.accept("fill " + box.minX() + " " + FLOOR + " " + box.minZ() + " " + box.maxX() + " " + FLOOR + " " + box.maxZ() + " minecraft:oak_planks");
+        context.waitTicks(25);
+        context.takeScreenshot("schematic-next-layer");
+        shows(player, "minecraft:bricks 7 / 19", "minecraft:chest 0 / 1", "minecraft:oak_door 0 / 1", "minecraft:water_bucket 0 / 1");
+        layer(player, 2);
+        run.accept("fill " + box.minX() + " " + FLOOR + " " + box.minZ() + " " + box.maxX() + " " + FLOOR + " " + box.maxZ() + " minecraft:air");
+        context.waitTicks(25);
         player.run(client -> check(active().getSite().getTally().get(BRICKS).built() == 7, "Built: " + active().getSite().getTally().get(BRICKS)));
     }
 
@@ -293,6 +302,11 @@ public final class SchematicGameTest implements FabricClientGameTest {
         run.accept("tp @p 0.5 " + FLOOR + " 0.5 0 0");
         run.accept("clear @p");
         context.waitTicks(10);
+    }
+
+    private static void layer(Player player, int number) {
+        int shown = player.get(client -> me.tinyoverflow.buildbook.NoteHud.getShown().layer());
+        check(shown == number, "The note is about layer " + shown + " instead of " + number);
     }
 
     private static void shows(Player player, String... lines) {

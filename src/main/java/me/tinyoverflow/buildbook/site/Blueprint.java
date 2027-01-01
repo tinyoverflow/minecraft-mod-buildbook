@@ -28,6 +28,7 @@ public final class Blueprint {
         /** In the world. */
         private final IntArrayList layers = new IntArrayList();
         private int lowest = Layers.ALL;
+        private int highest = Integer.MIN_VALUE;
         /** Like above, but without what is not wanted. Empty if that was not needed yet. */
         private Set<String> unwanted = Set.of();
         private int lowestWanted;
@@ -81,6 +82,7 @@ public final class Blueprint {
         part.states.add(state);
         part.layers.add(layer);
         part.lowest = Math.min(part.lowest, layer);
+        part.highest = Math.max(part.highest, layer);
         contents.items().forEach((item, count) -> {
             needed.merge(item, count, Integer::sum);
             part.needed.merge(item, count, Integer::sum);
@@ -142,6 +144,35 @@ public final class Blueprint {
             match.contents().items().forEach((item, count) -> tally.add(item, count, match.wrong() && !item.equals(BlockItems.WATER) ? count : 0));
         }
         return new Found(tally, open);
+    }
+
+    /** Where the whole schematic begins. */
+    int getLowest() { return parts.values().stream().mapToInt(it -> it.lowest).min().orElse(0); }
+
+    /** Whether some of a layer is in this section. */
+    boolean reaches(long section, int layer) {
+        Part part = parts.get(section);
+        return part.lowest <= layer && layer <= part.highest;
+    }
+
+    /**
+     * What a section has of one layer.
+     *
+     * @param blocks null if they are not known
+     * @param needed all items of the layer are added to it
+     * @param tally and those that are built
+     */
+    void count(long section, int layer, Blocks blocks, Map<String, Integer> needed, Tally tally) {
+        Part part = parts.get(section);
+        for (int i = 0; i < part.places.size(); i++) {
+            if (part.layers.getInt(i) != layer) continue;
+            var state = part.states.get(i);
+            BlockItems.of(state).items().forEach((item, count) -> needed.merge(item, count, Integer::sum));
+            if (blocks == null) continue;
+            int place = part.places.getShort(i);
+            var match = BlockItems.compare(blocks.get(place & 15, place >> 8, place >> 4 & 15), state);
+            match.contents().items().forEach((item, count) -> tally.add(item, count, match.wrong() && !item.equals(BlockItems.WATER) ? count : 0));
+        }
     }
 
     /** How many of an item belong into a section. */

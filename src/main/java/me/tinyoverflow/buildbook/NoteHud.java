@@ -13,10 +13,13 @@ import me.tinyoverflow.bookbinder.api.Skins;
 import me.tinyoverflow.bookbinder.api.TextLayout;
 import me.tinyoverflow.bookbinder.api.selection.Selection;
 import me.tinyoverflow.buildbook.book.Rows;
+import me.tinyoverflow.buildbook.compat.Stock;
 import me.tinyoverflow.buildbook.core.Amounts;
 import me.tinyoverflow.buildbook.core.BuildList;
 import me.tinyoverflow.buildbook.core.Material;
 import me.tinyoverflow.buildbook.core.Project;
+import me.tinyoverflow.buildbook.core.Site;
+import me.tinyoverflow.buildbook.count.BlockItems;
 import me.tinyoverflow.buildbook.settings.Config;
 import me.tinyoverflow.buildbook.site.Sites;
 import net.minecraft.client.DeltaTracker;
@@ -55,8 +58,14 @@ public final class NoteHud {
         }
     }
 
-    /** What is on the note. If everything is done, that is all it says. Without lines the player has nothing with them that could be built. */
-    public record Content(String title, int percent, List<Line> lines, int more, boolean done) {}
+    /**
+     * What is on the note. If everything is done, that is all it says.
+     *
+     * @param layer the number of the layer that the lines are about, 0 if they are about the whole project
+     */
+    public record Content(String title, int percent, List<Line> lines, int more, boolean done, int layer) {
+        public Content(String title, int percent, List<Line> lines, int more, boolean done) { this(title, percent, lines, more, done, 0); }
+    }
 
     /** They move, so each material needs its own. */
     private static final Map<String, SegmentedBar> BARS = new HashMap<>();
@@ -102,17 +111,47 @@ public final class NoteHud {
         for (String item : open) if (amounts.get(item).carried() > 0) others.add(item);
         if (!Config.BUILDING_CARRIED.get()) others.addAll(open);
         String held = ItemIds.of(player.getInventory().getSelectedItem().getItem());
+        var all = amounts.values().stream().reduce(Amounts.NONE, Amounts::plus);
+        int percent = all.goal() == 0 ? 0 : (int) ((all.built() + all.ticked()) * 100 / all.goal());
+        String title = Names.of(project).getString();
         var list = BuildList.of(open, items(player, IntStream.range(0, slots)), others, Config.ROWS.get());
+        if (list.items().isEmpty()) {
+            var next = toGet(project, open, title, percent);
+            if (next != null) return next;
+            list = BuildList.of(open, List.of(), open, Config.ROWS.get());
+        }
         var wrong = project.getMaterials().stream().filter(it -> Progress.wrong(project, it) > 0).map(Material::getItem).toList();
         var lines = new ArrayList<Line>();
         for (String item : list.items()) {
             Amounts known = amounts.get(item);
-            String count = Numbers.format(known.built() + known.ticked()) + " / " + Numbers.format(known.goal()) + (wrong.contains(item) ? " !" : "");
-            lines.add(new Line(item, ItemIds.icon(item), ItemIds.name(item).getString(), known, count, item.equals(held), wrong.contains(item)));
+            lines.add(line(item, known, item.equals(held), wrong.contains(item)));
         }
-        var all = amounts.values().stream().reduce(Amounts.NONE, Amounts::plus);
-        int percent = all.goal() == 0 ? 0 : (int) ((all.built() + all.ticked()) * 100 / all.goal());
-        return new Content(Names.of(project).getString(), percent, lines, list.more(), false);
+        return new Content(title, percent, lines, list.more(), false);
+    }
+
+    private static Line line(String item, Amounts amounts, boolean held, boolean wrong) {
+        String count = Numbers.format(amounts.built() + amounts.ticked()) + " / " + Numbers.format(amounts.goal()) + (wrong ? " !" : "");
+        return new Line(item, ItemIds.icon(item), ItemIds.name(item).getString(), amounts, count, held, wrong);
+    }
+
+    /** What the player has to get for the layer they are at, if they have nothing with them. Null if there are no layers, or nothing of this one is open. */
+    private static Content toGet(Project project, List<String> open, String title, int percent) {
+        var phase = Progress.siteOf(project) instanceof Site.Plan plan ? Sites.getPhase(plan) : null;
+        if (phase == null) return null;
+        var lines = new ArrayList<Line>();
+        for (String item : open) {
+            int goal = phase.needed().getOrDefault(item, 0);
+            var count = phase.tally().get(item);
+            int rest = goal - count.built() + count.wrong();
+            if (rest <= 0) continue;
+            long stored = Stock.count(ItemIds.find(item));
+            // One bucket is enough for a lake.
+            if (item.equals(BlockItems.WATER) && stored > 0) stored = rest;
+            lines.add(line(item, new Amounts(goal, goal - rest, 0, 0, Math.min(rest, stored)), false, count.wrong() > 0));
+        }
+        if (lines.isEmpty()) return null;
+        int rows = Math.min(lines.size(), Config.ROWS.get());
+        return new Content(title, percent, List.copyOf(lines.subList(0, rows)), lines.size() - rows, false, phase.number());
     }
 
     /** What is in some slots of the inventory. */
@@ -149,15 +188,17 @@ public final class NoteHud {
         var font = Minecraft.getInstance().font;
         int widest = font.width(content.title) + font.width(content.percent + " %") + 24;
         for (Line line : content.lines) widest = Math.max(widest, font.width(line.name) + font.width(line.count) + 38);
-        if (content.lines.isEmpty()) widest = Math.max(widest, font.width(only(content)) + 24);
+        if (content.lines.isEmpty()) widest = Math.max(widest, font.width(done()) + 24);
         return Math.clamp(widest, LEAST, MOST);
     }
 
-    /** What the note says instead of a list. */
-    private static String only(Content content) { return Component.translatable(content.done ? "buildbook.toast.all" : "buildbook.build.nothing").getString(); }
+    private static String done() { return Component.translatable("buildbook.toast.all").getString(); }
+
+    /** Where the lines begin. */
+    private static int top(Content content) { return content.layer > 0 ? 28 : 17; }
 
     public static int height(Content content) {
-        return HEADER + (content.lines.isEmpty() ? 14 : content.lines.size() * ROW + (content.more > 0 ? 10 : 0)) + 2;
+        return top(content) + 3 + (content.lines.isEmpty() ? 14 : content.lines.size() * ROW + (content.more > 0 ? 10 : 0)) + 2;
     }
 
     /** @param bars one for each material. They move, so every place that shows a note needs its own */
@@ -176,14 +217,15 @@ public final class NoteHud {
         pen.textRight(percent, x + width - 6, y + 6, muted, shadow);
         pen.text(TextLayout.fit(content.title, width - 18 - font.width(percent), font::width), x + 6, y + 6, heading, shadow);
         if (content.lines.isEmpty()) {
-            if (content.done) pen.icon(BookIcon.CHECK, x + 6, y + HEADER + 1, skin.getYes());
-            pen.text(TextLayout.fit(only(content), width - 12, font::width), x + (content.done ? 18 : 6), y + HEADER, content.done ? text : muted, shadow);
+            pen.icon(BookIcon.CHECK, x + 6, y + HEADER + 1, skin.getYes());
+            pen.text(done(), x + 18, y + HEADER, text, shadow);
             return;
         }
+        if (content.layer > 0) pen.text(TextLayout.fit(Component.translatable("buildbook.build.layer", content.layer).getString(), width - 12, font::width), x + 6, y + 17, muted, shadow);
         bars.keySet().removeIf(it -> content.lines.stream().noneMatch(line -> line.item.equals(it)));
         for (int i = 0; i < content.lines.size(); i++) {
             Line line = content.lines.get(i);
-            int top = y + 17 + i * ROW;
+            int top = y + top(content) + i * ROW;
             if (line.held) g.fill(x + 3, top - 1, x + width - 3, top + 15, heading & 0xffffff | 0x30000000);
             var pose = g.pose();
             pose.pushMatrix();
@@ -197,6 +239,6 @@ public final class NoteHud {
             bar.setSegments(Rows.segments(line.amounts));
             bar.draw(g, x + 23, top + 10, width - 29, 4);
         }
-        if (content.more > 0) pen.text(Component.translatable(content.more == 1 ? "buildbook.more.one" : "buildbook.more", content.more).getString(), x + 23, y + 17 + content.lines.size() * ROW + 1, muted, shadow);
+        if (content.more > 0) pen.text(Component.translatable(content.more == 1 ? "buildbook.more.one" : "buildbook.more", content.more).getString(), x + 23, y + top(content) + content.lines.size() * ROW + 1, muted, shadow);
     }
 }

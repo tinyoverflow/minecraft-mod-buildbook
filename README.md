@@ -49,7 +49,7 @@ What is missing shines through, and what you have placed becomes solid. Only blo
 Buildbook can also go up by itself and show the next layer when one is finished. Signs, item frames, paintings and armor stands belong to the schematic as well.
 
 - **Leave something out:** you don't want the grass or the lanterns? Point at a material in the project and click the small cross. It no longer counts and disappears from the world. What you left out has its own heading at the end of the list, and the small plus brings it back.
-- **Only what you carry:** at the building site, the note lists what you can build with right now. First comes your hotbar, then the rest of your inventory.
+- **Only what you carry:** at the building site, the note lists what you can build with right now. First comes your hotbar, then the rest of your inventory. If you have nothing for it, you see what is missing in the current layer.
 - **The last blocks:** if only five of the block in your hand are missing, their places light up, even through walls. You can change the number.
 
 ### Save your own builds
