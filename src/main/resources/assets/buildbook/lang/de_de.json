@@ -51,7 +51,7 @@
   "buildbook.exclude": "Weglassen",
   "buildbook.exclude.explained": "Bei diesem Vorhaben weglassen",
   "buildbook.include": "Wieder dazunehmen",
-  "buildbook.excluded": "Weggelassen, %s Stück",
+  "buildbook.excluded": "Weggelassen",
   "buildbook.excluded.tooltip": "Steht im Bauplan, zählt aber nicht mit und ist in der Welt nicht zu sehen",
   "buildbook.remove": "Vom Zettel streichen",
   "buildbook.material.remove": "Streichen",

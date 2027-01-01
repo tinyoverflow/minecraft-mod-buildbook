@@ -25,8 +25,8 @@ public record MaterialEntry(Project project, Material material) {
 
     /** Whether the player has taken it out of the schematic. */
     public boolean isExcluded() { return project.getExcluded().contains(material); }
-    /** Instead of the amount in stacks, it says that it is not needed. */
-    public Component getDetail() { return isExcluded() ? Component.translatable("buildbook.excluded", getAmount()) : getStacks(); }
+    /** The heading above it, null if it has none. */
+    public Component getGroup() { return isExcluded() ? Component.translatable("buildbook.excluded") : null; }
     /** What is not needed has none. */
     public String getShownAmount() { return isExcluded() ? "" : getAmount(); }
     /** The player can change it. */
