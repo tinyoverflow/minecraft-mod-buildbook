@@ -84,7 +84,8 @@ public final class BuildbookSettings implements BookbinderMod {
         category(chapter, "world", "mistakes").add(
             toggle("wrong", Config.GHOST_WRONG).setVisible(Config.GHOST::get),
             choice("marks", Config.MARKS).setVisible(Config.GHOST::get),
-            toggle("tuning", Config.TUNING));
+            toggle("tuning", Config.TUNING),
+            toggle("tuningStop", Config.TUNING_STOP).setVisible(Config.TUNING::get));
         category(chapter, "world", "decoration").add(
             toggle("fittings", Config.FITTINGS),
             toggle("signs", Config.SIGNS).setVisible(Config.FITTINGS::get),

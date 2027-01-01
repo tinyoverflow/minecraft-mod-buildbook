@@ -66,7 +66,7 @@ public final class MarkHud {
                 var tuning = mistake.getTuning();
                 yield List.of(new Line(text("is"), new ItemStack(BlockItems.icon(mistake.placed())), note(tuning.placed())),
                     new Line(text("wanted"), new ItemStack(BlockItems.icon(mistake.wanted())), note(tuning.wanted())),
-                    new Line(text("tune"), ItemStack.EMPTY, Component.translatable("buildbook.mark.clicks", tuning.getClicks()).getString()));
+                    new Line(text("tune"), ItemStack.EMPTY, tuning.getClicks() == 0 ? text("tuned") : Component.translatable("buildbook.mark.clicks", tuning.getClicks()).getString()));
             }
             case Mistake mistake -> {
                 var way = mistake.getWay();
@@ -84,7 +84,7 @@ public final class MarkHud {
     private static Line line(String label, Misfit.Side side) { return new Line(text(label), side.icon(), side.text().getString()); }
 
     private static String title(Problem problem) {
-        if (problem instanceof Mistake mistake && mistake.getTuning() != null) return text("untuned");
+        if (problem instanceof Mistake mistake && mistake.getTuning() != null) return text(mistake.getTuning().getClicks() == 0 ? "intune" : "untuned");
         return text(problem instanceof Misfit misfit ? misfit.title() : problem.turned() ? "turned" : "other");
     }
 
@@ -115,7 +115,12 @@ public final class MarkHud {
         }
         NOTES.forEach((pos, note) -> {
             boolean leaving = !pos.equals(place);
-            if (leaving) note.shown.setTarget(0);
+            if (leaving) {
+                note.shown.setTarget(0);
+                // The last click is the most important one.
+                var last = Marks.getLast(pos);
+                if (last != null) note.problem = last;
+            }
             note.shown.step(leaving ? seconds * LEAVING : seconds);
         });
         NOTES.values().removeIf(it -> it.shown.getTarget() == 0 && it.shown.getValue() < .02);

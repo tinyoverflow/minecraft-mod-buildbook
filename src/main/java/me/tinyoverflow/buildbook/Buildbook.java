@@ -6,6 +6,7 @@ import me.tinyoverflow.buildbook.compat.Schematics;
 import me.tinyoverflow.buildbook.compat.Stock;
 import me.tinyoverflow.buildbook.preview.MarkHud;
 import me.tinyoverflow.buildbook.preview.Preview;
+import me.tinyoverflow.buildbook.preview.Tuner;
 import me.tinyoverflow.buildbook.preview.SchematicRenderer;
 import me.tinyoverflow.buildbook.site.PaintingChooser;
 import me.tinyoverflow.buildbook.site.Sites;
@@ -39,6 +40,7 @@ public final class Buildbook implements ClientModInitializer {
         Sites.register();
         Preview.register();
         PaintingChooser.register();
+        Tuner.register();
         PictureInPictureRendererRegistry.register(context -> new SchematicRenderer());
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
             // The other mods are ready now.

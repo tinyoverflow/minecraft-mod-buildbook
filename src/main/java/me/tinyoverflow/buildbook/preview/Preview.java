@@ -22,6 +22,7 @@ import me.tinyoverflow.buildbook.site.Sites;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -202,6 +203,16 @@ public final class Preview {
         schematic = null;
         placement = null;
         moved = null;
+    }
+
+    /** What a schematic wants at this place, or null. */
+    static BlockState getPlanned(BlockPos pos) {
+        for (Ghost ghost : GHOSTS.values()) {
+            if (!ghost.getLayout().placement().box().contains(pos.getX(), pos.getY(), pos.getZ())) continue;
+            var wanted = ghost.getWanted(pos);
+            if (!wanted.isAir()) return wanted;
+        }
+        return null;
     }
 
     /** What is built correctly is not shown, and what is not wanted neither. Called with what stands in a section of the world. */

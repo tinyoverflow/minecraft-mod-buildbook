@@ -104,6 +104,23 @@ public final class Marks {
         return mark == null || mark.gone ? null : mark.problem;
     }
 
+    /** What was wrong at a place until now, or null. */
+    static Problem getLast(BlockPos pos) {
+        var mark = MARKS.get(pos);
+        return mark == null ? null : mark.problem;
+    }
+
+    /** Note blocks are faster than the others, so that the player does not miss the right note. */
+    private static void tune() {
+        MARKS.forEach((pos, mark) -> {
+            if (!(mark.problem instanceof Mistake it) || it.getTuning() == null) return;
+            var now = Tuner.see(pos);
+            if (now.getBlock() != it.wanted().getBlock()) return;
+            mark.problem = it.withNote(now);
+            if (it.withNote(now).getTuning().getClicks() == 0) mark.gone = true;
+        });
+    }
+
     /** Like above, but null if it is not about a block. */
     public static Mistake getLooked() { return getProblem() instanceof Mistake it ? it : null; }
 
@@ -112,6 +129,7 @@ public final class Marks {
 
     static void clear() {
         MARKS.clear();
+        Tuner.clear();
         PARTS.clear();
         looked = null;
     }
@@ -150,7 +168,7 @@ public final class Marks {
             long key = it.getKey();
             var pos = middle.offset((int) (key >> 12 & 63) - 32, (int) (key >> 6 & 63) - 32, (int) (key & 63) - 32);
             if (Config.MARKS.get() != Config.Mark.THROUGH && isEnclosed(level, pos, eye)) continue;
-            var mistake = Mistake.of(level.getBlockState(pos), it.getValue().getWanted(pos));
+            var mistake = Mistake.of(Tuner.see(pos), it.getValue().getWanted(pos));
             if (mistake != null) found.put(pos, mistake);
         }
     }
@@ -235,6 +253,7 @@ public final class Marks {
         PARTS.clear();
         var client = Minecraft.getInstance();
         if (MARKS.isEmpty() || client.level == null) return;
+        tune();
         boolean through = Config.MARKS.get() == Config.Mark.THROUGH;
         double part = 1 - Math.exp(-seconds * SPEED);
         var forward = new Vec3(client.gameRenderer.mainCamera().forwardVector());

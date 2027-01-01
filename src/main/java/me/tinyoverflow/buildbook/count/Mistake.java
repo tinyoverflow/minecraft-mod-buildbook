@@ -39,9 +39,12 @@ public record Mistake(BlockState placed, BlockState wanted, boolean turned) impl
         return placed.getBlock() == wanted.getBlock() || onWall(placed) != onWall(wanted) || way(placed, wanted) != null;
     }
 
-    /** Null if it is not about a note block with another note. */
+    /** The same mistake, but with another note. */
+    public Mistake withNote(BlockState now) { return new Mistake(now, wanted, turned); }
+
+    /** Null if it is not about the note of a note block. */
     public Tuning getTuning() {
-        return BlockItems.isOutOfTune(placed, wanted) ? new Tuning(placed.getValue(BlockStateProperties.NOTE), wanted.getValue(BlockStateProperties.NOTE)) : null;
+        return placed.getBlock() == wanted.getBlock() && wanted.hasProperty(BlockStateProperties.NOTE) ? new Tuning(placed.getValue(BlockStateProperties.NOTE), wanted.getValue(BlockStateProperties.NOTE)) : null;
     }
 
     /** What is different, null if there is no simple word for it. */

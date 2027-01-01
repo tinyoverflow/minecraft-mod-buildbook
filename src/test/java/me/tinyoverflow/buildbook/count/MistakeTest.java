@@ -92,6 +92,7 @@ class MistakeTest {
         // After 24 comes 0.
         assertEquals(8, new Mistake.Tuning(24, 7).getClicks());
         assertEquals(24, new Mistake.Tuning(8, 7).getClicks());
+        assertEquals(0, mistake.withNote(wanted).getTuning().getClicks());
         // They change on their own.
         assertNull(Mistake.of(wanted.setValue(NoteBlock.POWERED, true).setValue(NoteBlock.INSTRUMENT, NoteBlockInstrument.BASS), wanted));
         assertNull(Mistake.of(Blocks.STONE.defaultBlockState(), wanted).getTuning());

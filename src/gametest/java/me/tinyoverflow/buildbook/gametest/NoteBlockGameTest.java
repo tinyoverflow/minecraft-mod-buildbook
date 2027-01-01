@@ -57,12 +57,16 @@ public final class NoteBlockGameTest implements FabricClientGameTest {
             tuning(player, 2, "last", 7);
             player.run(client -> check(built(5, 2), "Built: " + active().getSite().getTally()));
             tuning(player, 0, "middle", 3);
-            for (int i = 2; i >= 0; i--) {
+            // As fast as possible, and more often than needed.
+            for (int i = 2; i >= -4; i--) {
                 context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
-                context.waitTicks(15);
+                context.waitTick();
                 int left = i;
-                player.run(client -> check(left == 0 ? Marks.getProblem() == null : clicks() == left, "After a click: " + Marks.getProblem()));
+                player.run(client -> check(left <= 0 ? Marks.getProblem() == null : clicks() == left, left + " clicks left, but: " + Marks.getProblem()));
+                if (left == 0) context.takeScreenshot("notes-done");
             }
+            context.waitTicks(20);
+            player.run(client -> check(client.level.getBlockState(new BlockPos(0, FLOOR + 1, 4)).getValue(NoteBlock.NOTE) == 7, "Clicked too far"));
             context.takeScreenshot("notes-tuned");
             player.run(client -> {
                 check(built(5, 1), "Built after tuning: " + active().getSite().getTally());
@@ -73,6 +77,20 @@ public final class NoteBlockGameTest implements FabricClientGameTest {
                 check(built(5, 0) && Marks.count() == 0, "It still matters: " + active().getSite().getTally());
                 Config.TUNING.set(true);
             });
+            context.waitTicks(20);
+            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+            context.waitTicks(20);
+            player.run(client -> {
+                check(Marks.getProblem() == null, "A right note can be changed: " + Marks.getProblem());
+                Config.TUNING_STOP.set(false);
+            });
+            context.waitTicks(5);
+            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+            context.waitTicks(20);
+            player.run(client -> check(clicks() == 24, "The player cannot change it any more: " + Marks.getProblem()));
+            player.run(client -> Config.TUNING_STOP.set(true));
+            // All the way around, with the button held down.
+            context.getInput().holdMouseFor(InputConstants.MOUSE_BUTTON_RIGHT, 24 * 4 + 30);
             context.waitTicks(20);
             player.run(client -> check(built(5, 1) && Marks.count() == 1, "It does not matter again: " + active().getSite().getTally()));
         }
