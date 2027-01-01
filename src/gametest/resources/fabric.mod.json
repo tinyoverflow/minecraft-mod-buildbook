@@ -13,6 +13,7 @@
       "me.tinyoverflow.buildbook.gametest.LibraryGameTest",
       "me.tinyoverflow.buildbook.gametest.MovingGameTest",
       "me.tinyoverflow.buildbook.gametest.FittingsGameTest",
+      "me.tinyoverflow.buildbook.gametest.NoteBlockGameTest",
       "me.tinyoverflow.buildbook.gametest.StockGameTest",
       "me.tinyoverflow.buildbook.gametest.LitematicaGameTest",
       "me.tinyoverflow.buildbook.gametest.GalleryGameTest",

@@ -54,7 +54,23 @@ public final class BlockItems {
      */
     public enum Fit { MISSING, OTHER, WRONG, RIGHT }
 
+    /** Whether a note block has to have the planned note. */
+    private static volatile boolean tuned = true;
+
     private BlockItems() {}
+
+    /** Returns whether that is new. Everything has to be compared again then. */
+    public static boolean setTuned(boolean now) {
+        boolean changed = tuned != now;
+        tuned = now;
+        return changed;
+    }
+
+    /** Whether it is the planned note block, but with another note. What it sounds like depends on the block below. */
+    static boolean isOutOfTune(BlockState placed, BlockState planned) {
+        return tuned && placed.getBlock() == planned.getBlock() && planned.hasProperty(BlockStateProperties.NOTE)
+            && !placed.getValue(BlockStateProperties.NOTE).equals(planned.getValue(BlockStateProperties.NOTE));
+    }
 
     /** Doors and beds have two blocks but are only counted once. */
     public static Contents of(BlockState state) {
@@ -210,6 +226,7 @@ public final class BlockItems {
         // A torch on the wall instead of the ground, for example. Pots and candles can still be missing their second item.
         boolean aged = complete && !of(placed).equals(of(planned)) && Aging.isSame(of(planned), of(placed));
         if (placed.getBlock() != planned.getBlock() && !aged) return !complete;
+        if (isOutOfTune(placed, planned)) return false;
         var sides = sides(placed);
         var wanted = sides(planned);
         int most = Math.min(sides.size(), wanted.size());

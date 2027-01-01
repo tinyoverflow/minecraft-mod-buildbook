@@ -199,12 +199,13 @@ public final class Sites {
         }
     }
 
-    /** Looks again at a schematic when the player has excluded something from it, or brought it back. */
+    /** Looks again at a schematic when the player has excluded something from it, or brought it back, and when note blocks matter or not. */
     private static void followWishes() {
+        boolean changed = BlockItems.setTuned(Config.TUNING.get());
         for (Project project : Session.getNotebook().getOpen()) {
             if (!(project.getSite() instanceof Site.Plan plan)) continue;
             var before = UNWANTED.put(project.getId(), project.getUnwanted());
-            if (before == null || before.equals(project.getUnwanted())) continue;
+            if (!changed && (before == null || before.equals(project.getUnwanted()))) continue;
             look(plan);
             Announcer.skip();
         }

@@ -59,6 +59,8 @@ public final class Config {
     /** Whether blocks that are placed the wrong way around, or are other ones, are red. */
     public static final SettingValue<Boolean> GHOST_WRONG = FILE.toggle("ghostWrong", true);
     public static final SettingValue<Mark> MARKS = FILE.choice("marks", Mark.VISIBLE);
+    /** Whether note blocks with another note than planned are wrong. */
+    public static final SettingValue<Boolean> TUNING = FILE.toggle("noteBlocks", true);
     /** Whether the last places for the block in the hand are highlighted. */
     public static final SettingValue<Boolean> LAST = FILE.toggle("lastBlocks", true);
     /** From how many on. */

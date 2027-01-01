@@ -107,6 +107,7 @@ Without Stashbook, **H** still marks the needed items in every container you ope
 - **Schematics:** `.litematic`, `.schem` and `.nbt`, with folders, search and a model you can turn, by day or at night.
 - **Placing:** arrows, a ring and handles in the world instead of commands.
 - **Checking:** wrong and turned blocks are red, with a sign that says what should be there.
+- **Note blocks:** a wrong note is marked too, and the sign says how often to right-click.
 - **Your choice:** leave out materials of a schematic, separately for each project.
 - **Last blocks:** the places you have missed light up through walls.
 - **Saving:** mark out a building and save it as a schematic.

@@ -5,18 +5,25 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.AbstractSkullBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Property;
 
 /** A block that is not the planned one, or that is placed the wrong way around. */
 public record Mistake(BlockState placed, BlockState wanted, boolean turned) implements Problem {
     /** The properties that can be explained, in the order in which they matter. */
-    private static final List<String> EXPLAINED = List.of("face", "attachment", "hanging", "half", "part", "type", "vertical_direction", "axis", "facing", "orientation", "rotation", "shape", "hinge");
+    private static final List<String> EXPLAINED = List.of("face", "attachment", "hanging", "half", "part", "type", "vertical_direction", "axis", "facing", "orientation", "rotation", "shape", "hinge", "note");
     /** Clockwise, in the order of banners and signs. */
     private static final List<String> WINDS = List.of("south", "south_southwest", "southwest", "west_southwest", "west", "west_northwest", "northwest", "north_northwest",
         "north", "north_northeast", "northeast", "east_northeast", "east", "east_southeast", "southeast", "south_southeast");
 
     /** The names of how something is and how it should be, for example north and east. There can be several, like the sides of a vine. */
     public record Way(List<String> placed, List<String> wanted) {}
+
+    /** The notes of a note block, from 0 to 24. */
+    public record Tuning(int placed, int wanted) {
+        /** How often it has to be used. After the highest note comes the lowest one again. */
+        public int getClicks() { return Math.floorMod(wanted - placed, BlockStateProperties.NOTE.getPossibleValues().size()); }
+    }
 
     /** Null if there is none, or if the same block already has a mistake somewhere else, like the lower half of a door. */
     public static Mistake of(BlockState placed, BlockState wanted) {
@@ -30,6 +37,11 @@ public record Mistake(BlockState placed, BlockState wanted, boolean turned) impl
     /** Not an empty cauldron instead of a full one, which is made out of the same item. */
     private static boolean isVariant(BlockState placed, BlockState wanted) {
         return placed.getBlock() == wanted.getBlock() || onWall(placed) != onWall(wanted) || way(placed, wanted) != null;
+    }
+
+    /** Null if it is not about a note block with another note. */
+    public Tuning getTuning() {
+        return BlockItems.isOutOfTune(placed, wanted) ? new Tuning(placed.getValue(BlockStateProperties.NOTE), wanted.getValue(BlockStateProperties.NOTE)) : null;
     }
 
     /** What is different, null if there is no simple word for it. */

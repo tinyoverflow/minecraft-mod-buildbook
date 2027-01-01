@@ -42,6 +42,7 @@ public final class MarkHud {
     private static final double PUSH = 34;
     private static final double LEAVING = .7;
 
+    private static final List<String> NAMES = List.of("fis", "g", "gis", "a", "ais", "b", "c", "cis", "d", "dis", "e", "f");
     private static final Map<BlockPos, Note> NOTES = new HashMap<>();
     private static long lastFrame;
 
@@ -61,6 +62,12 @@ public final class MarkHud {
 
     private static List<Line> lines(Problem problem) {
         return switch (problem) {
+            case Mistake mistake when mistake.getTuning() != null -> {
+                var tuning = mistake.getTuning();
+                yield List.of(new Line(text("is"), new ItemStack(BlockItems.icon(mistake.placed())), note(tuning.placed())),
+                    new Line(text("wanted"), new ItemStack(BlockItems.icon(mistake.wanted())), note(tuning.wanted())),
+                    new Line(text("tune"), ItemStack.EMPTY, Component.translatable("buildbook.mark.clicks", tuning.getClicks()).getString()));
+            }
             case Mistake mistake -> {
                 var way = mistake.getWay();
                 yield List.of(line("is", mistake.placed(), way == null ? null : way.placed()), line("wanted", mistake.wanted(), way == null ? null : way.wanted()));
@@ -69,9 +76,17 @@ public final class MarkHud {
         };
     }
 
+    /** Its number, as the game counts it, and its name. The lowest one is an F sharp. */
+    private static String note(int note) {
+        return Component.translatable("buildbook.mark.note", note, text("note." + NAMES.get(note % NAMES.size()))).getString();
+    }
+
     private static Line line(String label, Misfit.Side side) { return new Line(text(label), side.icon(), side.text().getString()); }
 
-    private static String title(Problem problem) { return text(problem instanceof Misfit misfit ? misfit.title() : problem.turned() ? "turned" : "other"); }
+    private static String title(Problem problem) {
+        if (problem instanceof Mistake mistake && mistake.getTuning() != null) return text("untuned");
+        return text(problem instanceof Misfit misfit ? misfit.title() : problem.turned() ? "turned" : "other");
+    }
 
     /** A note that is there, or that is just coming or going. */
     private static final class Note {
@@ -153,7 +168,8 @@ public final class MarkHud {
                 int middle = top + 5;
                 pen.text(line.label, 7, middle, colors.muted(), colors.shadow());
                 g.fakeItem(line.icon, 7 + labels, top);
-                pen.text(TextLayout.fit(line.text, width - start - 7, font::width), start, middle, colors.text(), colors.shadow());
+                int left = line.icon.isEmpty() ? 7 + labels : start;
+                pen.text(TextLayout.fit(line.text, width - left - 7, font::width), left, middle, colors.text(), colors.shadow());
             }
         }
     }

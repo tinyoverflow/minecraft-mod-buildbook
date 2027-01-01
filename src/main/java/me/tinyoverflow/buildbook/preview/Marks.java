@@ -49,6 +49,7 @@ import org.joml.Vector4f;
 public final class Marks {
     private static final Identifier OTHER = Buildbook.id("textures/mark/other.png");
     private static final Identifier TURNED = Buildbook.id("textures/mark/turned.png");
+    private static final Identifier TUNED = Buildbook.id("textures/mark/tuned.png");
     /** In blocks. */
     private static final double REACH = 20;
     private static final float SIZE = .5f;
@@ -260,7 +261,7 @@ public final class Marks {
                 mark.size += ((mark.gone ? 0 : pos.equals(looked) ? 1.25 : 1) - mark.size) * part;
                 var middle = Vec3.atCenterOf(pos).subtract(camera.pos).toVector3f();
                 var place = new Matrix4f().translate(middle).rotate(camera.orientation).scale((float) mark.size * SIZE);
-                var texture = mark.problem.turned() ? TURNED : OTHER;
+                var texture = texture(mark.problem);
                 var tint = through ? new Vector4f(1) : Sight.of(client.level, camera.pos, pos).getTint();
                 boolean inside = true;
                 if (!through) for (Direction side : Direction.values()) {
@@ -281,7 +282,12 @@ public final class Marks {
             }
         }
         indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).getBuffer(PARTS.stream().mapToInt(Part::indices).max().orElse(6));
-        for (var it : List.of(OTHER, TURNED)) client.getTextureManager().getTexture(it);
+        for (var it : List.of(OTHER, TURNED, TUNED)) client.getTextureManager().getTexture(it);
+    }
+
+    private static Identifier texture(Problem problem) {
+        if (problem instanceof Mistake it && it.getTuning() != null) return TUNED;
+        return problem.turned() ? TURNED : OTHER;
     }
 
     private static void add(BufferBuilder builder, List<Vector2f> corners, Identifier texture, Matrix4f place, Vector4f tint) {

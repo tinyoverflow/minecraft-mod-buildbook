@@ -81,9 +81,10 @@ public final class BuildbookSettings implements BookbinderMod {
         category(chapter, "world", "last").add(
             toggle("highlight", Config.LAST),
             number("lastCount", new NumberRange(1, 64, 1), Config.LAST_COUNT).setVisible(Config.LAST::get));
-        category(chapter, "world", "mistakes").setVisible(Config.GHOST::get).add(
-            toggle("wrong", Config.GHOST_WRONG),
-            choice("marks", Config.MARKS));
+        category(chapter, "world", "mistakes").add(
+            toggle("wrong", Config.GHOST_WRONG).setVisible(Config.GHOST::get),
+            choice("marks", Config.MARKS).setVisible(Config.GHOST::get),
+            toggle("tuning", Config.TUNING));
         category(chapter, "world", "decoration").add(
             toggle("fittings", Config.FITTINGS),
             toggle("signs", Config.SIGNS).setVisible(Config.FITTINGS::get),
